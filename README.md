@@ -1,7 +1,6 @@
-### Git Commit Convention
-
 # server-spring
 
+### Git Commit Convention
 | 타입 | 상황 |
 | --- | --- |
 | feat | 새로운 기능 추가 |
