@@ -1,3 +1,5 @@
+### Git Commit Convention
+
 # server-spring
 
 | 타입 | 상황 |
