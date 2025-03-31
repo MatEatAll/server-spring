@@ -14,7 +14,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/user/**").permitAll() // 테스트
+                        .requestMatchers("/user/**", "/token/**").permitAll() // 테스트
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf.disable());
