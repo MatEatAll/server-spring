@@ -14,6 +14,28 @@ public enum ErrorStatus implements BaseErrorCode {
     _BAD_REQUEST(HttpStatus.BAD_REQUEST,"COMMON400","잘못된 요청입니다."),
     _UNAUTHORIZED(HttpStatus.UNAUTHORIZED,"COMMON401","인증이 필요합니다."),
     _FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON403", "금지된 요청입니다."),
+
+    //Redis
+    REDIS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND,"REDIS400_1","Redis에서 해당 키를 찾을 수 없습니다."),
+    REDIS_KEY_NOT_MATCH(HttpStatus.INTERNAL_SERVER_ERROR, "REDIS400_2","요청한 Refresh Token이 Redis에 저장된 토큰과 일치하지 않습니다."),
+
+    //암호화 관련
+    AES_DECRYPTION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400_1","AES 키 복호화 실패"),
+    SOCIAL_TOKEN_DECRYPTION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CRYPTO400_2","Social Access Token 복호화 실패"),
+    RSA_KEYPAIR_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400_3","RSA 키쌍 생성 중 오류가 발생했습니다."),
+    RSA_PRIVATE_KEY_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400_4","RSA 개인키 생성 중 오류가 발생했습니다."),
+
+//    RSA_PRIVATE_KEY_PARSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CRYPTO400_4", "RSA 개인키 파싱에 실패했습니다.")
+
+    //소셜 관련
+    KAKAO_RESPONSE_PARSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "SOCIAL400_1", "카카오 응답 파싱에 실패했습니다."),
+    KAKAO_API_CALL_FAILED(HttpStatus.BAD_GATEWAY,"SOCIAL400_2 ","카카오 API 호출에 실패했습니다."),
+
+    //토큰 관련
+    REFRESH_TOKEN_EXPIRED(HttpStatus.BAD_REQUEST,"TOKEN400_1", "Refresh Token이 만료되었습니다."),
+
+    //유저 관련
+    NICKNAME_ALREADY_EXISTS(HttpStatus.INTERNAL_SERVER_ERROR,"USER400_1","이미 존재하는 유저 닉네임입니다."),
     ;
 
     private final HttpStatus httpStatus;
