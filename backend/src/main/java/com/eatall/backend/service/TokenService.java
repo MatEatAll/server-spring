@@ -1,18 +1,18 @@
 package com.eatall.backend.service;
 
+import com.eatall.backend.config.jwt.JwtGenerator;
+import com.eatall.backend.config.jwt.JwtToken;
+import com.eatall.backend.config.jwt.JwtTokenProvider;
 import com.eatall.backend.config.redis.RedisKeyPrefix;
 import com.eatall.backend.config.redis.RedisUtil;
-import com.eatall.backend.crypto.RSAKeyManager;
+import com.eatall.backend.config.crypto.RSAKeyManager;
+import com.eatall.backend.web.dto.tokendto.TokenRequestDTO;
+import com.eatall.backend.web.dto.tokendto.TokenResponseDTO;
 import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
 import java.security.*;
-import java.security.spec.PKCS8EncodedKeySpec;
-import java.util.Base64;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -23,11 +23,14 @@ public class TokenService {
 
     private final RSAKeyManager rsaKeyManager;
     private final RedisUtil redisUtil;
+    private final JwtGenerator jwtGenerator;
+    private final JwtTokenProvider jwtTokenProvider;
 
-    public PublicKeyResponseDTO issuePublicKey() {
-        KeyPair keyPair = rsaKeyManager.generateKeyPair();
-        String publicKey = rsaKeyManager.getPublicKey(keyPair.getPublic());
-        String privateKey = rsaKeyManager.getPrivateKey(keyPair.getPrivate());
+    public TokenResponseDTO.PublicKeyResponseDTO issuePublicKey(){
+        KeyPair keyPair = rsaKeyManager.generateRsaKeyPair();
+
+        String publicKey = rsaKeyManager.encodePublicKeyToBase64(keyPair.getPublic());
+        String privateKey = rsaKeyManager.encodePrivateKeyToBase64(keyPair.getPrivate());
 
         String sessionId = UUID.randomUUID().toString();
 
@@ -35,54 +38,40 @@ public class TokenService {
 
         redisUtil.set(redisKey, privateKey, 2L, TimeUnit.MINUTES);
 
-        return PublicKeyResponseDTO
+        return TokenResponseDTO.PublicKeyResponseDTO
                 .builder()
                 .publicKey(publicKey)
                 .sessionId(sessionId)
                 .build();
     }
 
-    public PrivateKey getPrivateKey(String sessionId) throws GeneralSecurityException {
-        String key = redisUtil.get("RSA:PRIVATE:" + sessionId);
-        if (key == null){
-            throw new IllegalArgumentException("Redis에 저장된 RSA 개인키가 존재하지 않거나, 세션 ID가 유효하지 않습니다.");
+    public TokenResponseDTO.ReissueResponseDTO reissueServiceToken(TokenRequestDTO.ReissueRequestDTO requestDto){
+        String accessToken = requestDto.getAccessToken();
+        String refreshToken = requestDto.getRefreshToken();
+
+        // 1. AccessToken에서 userId 추출
+        Long userId = jwtTokenProvider.extractUserId(accessToken);
+        log.info("추출된 유저 id는 {}입니다", userId);
+
+        // 2. Redis에서 저장된 refreshToken과 비교
+        String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(userId.toString());
+        String savedRefreshToken = redisUtil.get(redisKey);
+
+        if (savedRefreshToken == null || !savedRefreshToken.equals(refreshToken)) {
+            throw new RuntimeException("유효하지 않은 Refresh Token입니다.");
         }
 
-        try{
-            byte[] keyBytes = Base64.getDecoder().decode(key);
-            PKCS8EncodedKeySpec spec = new PKCS8EncodedKeySpec(keyBytes);
-            KeyFactory kf = KeyFactory.getInstance("RSA");
+        // 3. 새로운 토큰 발급
+        JwtToken jwtToken = jwtGenerator.generateToken(userId);
 
-            log.info("RSA 개인키 복호화 성공 - 세션 ID [{}]", sessionId);
-            return kf.generatePrivate(spec);
-        }catch (Exception e){
+        // 4. Redis에 RefreshToken 업데이트(7일로 설정)
+        redisUtil.set(redisKey, jwtToken.getRefreshToken(), 7L, TimeUnit.DAYS);
 
-            log.error("RSA 개인키 복호화 중 예외 발생 - 세션 ID [{}]", sessionId, e);
-            throw new GeneralSecurityException("RSA 개인키 복호화에 실패했습니다.");
-        }
-    }
-
-    public String decryptAESKey(String encryptedAESKey, PrivateKey privateKey) throws GeneralSecurityException {
-        Cipher cipher = Cipher.getInstance("RSA");
-        cipher.init(Cipher.DECRYPT_MODE, privateKey);
-        byte[] decryptedKeyBytes = cipher.doFinal(Base64.getDecoder().decode(encryptedAESKey));
-        return new String(decryptedKeyBytes, StandardCharsets.UTF_8);
-    }
-
-    public String decryptSocialAccessToken(String encryptedToken, String aesKey) throws GeneralSecurityException {
-        SecretKeySpec keySpec = new SecretKeySpec(aesKey.getBytes(StandardCharsets.UTF_8), "AES");
-        Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
-        cipher.init(Cipher.DECRYPT_MODE, keySpec);
-        byte[] decrypted = cipher.doFinal(Base64.getDecoder().decode(encryptedToken));
-        return new String(decrypted, StandardCharsets.UTF_8);
-    }
-
-    @Getter
-    @Builder
-    @AllArgsConstructor
-    @NoArgsConstructor
-    public static class PublicKeyResponseDTO {
-        private String sessionId;
-        private String publicKey;
+        return TokenResponseDTO.ReissueResponseDTO.builder()
+                .accessToken(jwtToken.getAccessToken())
+                .refreshToken(jwtToken.getRefreshToken())
+                .accessTokenExpireAt(jwtToken.getAccessTokenExpireAt())
+                .refreshTokenExpireAt(jwtToken.getRefreshTokenExpireAt())
+                .build();
     }
 }
