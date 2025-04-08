@@ -45,7 +45,7 @@ public class TokenService {
                 .build();
     }
 
-    public TokenResponseDTO.ReissueResponseDTO reissueServiceToken(TokenRequestDTO.ReissueRequestDTO requestDto){
+    public TokenResponseDTO.Reissue reissueServiceToken(TokenRequestDTO.Reissue requestDto){
         String accessToken = requestDto.getAccessToken();
         String refreshToken = requestDto.getRefreshToken();
 
@@ -67,7 +67,7 @@ public class TokenService {
         // 4. Redis에 RefreshToken 업데이트(7일로 설정)
         redisUtil.set(redisKey, jwtToken.getRefreshToken(), 7L, TimeUnit.DAYS);
 
-        return TokenResponseDTO.ReissueResponseDTO.builder()
+        return TokenResponseDTO.Reissue.builder()
                 .accessToken(jwtToken.getAccessToken())
                 .refreshToken(jwtToken.getRefreshToken())
                 .accessTokenExpireAt(jwtToken.getAccessTokenExpireAt())

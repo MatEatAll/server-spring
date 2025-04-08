@@ -26,7 +26,7 @@ public class TokenController {
     * 토큰 재발급 API
     * */
     @PostMapping("/refresh")
-    public ApiResponse<?> reissueServiceToken(@RequestBody TokenRequestDTO.ReissueRequestDTO requestDto){
+    public ApiResponse<?> reissueServiceToken(@RequestBody TokenRequestDTO.Reissue requestDto){
         return ApiResponse.onSuccess(tokenService.reissueServiceToken(requestDto));
     }
 }
