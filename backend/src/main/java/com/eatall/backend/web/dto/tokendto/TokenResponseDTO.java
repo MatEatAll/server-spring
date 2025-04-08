@@ -20,7 +20,7 @@ public class TokenResponseDTO {
     @Builder
     @AllArgsConstructor
     @NoArgsConstructor
-    public static class ReissueResponseDTO{
+    public static class Reissue{
         private String accessToken;
         private String refreshToken;
         private long accessTokenExpireAt;
