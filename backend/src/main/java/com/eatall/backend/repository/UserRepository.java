@@ -8,5 +8,6 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByNickname(String nickname);
 
-    Optional<User> findByNickname(String tester);
+    Optional<User> findByNickname(String nickname);
+    Optional<User> findById(Long userId);
 }

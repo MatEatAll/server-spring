@@ -1,0 +1,44 @@
+package com.eatall.backend.domain.entity;
+
+import com.eatall.backend.domain.common.BaseEntity;
+import com.eatall.backend.domain.enums.MapAuthority;
+import com.eatall.backend.domain.enums.GroupCategory;
+import com.eatall.backend.domain.enums.PlaceCategory;
+import com.eatall.backend.domain.mapping.MapParticipation;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Getter
+@Builder
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor
+public class Map extends BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String title;
+
+    @Column(nullable = false, length = 500)
+    private String description;
+
+    @Enumerated(EnumType.STRING)
+    private GroupCategory group_category;
+
+    @Enumerated(EnumType.STRING)
+    private PlaceCategory location_category;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private MapAuthority default_authority;
+
+    @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<MapParticipation> participations = new ArrayList<>();
+}
