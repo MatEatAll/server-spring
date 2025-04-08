@@ -2,8 +2,12 @@ package com.eatall.backend.domain.entity;
 
 import com.eatall.backend.domain.common.BaseEntity;
 import com.eatall.backend.domain.enums.SocialType;
+import com.eatall.backend.domain.mapping.MapParticipation;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Getter
@@ -25,4 +29,8 @@ public class User extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     private SocialType provider;
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<MapParticipation> participations = new ArrayList<>();
 }
