@@ -14,7 +14,13 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/user/**", "/token/**").permitAll() // 테스트
+                        .requestMatchers(
+                                "/user/**",
+                                "/token/**",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**"
+                        )
+                        .permitAll()
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf.disable());
