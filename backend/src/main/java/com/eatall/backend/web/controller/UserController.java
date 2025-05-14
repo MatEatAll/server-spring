@@ -34,4 +34,10 @@ public class UserController {
     public ApiResponse<?> verifyNickname(@RequestParam String nickname){
         return userService.verifyNickname(nickname);
     }
+
+    @Operation(summary = "유저명 검색", description = "지도 초대를 위해 유저 닉네임을 검색합니다.")
+    @GetMapping("/search?nickname={nickname}")
+    public ApiResponse<?> searchUsers(@RequestParam String nickname){
+        return ApiResponse.onSuccess(userService.searchUsers(nickname));
+    }
 }
