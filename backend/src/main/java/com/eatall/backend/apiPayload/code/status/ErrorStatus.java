@@ -37,6 +37,7 @@ public enum ErrorStatus implements BaseErrorCode {
     //유저 관련
     USER_NOT_EXISTS(HttpStatus.NOT_FOUND, "USER400_1", "해당하는 유저를 찾을 수 없습니다."),
     NICKNAME_ALREADY_EXISTS(HttpStatus.INTERNAL_SERVER_ERROR,"USER400_2","이미 존재하는 유저 닉네임입니다."),
+    INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "USER400_3", "검색어를 입력해주세요."),
     ;
 
     private final HttpStatus httpStatus;
