@@ -23,7 +23,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.security.PrivateKey;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -108,5 +110,25 @@ public class UserService {
             throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
         }
         return ApiResponse.onSuccess(SuccessStatus.NICKNAME_NOT_EXISTS);
+    }
+
+    public UserResponseDTO.Search searchUsers(String nickname){
+        if (nickname == null || nickname.trim().isEmpty()) { //nickname이 공백이거나 아예 비어있는지 확인
+            throw new UserExceptionHandler(ErrorStatus.INVALID_SEARCH_KEYWORD);
+        }
+
+        List<User> users = userRepository.searchByNickname(nickname);
+
+        List<UserResponseDTO.Search.SearchUserInfo> userInfoList = users.stream()
+                .map(user -> UserResponseDTO.Search.SearchUserInfo.builder()
+                        .id(user.getId())
+                        .nickname(user.getNickname())
+                        .profileImage(user.getProfile_image())
+                        .build())
+                .collect(Collectors.toList());
+
+        return UserResponseDTO.Search.builder()
+                .userInfoList(userInfoList)
+                .build();
     }
 }
