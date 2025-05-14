@@ -2,6 +2,7 @@ package com.eatall.backend.domain.entity;
 
 import com.eatall.backend.domain.common.BaseEntity;
 import com.eatall.backend.domain.enums.SocialType;
+import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import jakarta.persistence.*;
 import lombok.*;
@@ -33,4 +34,12 @@ public class User extends BaseEntity {
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapParticipation> participations = new ArrayList<>();
+
+    @OneToMany(mappedBy = "sender", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<MapInvitation> sentInvitations = new ArrayList<>();
+
+    @OneToMany(mappedBy = "receiver", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<MapInvitation> receivedInvitations = new ArrayList<>();
 }
