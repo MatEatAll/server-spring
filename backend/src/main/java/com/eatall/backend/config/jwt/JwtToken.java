@@ -4,13 +4,14 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.Getter;
 
+import java.util.Date;
+
 @Data
 @Builder
 @Getter
 public class JwtToken {
-    private String grantType;
     private String accessToken;
     private String refreshToken;
-    private long accessTokenExpireAt;
-    private long refreshTokenExpireAt;
+    private Date accessTokenExpireAt;
+    private Date refreshTokenExpireAt;
 }
