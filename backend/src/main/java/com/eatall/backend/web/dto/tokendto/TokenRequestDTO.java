@@ -12,7 +12,6 @@ public class TokenRequestDTO {
     @AllArgsConstructor
     @Builder
     public static class Reissue{
-        private String accessToken;
         private String refreshToken;
     }
 }

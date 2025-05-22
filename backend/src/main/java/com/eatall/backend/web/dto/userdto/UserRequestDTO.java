@@ -6,21 +6,30 @@ import lombok.*;
 public class UserRequestDTO {
 
     /*
-    * 회원가입 요청 DTO
+    * 인증 처리 요청 DTO
     * */
+//    @Getter
+//    @Builder
+//    @NoArgsConstructor
+//    @AllArgsConstructor
+//    public static class Authorization{
+//        private String encryptedAes;
+//        private String encryptedToken;
+//        private String nickname;
+//        private String sessionId; //RSA 개인키 조회용 id
+//        private SocialType socialType; //카카오 - 1, 네이버 - 2
+//    }
+
     @Getter
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class SignUp{
-        private String encryptedAes;
-        private String encryptedToken;
+    public static class AuthenticationStubDTO{
+        private String socialAccessToken;
+
         private String nickname;
-        private String sessionId;
-        private SocialType social_platform; //카카오 - 1, 네이버 - 2
+
+        private SocialType socialType;
     }
 
-    /*
-    * 로그인 요청 DTO
-    * */
 }

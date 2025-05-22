@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.Date;
+
 public class TokenResponseDTO {
 
     @Getter
@@ -23,7 +25,7 @@ public class TokenResponseDTO {
     public static class Reissue{
         private String accessToken;
         private String refreshToken;
-        private long accessTokenExpireAt;
-        private long refreshTokenExpireAt;
+        private Date accessTokenExpireAt;
+        private Date refreshTokenExpireAt;
     }
 }

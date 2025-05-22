@@ -3,6 +3,7 @@ package com.eatall.backend.domain.entity;
 import com.eatall.backend.domain.common.BaseEntity;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.domain.mapping.UserAuthority;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@Table(name = "users")
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -30,7 +32,22 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private SocialType provider;
 
+    private boolean activated;
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapParticipation> participations = new ArrayList<>();
+
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<UserAuthority> userAuthorities = new ArrayList<>();
+
+    public void addAuthority(Authority authority) {
+        UserAuthority userAuthority = UserAuthority.builder()
+                .user(this)
+                .authority(authority)
+                .build();
+
+        this.userAuthorities.add(userAuthority);
+    }
 }

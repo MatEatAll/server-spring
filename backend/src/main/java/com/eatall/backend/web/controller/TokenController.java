@@ -12,7 +12,7 @@ import com.eatall.backend.service.TokenService;
 @Tag(name = "Token", description = "토큰 관련 API")
 @Slf4j
 @RestController
-@RequestMapping("/token")
+@RequestMapping("/api/token")
 @RequiredArgsConstructor
 public class TokenController {
     private final TokenService tokenService;
@@ -28,10 +28,11 @@ public class TokenController {
 
     @Operation(
             summary = "토큰 재발급",
-            description = "만료된 Access Token을 Refresh Token을 이용해 재발급합니다. Refresh Token의 유효성이 검증되어야만 새로운 Access Token이 발급됩니다."
+            description = "만료된 Access Token을 Refresh Token을 이용해 재발급합니다. Refresh Token의 유효성이 검증되어야만 새로운 Access Token, Refresh Token이 발급됩니다."
     )
     @PostMapping("/refresh")
-    public ApiResponse<?> reissueServiceToken(@RequestBody TokenRequestDTO.Reissue requestDto){
+    public ApiResponse<?> reissueServiceToken(
+            @RequestBody TokenRequestDTO.Reissue requestDto){
         return ApiResponse.onSuccess(tokenService.reissueServiceToken(requestDto));
     }
 }
