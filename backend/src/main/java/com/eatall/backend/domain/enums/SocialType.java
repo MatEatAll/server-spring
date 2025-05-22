@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 
 import java.util.Arrays;
 
-//@AllArgsConstructor
 public enum SocialType {
     NAVER(1),
     KAKAO(2)
