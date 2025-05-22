@@ -2,6 +2,7 @@ package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
+import com.eatall.backend.config.auth.AuthenticationUtil;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.MapAuthority;
@@ -11,6 +12,7 @@ import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,7 +26,10 @@ public class MapService {
     private final MapRepository mapRepository;
 
     @Transactional
-    public MapResponseDTO.Create createMap(Long userId, MapRequestDTO.Create requestDto){
+    public MapResponseDTO.Create createMap(MapRequestDTO.Create requestDto){
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        log.debug("Security Context에 저장되어있는 userId는 {}입니다.", userId);
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
 
