@@ -33,10 +33,16 @@ public enum ErrorStatus implements BaseErrorCode {
 
     //토큰 관련
     REFRESH_TOKEN_EXPIRED(HttpStatus.BAD_REQUEST,"TOKEN400_1", "Refresh Token이 만료되었습니다."),
+    REFRESH_TOKEN_NOT_EXISTS(HttpStatus.NO_CONTENT, "TOKEN400_2", "저장된 Refresh Token이 없습니다."),
+    REFRESH_TOKEN_NOT_MATCH(HttpStatus.BAD_REQUEST, "TOKEN400_3", "요청한 Refresh Token이 저장된 Refresh Token과 일치하지 않습니다."),
 
     //유저 관련
     USER_NOT_EXISTS(HttpStatus.NOT_FOUND, "USER400_1", "해당하는 유저를 찾을 수 없습니다."),
-    NICKNAME_ALREADY_EXISTS(HttpStatus.INTERNAL_SERVER_ERROR,"USER400_2","이미 존재하는 유저 닉네임입니다."),
+    NICKNAME_ALREADY_EXISTS(HttpStatus.INTERNAL_SERVER_ERROR,"USER400_2","이미 존재하는 유저 닉네임 입니다."),
+    USER_NOT_AUTHORIZED(HttpStatus.NOT_ACCEPTABLE, "USER400_3", "인증되지 않은 유저입니다."),
+
+    //서비스 접근 권한 관련
+    AUTHORITY_NOT_EXISTS(HttpStatus.NOT_FOUND, "AUTHORITY400_1", "해당하는 서비스 접근 권한을 찾을 수 없습니다.")
     ;
 
     private final HttpStatus httpStatus;

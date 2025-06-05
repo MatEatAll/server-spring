@@ -33,4 +33,8 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
+    @ExceptionHandler(AuthorityExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleAuthorityException(AuthorityExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
 }

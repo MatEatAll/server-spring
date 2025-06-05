@@ -1,30 +1,131 @@
 package com.eatall.backend.config;
 
+import com.eatall.backend.config.jwt.*;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.filter.CorsFilter;
 
 @Configuration
 @EnableWebSecurity
+@RequiredArgsConstructor
 public class SecurityConfig {
+    private final JwtTokenProvider jwtTokenProvider;
+    private final CorsFilter corsFilter;
+    private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
+    private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
+
+    /*
+     * BCryptPasswordEncoder()는 PasswordEncode의 구현체 중 하나
+     * BCrtpy 해시 알고리즘을 사용하여 비밀번호 암호화
+     * */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public UserDetailsService userDetailsService() {
+        // 비밀번호 인코딩 방식: {noop}은 평문 비밀번호를 사용할 때 사용하는 접두어
+        User.UserBuilder user = User.builder().passwordEncoder(password -> "{noop}" + password);
+
+        InMemoryUserDetailsManager manager = new InMemoryUserDetailsManager();
+
+        // 사용자 추가 (user와 admin)
+        manager.createUser(user.username("user").password("password").roles("USER").build());
+        manager.createUser(user.username("admin").password("password").roles("USER", "ADMIN").build());
+
+        return manager;
+    }
+
+    /*
+    * 기본 요청에 대한 filter chain
+    * */
+    @Bean
+    @Order(3)
+    public SecurityFilterChain defaultFilterChain(HttpSecurity http) throws Exception{
         http
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(authorize -> authorize
+
                         .requestMatchers(
-                                "/user/**",
-                                "/token/**",
-                                "/test/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**"
-                        )
-                        .permitAll()
-                        .anyRequest().authenticated()
-                )
-                .csrf(csrf -> csrf.disable());
+                        ).permitAll()
+                        .anyRequest().denyAll()
+//                        .anyRequest().authenticated()
+                );
+//                .httpBasic(Customizer.withDefaults());
         return http.build();
     }
+
+
+    /*
+    * 일반 API용 filter chain
+    * */
+    @Bean
+    @Order(1)
+    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher("/api/**")
+                .authorizeHttpRequests(auth -> auth
+
+                        .requestMatchers(
+                                "/api/map/**"
+                        ).hasAnyRole("USER","ADMIN")
+
+                        .requestMatchers(
+                                "/api/token/public-key",
+                                "/api/token/refresh",
+                                "/api/user/authorize",
+                                "/api/user/verification"
+                        ).permitAll()
+
+                        .anyRequest().authenticated()
+                )
+                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
+                .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .accessDeniedHandler(jwtAccessDeniedHandler)
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                )
+                .csrf(csrf->csrf.disable())
+                .sessionManagement(sessionManagement ->
+                        sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                );
+        return http.build();
+    }
+
+//    /*
+//    * 관리자 웹용 filter chain
+//    * */
+//    @Bean
+//    @Order(2)
+//    public SecurityFilterChain adminFilterChain(HttpSecurity http) throws Exception {
+//        http
+//                .securityMatcher("/admin/**")
+//                .authorizeHttpRequests(auth -> auth
+//                        .requestMatchers("/admin/**").hasRole("ADMIN")
+//                        .anyRequest().authenticated()
+//                )
+//                .addFilterBefore(corsFilter, UsernamePasswordAuthenticationFilter.class)
+//                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
+//                .exceptionHandling(exceptionHandling -> exceptionHandling
+//                        .accessDeniedHandler(jwtAccessDeniedHandler)
+//                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+//                )
+//                .csrf(csrf -> csrf.disable())
+//                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+//        return http.build();
+//    }
 }
