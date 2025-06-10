@@ -68,7 +68,7 @@ public class SecurityConfig{
     * 기본 요청에 대한 filter chain
     * */
     @Bean
-    @Order(3)
+//    @Order(3)
     public SecurityFilterChain defaultFilterChain(HttpSecurity http) throws Exception{
         http
                 .authorizeHttpRequests(authorize -> authorize
@@ -84,40 +84,40 @@ public class SecurityConfig{
         return http.build();
     }
 
-    /*
-    * 일반 API용 filter chain
-    * */
-    @Bean
-    @Order(1)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
-        http
-                .securityMatcher("/api/**")
-                .authorizeHttpRequests(auth -> auth
-
-                        .requestMatchers(
-                                "/api/map/**"
-                        ).hasAnyRole("USER","ADMIN")
-
-                        .requestMatchers(
-                                "/api/token/public-key",
-                                "/api/token/refresh",
-                                "/api/user/authorize",
-                                "/api/user/verification"
-                        ).permitAll()
-
-                        .anyRequest().authenticated()
-                )
-                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
-                .exceptionHandling(exceptionHandling -> exceptionHandling
-                        .accessDeniedHandler(jwtAccessDeniedHandler)
-                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-                )
-                .csrf(csrf->csrf.disable())
-                .sessionManagement(sessionManagement ->
-                        sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                );
-        return http.build();
-    }
+//    /*
+//    * 일반 API용 filter chain
+//    * */
+//    @Bean
+//    @Order(1)
+//    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+//        http
+//                .securityMatcher("/api/**")
+//                .authorizeHttpRequests(auth -> auth
+//
+//                        .requestMatchers(
+//                                "/api/map/**"
+//                        ).hasAnyRole("USER","ADMIN")
+//
+//                        .requestMatchers(
+//                                "/api/token/public-key",
+//                                "/api/token/refresh",
+//                                "/api/user/authorize",
+//                                "/api/user/verification"
+//                        ).permitAll()
+//
+//                        .anyRequest().authenticated()
+//                )
+//                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
+//                .exceptionHandling(exceptionHandling -> exceptionHandling
+//                        .accessDeniedHandler(jwtAccessDeniedHandler)
+//                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+//                )
+//                .csrf(csrf->csrf.disable())
+//                .sessionManagement(sessionManagement ->
+//                        sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+//                );
+//        return http.build();
+//    }
 
 //    /*
 //    * 관리자 웹용 filter chain
