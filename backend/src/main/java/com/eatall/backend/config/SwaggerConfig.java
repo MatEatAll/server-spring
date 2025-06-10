@@ -6,11 +6,14 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class SwaggerConfig {
+    @Value("http://localhost:8080")
+    private String swaggerUrl;
 
     @Bean
     public OpenAPI eatAllAPI() {
@@ -33,9 +36,10 @@ public class SwaggerConfig {
                         .bearerFormat("JWT"));
 
         return new OpenAPI()
-                .addServersItem(new Server().url("/"))
+                .addServersItem(new Server().url(swaggerUrl).description("Swagger API"))
                 .info(info)
                 .addSecurityItem(securityRequirement)
                 .components(components);
+
     }
 }
