@@ -75,11 +75,13 @@ public class SecurityConfig{
 
                         .requestMatchers(
                                 "/v3/api-docs/**",
-                                "/swagger-ui/**"
+                                "/swagger-ui/**",
+                                "/swagger-resources/**"
                         ).permitAll()
 //                        .anyRequest().denyAll()
-//                        .anyRequest().authenticated()
-                );
+                        .anyRequest().authenticated()
+                )
+                .csrf(csrf -> csrf.disable());
 //                .httpBasic(Customizer.withDefaults());
         return http.build();
     }
