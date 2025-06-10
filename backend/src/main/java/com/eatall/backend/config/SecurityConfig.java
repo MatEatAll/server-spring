@@ -77,7 +77,7 @@ public class SecurityConfig{
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**"
                         ).permitAll()
-                        .anyRequest().denyAll()
+//                        .anyRequest().denyAll()
 //                        .anyRequest().authenticated()
                 );
 //                .httpBasic(Customizer.withDefaults());
