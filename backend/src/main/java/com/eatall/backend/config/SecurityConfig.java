@@ -74,13 +74,11 @@ public class SecurityConfig{
                 .authorizeHttpRequests(authorize -> authorize
 
                         .requestMatchers(
+                                "/v3/api-docs",
                                 "/v3/api-docs/**",
+                                "/swagger-ui.html",
                                 "/swagger-ui/**",
                                 "/swagger-resources/**",
-
-                                "/v3/api-docs",
-                                "/swagger-ui.html",
-                                "/swagger-config",
                                 "/webjars/**"
                         ).permitAll()
 //                        .anyRequest().denyAll()
