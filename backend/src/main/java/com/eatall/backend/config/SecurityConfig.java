@@ -67,17 +67,18 @@ public class SecurityConfig{
     /*
     * 기본 요청에 대한 filter chain
     * */
+    //    @Order(3)
     @Bean
-//    @Order(3)
     public SecurityFilterChain defaultFilterChain(HttpSecurity http) throws Exception{
         http
                 .authorizeHttpRequests(authorize -> authorize
 
                         .requestMatchers(
-                                "/v3/api-docs",
-                                "/v3/api-docs/**",
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
+                                "/v3/api-docs",
+                                "/v3/api-docs/",
+                                "/v3/api-docs/**",
                                 "/swagger-resources/**",
                                 "/webjars/**"
                         ).permitAll()
