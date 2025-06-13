@@ -87,7 +87,6 @@ public class SecurityConfig{
                                 "/webjars/**",
                                 "/error"
                         ).permitAll()
-//                        .anyRequest().denyAll()
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf.disable());
