@@ -46,15 +46,15 @@ public class SecurityConfig{
     /*
     * Swagger UI 등에서 이중 슬래시(//)가 포함된 URL 요청을 허용하기 위해 사용
     * */
-    @Bean
-    public HttpFirewall httpFirewall(){
-        StrictHttpFirewall firewall = new StrictHttpFirewall();
-        firewall.setAllowUrlEncodedDoubleSlash(true); // "//" 허용
-        firewall.setAllowedHttpMethods(List.of(
-                "GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH", "PROPFIND"  // ✅ PROPFIND 허용 추가
-        ));
-        return firewall;
-    }
+//    @Bean
+//    public HttpFirewall httpFirewall(){
+//        StrictHttpFirewall firewall = new StrictHttpFirewall();
+//        firewall.setAllowUrlEncodedDoubleSlash(true); // "//" 허용
+//        firewall.setAllowedHttpMethods(List.of(
+//                "GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD", "PATCH", "PROPFIND"  // ✅ PROPFIND 허용 추가
+//        ));
+//        return firewall;
+//    }
 
     @Bean
     public UserDetailsService userDetailsService() {
@@ -90,7 +90,6 @@ public class SecurityConfig{
                         .anyRequest().authenticated()
                 )
                 .csrf(csrf -> csrf.disable());
-//                .httpBasic(Customizer.withDefaults());
         return http.build();
     }
 
