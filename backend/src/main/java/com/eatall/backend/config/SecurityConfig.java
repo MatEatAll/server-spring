@@ -34,6 +34,15 @@ public class SecurityConfig{
     private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
 
+    private static final String[] SWAGGER_WHITELIST = {
+            "/swagger-ui/**",
+            "/v3/api-docs/**",
+            "/swagger-resources/**",
+            "/swagger-ui.html",
+            "/webjars/**",
+            "/error"
+    };
+
     /*
      * BCryptPasswordEncoder()는 PasswordEncode의 구현체 중 하나
      * BCrtpy 해시 알고리즘을 사용하여 비밀번호 암호화
@@ -73,60 +82,64 @@ public class SecurityConfig{
     /*
     * 기본 요청에 대한 filter chain
     * */
-    //    @Order(3)
+
     @Bean
+    @Order(0)
     public SecurityFilterChain defaultFilterChain(HttpSecurity http) throws Exception{
+//        http
+//                .authorizeHttpRequests(authorize -> authorize
+//
+//                        .requestMatchers(
+//                                "/v3/api-docs/**",
+//                                "/swagger-ui/**",
+//                                "/swagger-ui.html",
+//                                "/swagger-resources/**",
+//                                "/webjars/**",
+//                                "/error"
+//                        ).permitAll()
+//                        .anyRequest().authenticated()
+//                )
+//                .csrf(csrf -> csrf.disable());
+//        return http.build();
+        
+        return http
+                .securityMatcher(SWAGGER_WHITELIST)
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .build();
+    }
+
+    /*
+    * 일반 API용 filter chain
+    * */
+    @Bean
+    @Order(1)
+    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
         http
-                .authorizeHttpRequests(authorize -> authorize
+                .securityMatcher("/api/**")
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                                "/api/map/**"
+                        ).hasAnyRole("USER","ADMIN")
 
                         .requestMatchers(
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/swagger-resources/**",
-                                "/webjars/**",
-                                "/error"
+                                "/api/token/public-key",
+                                "/api/token/refresh",
+                                "/api/user/authorize",
+                                "/api/user/verification"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
-                .csrf(csrf -> csrf.disable());
+                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
+                .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .accessDeniedHandler(jwtAccessDeniedHandler)
+                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
+                )
+                .csrf(csrf->csrf.disable())
+                .sessionManagement(sessionManagement ->
+                        sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                );
         return http.build();
     }
-
-//    /*
-//    * 일반 API용 filter chain
-//    * */
-//    @Bean
-//    @Order(1)
-//    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
-//        http
-//                .securityMatcher("/api/**")
-//                .authorizeHttpRequests(auth -> auth
-//
-//                        .requestMatchers(
-//                                "/api/map/**"
-//                        ).hasAnyRole("USER","ADMIN")
-//
-//                        .requestMatchers(
-//                                "/api/token/public-key",
-//                                "/api/token/refresh",
-//                                "/api/user/authorize",
-//                                "/api/user/verification"
-//                        ).permitAll()
-//
-//                        .anyRequest().authenticated()
-//                )
-//                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
-//                .exceptionHandling(exceptionHandling -> exceptionHandling
-//                        .accessDeniedHandler(jwtAccessDeniedHandler)
-//                        .authenticationEntryPoint(jwtAuthenticationEntryPoint)
-//                )
-//                .csrf(csrf->csrf.disable())
-//                .sessionManagement(sessionManagement ->
-//                        sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-//                );
-//        return http.build();
-//    }
 
 //    /*
 //    * 관리자 웹용 filter chain
