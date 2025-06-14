@@ -7,6 +7,8 @@ import lombok.NoArgsConstructor;
 
 import java.util.Date;
 
+import java.util.List;
+
 public class UserResponseDTO {
     /*
     * 인가 처리 응답 DTO
@@ -20,5 +22,32 @@ public class UserResponseDTO {
         private String refreshToken;
         private Date accessTokenExpireAt;
         private Date refreshTokenExpireAt;
+    }
+
+    /*
+     * 유저명 검색 DTO
+     * */
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Search{
+        private List<SearchUserInfo> userInfoList;
+
+        @Getter
+        @Builder
+        @NoArgsConstructor
+        @AllArgsConstructor
+        public static class SearchUserInfo{
+            //유저 아이디
+            private Long id;
+
+            //유저 닉네임
+            private String nickname;
+
+            //유저 프로필 사진
+            private String profileImage;
+
+        }
     }
 }

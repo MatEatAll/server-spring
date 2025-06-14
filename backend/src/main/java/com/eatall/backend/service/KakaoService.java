@@ -6,6 +6,8 @@ import com.eatall.backend.web.dto.socialdto.response.KakaoUserInfoDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -23,6 +25,7 @@ public class KakaoService {
             .build();
     private final ObjectMapper objectMapper;
 
+    @Transactional
     public KakaoUserInfoDTO getUserInfo(String accessToken) {
         log.info("카카오 API 호출 - AccessToken: {}", accessToken);
         try {
@@ -33,7 +36,9 @@ public class KakaoService {
                     .bodyToMono(String.class)
                     .doOnSuccess(result -> log.info("카카오 API 호출 성공 - 응답: {}", result))
                     .block();
-            return objectMapper.readValue(responseBody, KakaoUserInfoDTO.class);
+
+            return objectMapper
+                    .readValue(responseBody, KakaoUserInfoDTO.class);
 
         } catch (JsonProcessingException e){
             log.error("카카오 유저 정보 파싱 에러", e);

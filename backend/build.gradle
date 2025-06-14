@@ -51,6 +51,9 @@ dependencies {
 	//jackson
 	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
 
+	//jackson
+	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'

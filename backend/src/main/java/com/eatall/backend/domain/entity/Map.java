@@ -4,6 +4,7 @@ import com.eatall.backend.domain.common.BaseEntity;
 import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.domain.enums.GroupCategory;
 import com.eatall.backend.domain.enums.PlaceCategory;
+import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import jakarta.persistence.*;
 import lombok.*;
@@ -41,4 +42,8 @@ public class Map extends BaseEntity {
     @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapParticipation> participations = new ArrayList<>();
+
+    @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<MapInvitation> invitations = new ArrayList<>();
 }
