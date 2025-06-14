@@ -41,7 +41,7 @@ public class SwaggerConfig {
                         .bearerFormat("JWT"));
 
         return new OpenAPI()
-                .addServersItem(new Server().description("Swagger API"))
+                .addServersItem(new Server().url("/api").description("Swagger API"))
                 .info(info)
                 .addSecurityItem(securityRequirement)
                 .components(components);
