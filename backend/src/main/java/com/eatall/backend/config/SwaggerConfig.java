@@ -8,9 +8,17 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.filter.ForwardedHeaderFilter;
 
 @Configuration
 public class SwaggerConfig {
+    /*
+    * 스프링 애플리케이션에서 Custom HTTP Header를 인식하기 위함
+    * */
+    @Bean
+    ForwardedHeaderFilter forwardedHeaderFilter() {
+        return new ForwardedHeaderFilter();
+    }
 
     @Bean
     public OpenAPI eatAllAPI() {
@@ -33,9 +41,10 @@ public class SwaggerConfig {
                         .bearerFormat("JWT"));
 
         return new OpenAPI()
-                .addServersItem(new Server().url("/"))
+                .addServersItem(new Server().url("/api").description("Swagger API"))
                 .info(info)
                 .addSecurityItem(securityRequirement)
                 .components(components);
+
     }
 }
