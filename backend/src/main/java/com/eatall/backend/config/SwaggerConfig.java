@@ -6,12 +6,19 @@ import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.filter.ForwardedHeaderFilter;
 
+@Slf4j
 @Configuration
 public class SwaggerConfig {
+    @Value("${spring.profiles.active:default}")
+    private String activeProfile;
+
     /*
     * 스프링 애플리케이션에서 Custom HTTP Header를 인식하기 위함
     * */
@@ -40,11 +47,14 @@ public class SwaggerConfig {
                         .scheme("bearer")
                         .bearerFormat("JWT"));
 
+        log.info("activeProfile: {}", activeProfile);
+
+        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
+
         return new OpenAPI()
-                .addServersItem(new Server().url("/api").description("Swagger API"))
+                .addServersItem(new Server().url(serverUrl).description("Swagger API"))
                 .info(info)
                 .addSecurityItem(securityRequirement)
                 .components(components);
-
     }
 }
