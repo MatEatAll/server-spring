@@ -49,7 +49,8 @@ public class SwaggerConfig {
 
         log.info("activeProfile: {}", activeProfile);
 
-        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
+//        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
+        String serverUrl = "";
 
         return new OpenAPI()
                 .addServersItem(new Server().url(serverUrl).description("Swagger API"))
