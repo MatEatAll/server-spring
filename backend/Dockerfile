@@ -1,6 +1,13 @@
-#서버 배포 테스트
-FROM openjdk:17-jdk-slim
+FROM openjdk:17.0-slim
 
-COPY build/libs/*.jar app.jar
+CMD ["./gradlew", "clean", "build"]
 
-ENTRYPOINT ["java", "-jar", "/app.jar"]
+VOLUME /tmp
+
+ARG JAR_FILE=build/libs/backend-0.0.1-SNAPSHOT.jar
+
+COPY ${JAR_FILE} app.jar
+
+EXPOSE 8080
+
+ENTRYPOINT ["java","-jar","/app.jar"]
