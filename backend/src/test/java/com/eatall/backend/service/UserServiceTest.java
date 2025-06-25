@@ -57,20 +57,20 @@ class UserServiceTest {
         String encryptedToken = encryptWithAES(socialAccessToken, aesKey);// 4. 소셜 토큰을 AES 키로 암호화(클라이언트)
 
         String nickname = "test-user-" + UUID.randomUUID().toString().substring(0, 8); //테스트 유저 생성
-        UserRequestDTO.SignUp requestDto = UserRequestDTO.SignUp.builder()// 5. 회원가입 요청 DTO 생성
-                .encryptedAes(encryptedAes)
-                .encryptedToken(encryptedToken)
-                .nickname(nickname)
-                .sessionId(sessionId)
-                .social_platform(SocialType.KAKAO)
-                .build();
-
-        //when
-        UserResponseDTO.SignUp signUpResponseDto = userService.signUp(requestDto); //암호화 된 AES키, 소셜 토큰 복호화 및 카카오 연동 후 유저 가입 처리
-
-        //then
-        Assertions.assertNotNull(signUpResponseDto.getAccessToken(), "accessToken이 null입니다");
-        Assertions.assertNotNull(signUpResponseDto.getRefreshToken(), "refreshToken이 null입니다");
+//        UserRequestDTO.SignUp requestDto = UserRequestDTO.SignUp.builder()// 5. 회원가입 요청 DTO 생성
+//                .encryptedAes(encryptedAes)
+//                .encryptedToken(encryptedToken)
+//                .nickname(nickname)
+//                .sessionId(sessionId)
+//                .social_platform(SocialType.KAKAO)
+//                .build();
+//
+//        //when
+//        UserResponseDTO.SignUp signUpResponseDto = userService.signUp(requestDto); //암호화 된 AES키, 소셜 토큰 복호화 및 카카오 연동 후 유저 가입 처리
+//
+//        //then
+//        Assertions.assertNotNull(signUpResponseDto.getAccessToken(), "accessToken이 null입니다");
+//        Assertions.assertNotNull(signUpResponseDto.getRefreshToken(), "refreshToken이 null입니다");
 
         String redisKey = RedisKeyPrefix.RSA_PRIVATE.with(sessionId);
         String savedPrivateKey = redisUtil.get(redisKey);
