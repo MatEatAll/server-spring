@@ -84,27 +84,20 @@ public class SecurityConfig{
     * */
 
     @Bean
-    @Order(0)
+    @Order(1)
     public SecurityFilterChain defaultFilterChain(HttpSecurity http) throws Exception{
-//        http
-//                .authorizeHttpRequests(authorize -> authorize
-//
-//                        .requestMatchers(
-//                                "/v3/api-docs/**",
-//                                "/swagger-ui/**",
-//                                "/swagger-ui.html",
-//                                "/swagger-resources/**",
-//                                "/webjars/**",
-//                                "/error"
-//                        ).permitAll()
-//                        .anyRequest().authenticated()
-//                )
-//                .csrf(csrf -> csrf.disable());
-//        return http.build();
-        
         return http
-                .securityMatcher(SWAGGER_WHITELIST)
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .securityMatcher("/**")
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(
+                    "/v3/api-docs/**",
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/swagger-resources/**",
+                                "/webjars/**",
+                                "/error"
+                        ).permitAll()
+                )
                 .build();
     }
 
@@ -112,7 +105,7 @@ public class SecurityConfig{
     * 일반 API용 filter chain
     * */
     @Bean
-    @Order(1)
+    @Order(0)
     public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
         http
                 .securityMatcher("/api/**")
@@ -125,7 +118,8 @@ public class SecurityConfig{
                                 "/api/token/public-key",
                                 "/api/token/refresh",
                                 "/api/user/authorize",
-                                "/api/user/verification"
+                                "/api/user/verification",
+                                "/api/test"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
