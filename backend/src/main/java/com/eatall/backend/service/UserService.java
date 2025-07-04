@@ -143,7 +143,7 @@ public class UserService {
             user.addAuthority(authority);
 
             userRepository.save(user);
-                log.info("회원가입 성공 - userId: {}, email: {}, nickname: {}", user.getId(), user.getEmail(), user.getNickname());
+            log.info("회원가입 성공 - userId: {}, email: {}, nickname: {}", user.getId(), user.getEmail(), user.getNickname());
         }else{
             user = optionalUser.get();
         }
@@ -162,6 +162,7 @@ public class UserService {
         String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(user.getId().toString());
         redisUtil.set(redisKey, jwtToken.getRefreshToken(), 7L, TimeUnit.DAYS);
 
+        log.debug("redis에 토큰 저장 성공");
         return UserResponseDTO.Authorization.builder()
                     .accessToken(jwtToken.getAccessToken())
                     .refreshToken(jwtToken.getRefreshToken())
@@ -179,11 +180,17 @@ public class UserService {
     }
 
     public UserResponseDTO.Search searchUsers(String nickname){
-        if (nickname == null || nickname.trim().isEmpty()) { //nickname이 공백이거나 아예 비어있는지 확인
+        if (nickname == null || nickname.trim().isEmpty()) { //nickname이 null이거나 아예 비어있는지 확인
+            log.info("전달된 nickname 파라미터가 null이거나 비어있음: {}", nickname);
             throw new UserExceptionHandler(ErrorStatus.INVALID_SEARCH_KEYWORD);
         }
 
         List<User> users = userRepository.searchByNickname(nickname);
+
+        if(users.isEmpty()){
+            log.info("닉네임 검색 결과 없음: {}", nickname);
+            throw new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS);
+        }
 
         List<UserResponseDTO.Search.SearchUserInfo> userInfoList = users.stream()
                 .map(user -> UserResponseDTO.Search.SearchUserInfo.builder()
