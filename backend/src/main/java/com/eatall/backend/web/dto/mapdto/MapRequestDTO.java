@@ -20,4 +20,20 @@ public class MapRequestDTO {
         private PlaceCategory locationCategory;
         private MapAuthority defaultAuthority;
     }
+
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class UpdateTitle {
+        private String title;
+    }
+
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class UpdateDescription {
+        private String description;
+    }
 }
