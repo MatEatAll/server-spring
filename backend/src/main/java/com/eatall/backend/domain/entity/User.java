@@ -1,6 +1,7 @@
 package com.eatall.backend.domain.entity;
 
 import com.eatall.backend.domain.common.BaseEntity;
+import com.eatall.backend.domain.enums.ImageType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
@@ -28,12 +29,17 @@ public class User extends BaseEntity {
     @Column(nullable = false, length = 100, unique = true)
     private String email;
 
+    @Enumerated(EnumType.STRING)
+    private ImageType custom_image_type;
+
+    @Column(length = 255)
     private String profile_image;
 
     @Enumerated(EnumType.STRING)
     private SocialType provider;
 
-    private boolean activated;
+    @Column(length = 512, unique = true)
+    private String fcm_token;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
