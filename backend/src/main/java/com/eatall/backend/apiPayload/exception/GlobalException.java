@@ -37,4 +37,9 @@ public class GlobalException {
     public ApiResponse<ErrorStatus> handleAuthorityException(AuthorityExceptionHandler handler) {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
+
+    @ExceptionHandler(MapExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleMapException(MapExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
 }
