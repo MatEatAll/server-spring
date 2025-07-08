@@ -133,7 +133,6 @@ public class UserService {
                     .email(userInfo.getEmail())
                     .profile_image(userInfo.getPicture())
                     .provider(SocialType.KAKAO)
-                    .activated(true)
                     .build();
 
             Authority authority = authorityRepository.findByRoleName(RoleType.ROLE_USER)
