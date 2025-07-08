@@ -23,4 +23,22 @@ public class MapResponseDTO {
         private Long createUserId;
         private LocalDateTime createdAt;
     }
+
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class UpdateTitle {
+        private Long mapId;
+        private String title;
+    }
+
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class UpdateDescription {
+        private Long mapId;
+        private String description;
+    }
 }
