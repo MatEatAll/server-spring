@@ -34,12 +34,7 @@ public class MapController {
 
     @Operation(
             summary = "지도 제목 수정",
-            description =
-                """
-                특정 지도(mapId)의 제목(title)을 수정합니다. 
-                요청 본문에는 수정할 제목(title)을 포함하세요.
-                권한이 없는 사용자는 제목을 수정할 수 없습니다.
-                """
+            description =  "특정 지도(mapId)의 제목(title)을 수정합니다."
 
     )
     @PatchMapping("/{mapId}/title")
@@ -51,12 +46,8 @@ public class MapController {
 
     @Operation(
             summary = "지도 설명 수정",
-            description =
-                """
-                특정 지도(mapId)의 설명(description)을 수정합니다. 
-                요청 본문에는 수정할 설명(description)을 포함하세요.
-                권한이 없는 사용자는 지도 설명을 수정할 수 없습니다.
-                """
+            description = "특정 지도(mapId)의 설명(description)을 수정합니다."
+
     )
     @PatchMapping("/{mapId}/description")
     public ApiResponse<MapResponseDTO.UpdateDescription> updateDescription(
