@@ -1,0 +1,83 @@
+package com.eatall.backend.web.controller;
+
+import com.eatall.backend.apiPayload.ApiResponse;
+import com.eatall.backend.service.MarkerService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+import com.eatall.backend.web.dto.markerdto.MarkerRequestDTO;
+import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
+
+import java.util.List;
+
+@Slf4j
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/markers")
+@Tag(name = "마커 관리", description = "지도 마커 생성, 조회, 수정, 삭제 API")
+public class MarkerController {
+    private final MarkerService markerService;
+
+    @Operation(summary = "마커 생성", description = "특정 지도에 새로운 마커를 생성합니다.")
+    @PostMapping
+    public ApiResponse<MarkerResponseDTO.Create> createMarker(
+            @Valid @RequestBody MarkerRequestDTO.Create request) {
+        log.info("마커 생성 요청: {}", request);
+        MarkerResponseDTO.Create response = markerService.createMarker(request);
+        return ApiResponse.onSuccess(response);
+    }
+
+    @Operation(summary = "지도별 마커 목록 조회", description = "특정 지도의 모든 마커를 조회합니다.")
+    @GetMapping("/map/{mapId}")
+    public ApiResponse<List<MarkerResponseDTO.Info>> getMarkersByMap(
+            @Parameter(description = "지도 ID") @PathVariable Long mapId) {
+
+        log.info("지도 ID {}의 마커 목록 조회", mapId);
+        List<MarkerResponseDTO.Info> response = markerService.getMarkersByMap(mapId);
+        return ApiResponse.onSuccess(response);
+    }
+
+    @Operation(summary = "마커 상세 조회", description = "특정 마커의 상세 정보를 조회합니다.")
+    @GetMapping("/{markerId}")
+    public ApiResponse<List<MarkerResponseDTO.Info>> getMarker(
+            @Parameter(description = "마커 ID") @PathVariable Long markerId) {
+
+        log.info("마커 ID {}의 상세 정보 조회", markerId);
+        MarkerResponseDTO.Info response = markerService.getMarker(markerId);
+        return ApiResponse.onSuccess(response);
+    }
+
+    @Operation(summary = "마커 삭제", description = "특정 마커를 삭제합니다. 마커 생성자만 삭제 가능합니다.")
+    @DeleteMapping("/{markerId}") // 단순 삭제 로직이므로 DeleteMapping 적용
+    public ApiResponse<Void> deleteMarker(
+            @Parameter(description = "마커 ID") @PathVariable Long markerId) {
+
+        log.info("마커 ID {}의 삭제 요청", markerId);
+        markerService.deleteMarker(markerId);
+        return ApiResponse.onSuccess(null);
+    }
+
+    @Operation(summary = "사용자별 마커 조회", description = "현재 로그인한 사용자가 생성한 모든 마커를 조회합니다.")
+    @GetMapping("/my")
+    public ApiResponse<List<MarkerResponseDTO.Info>> getMyMarkers() {
+
+        log.info("내 마커 목록 조회");
+        List<MarkerResponseDTO.Info> response = markerService.getMyMarkers();
+        return ApiResponse.onSuccess(response);
+    }
+
+    @Operation(summary = "지도별 음식 카테고리 마커 조회", description = "특정 지도에서 특정 음식 카테고리의 마커들을 조회합니다.")
+    @GetMapping("/map/{mapId}/category/{foodCategoryCode}")
+    public ApiResponse<List<MarkerResponseDTO.Info>> getMarkersByCategory(
+            @Parameter(description = "지도 ID") @PathVariable Long mapId,
+            @Parameter(description = "음식 카테고리 (1: KOREAN 등)") @PathVariable Integer foodCategoryCode){
+
+        log.info("지도 ID {}의 {} 카테고리 마커 조회", mapId, foodCategoryCode);
+        List<MarkerResponseDTO.Info> response = markerService.getMarkersByCategory(mapId, foodCategoryCode);
+        return ApiResponse.onSuccess(response);
+    }
+}
