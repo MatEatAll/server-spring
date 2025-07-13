@@ -28,13 +28,13 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class MarkerService {
     private final UserRepository userRepository;
     private final MapRepository mapRepository;
     private final MarkerRepository markerRepository;
     private final MapParticipationRepository mapParticipationRepository;
 
-    @Transactional
     public MarkerResponseDTO.Create createMarker(MarkerRequestDTO.Create requestDto){
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         User user = userRepository.findById(userId)
@@ -91,7 +91,6 @@ public class MarkerService {
         return convertToInfoDTO(marker);
     }
 
-    @Transactional
     public void deleteMarker(Long markerId) {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
 
@@ -142,7 +141,7 @@ public class MarkerService {
     // Marker -> MarkerResponseDTO.Info 변환
     private MarkerResponseDTO.Info convertToInfoDTO(Marker marker) {
         return MarkerResponseDTO.Info.builder()
-                .markerid(marker.getId())
+                .markerId(marker.getId())
                 .mapId(marker.getMap().getId())
                 .mapTitle(marker.getMap().getTitle())
                 .name(marker.getName())
@@ -156,5 +155,4 @@ public class MarkerService {
                 .updatedAt(marker.getUpdatedAt())
                 .build();
     }
-
 }

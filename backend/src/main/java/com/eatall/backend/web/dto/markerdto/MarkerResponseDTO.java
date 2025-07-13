@@ -30,7 +30,7 @@ public class MarkerResponseDTO {
     @AllArgsConstructor
     public static class Info { // 상세
 
-        private Long markerid;
+        private Long markerId;
         private Long mapId;
         private String mapTitle; // 지도 제목
         private String name;
