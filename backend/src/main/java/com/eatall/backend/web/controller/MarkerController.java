@@ -43,7 +43,7 @@ public class MarkerController {
 
     @Operation(summary = "마커 상세 조회", description = "특정 마커의 상세 정보를 조회합니다.")
     @GetMapping("/{markerId}")
-    public ApiResponse<List<MarkerResponseDTO.Info>> getMarker(
+    public ApiResponse<MarkerResponseDTO.Info> getMarker(
             @Parameter(description = "마커 ID") @PathVariable Long markerId) {
 
         log.info("마커 ID {}의 상세 정보 조회", markerId);
