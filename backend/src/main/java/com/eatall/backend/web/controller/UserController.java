@@ -1,6 +1,7 @@
 package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
+import com.eatall.backend.apiPayload.code.status.SuccessStatus;
 import com.eatall.backend.service.UserService;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,7 +30,8 @@ public class UserController {
     @Operation(summary = "닉네임 중복 체크", description = "닉네임 중복 여부를 검사합니다.")
     @GetMapping("/verification")
     public ApiResponse<?> verifyNickname(@RequestParam String nickname){
-        return userService.verifyNickname(nickname);
+        userService.verifyNickname(nickname);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
     }
 
     @Operation(summary = "유저명 검색", description = "지도 초대를 위해 유저 닉네임을 검색합니다.")

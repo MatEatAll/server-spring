@@ -171,11 +171,10 @@ public class UserService {
     }
 
 
-    public ApiResponse<?> verifyNickname(String nickname){
+    public void verifyNickname(String nickname){
         if(userRepository.existsByNickname(nickname)){
             throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
         }
-        return ApiResponse.onSuccess(SuccessStatus.NICKNAME_NOT_EXISTS);
     }
 
     public UserResponseDTO.Search searchUsers(String nickname){
