@@ -16,34 +16,34 @@ public enum ErrorStatus implements BaseErrorCode {
     _FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON403", "금지된 요청입니다."),
 
     //Redis
-    REDIS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND,"REDIS400_1","Redis에서 해당 키를 찾을 수 없습니다."),
-    REDIS_KEY_NOT_MATCH(HttpStatus.INTERNAL_SERVER_ERROR, "REDIS400_2","요청한 Refresh Token이 Redis에 저장된 토큰과 일치하지 않습니다."),
+    REDIS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND,"REDIS400-1","Redis에서 해당 키를 찾을 수 없습니다."),
+    REDIS_KEY_NOT_MATCH(HttpStatus.INTERNAL_SERVER_ERROR, "REDIS400-2","요청한 Refresh Token이 Redis에 저장된 토큰과 일치하지 않습니다."),
 
     //암호화 관련
-    AES_DECRYPTION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400_1","AES 키 복호화 실패"),
-    SOCIAL_TOKEN_DECRYPTION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CRYPTO400_2","Social Access Token 복호화 실패"),
-    RSA_KEYPAIR_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400_3","RSA 키쌍 생성 중 오류가 발생했습니다."),
-    RSA_PRIVATE_KEY_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400_4","RSA 개인키 생성 중 오류가 발생했습니다."),
+    AES_DECRYPTION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400-1","AES 키 복호화 실패"),
+    SOCIAL_TOKEN_DECRYPTION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CRYPTO400-2","Social Access Token 복호화 실패"),
+    RSA_KEYPAIR_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400-3","RSA 키쌍 생성 중 오류가 발생했습니다."),
+    RSA_PRIVATE_KEY_GENERATION_FAILED(HttpStatus.INTERNAL_SERVER_ERROR,"CRYPTO400-4","RSA 개인키 생성 중 오류가 발생했습니다."),
 
 //    RSA_PRIVATE_KEY_PARSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "CRYPTO400_4", "RSA 개인키 파싱에 실패했습니다.")
 
     //소셜 관련
-    KAKAO_RESPONSE_PARSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "SOCIAL400_1", "카카오 응답 파싱에 실패했습니다."),
-    KAKAO_API_CALL_FAILED(HttpStatus.BAD_GATEWAY,"SOCIAL400_2 ","카카오 API 호출에 실패했습니다."),
+    KAKAO_RESPONSE_PARSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "SOCIAL400-1", "카카오 응답 파싱에 실패했습니다."),
+    KAKAO_API_CALL_FAILED(HttpStatus.BAD_GATEWAY,"SOCIAL400-2 ","카카오 API 호출에 실패했습니다."),
 
     //토큰 관련
-    REFRESH_TOKEN_EXPIRED(HttpStatus.BAD_REQUEST,"TOKEN400_1", "Refresh Token이 만료되었습니다."),
-    REFRESH_TOKEN_NOT_EXISTS(HttpStatus.NO_CONTENT, "TOKEN400_2", "저장된 Refresh Token이 없습니다."),
-    REFRESH_TOKEN_NOT_MATCH(HttpStatus.BAD_REQUEST, "TOKEN400_3", "요청한 Refresh Token이 저장된 Refresh Token과 일치하지 않습니다."),
+    REFRESH_TOKEN_EXPIRED(HttpStatus.BAD_REQUEST,"TOKEN400-1", "Refresh Token이 만료되었습니다."),
+    REFRESH_TOKEN_NOT_EXISTS(HttpStatus.NO_CONTENT, "TOKEN400-2", "저장된 Refresh Token이 없습니다."),
+    REFRESH_TOKEN_NOT_MATCH(HttpStatus.BAD_REQUEST, "TOKEN400-3", "요청한 Refresh Token이 저장된 Refresh Token과 일치하지 않습니다."),
 
     //유저 관련
-    USER_NOT_EXISTS(HttpStatus.NOT_FOUND, "USER400_1", "해당하는 유저를 찾을 수 없습니다."),
-    NICKNAME_ALREADY_EXISTS(HttpStatus.INTERNAL_SERVER_ERROR,"USER400_2","이미 존재하는 유저 닉네임입니다."),
-    INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "USER400_3", "검색어가 null이거나 비어있습니다."),
-    USER_NOT_AUTHORIZED(HttpStatus.NOT_ACCEPTABLE, "USER400_3", "인증되지 않은 유저입니다."),
+    USER_NOT_EXISTS(HttpStatus.NOT_FOUND, "USER400-1", "해당하는 유저를 찾을 수 없습니다."),
+    NICKNAME_ALREADY_EXISTS(HttpStatus.INTERNAL_SERVER_ERROR,"USER400-2","이미 존재하는 유저 닉네임입니다."),
+    INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "USER400-3", "검색어가 null이거나 비어있습니다."),
+    USER_NOT_AUTHORIZED(HttpStatus.NOT_ACCEPTABLE, "USER400-4", "인증되지 않은 유저입니다."),
 
     //서비스 접근 권한 관련
-    AUTHORITY_NOT_EXISTS(HttpStatus.NOT_FOUND, "AUTHORITY400_1", "해당하는 서비스 접근 권한을 찾을 수 없습니다.")
+    AUTHORITY_NOT_EXISTS(HttpStatus.NOT_FOUND, "AUTHORITY400-1", "해당하는 서비스 접근 권한을 찾을 수 없습니다.")
     ;
 
     private final HttpStatus httpStatus;
