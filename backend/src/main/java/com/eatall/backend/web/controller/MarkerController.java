@@ -1,6 +1,7 @@
 package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
+import com.eatall.backend.apiPayload.code.status.SuccessStatus;
 import com.eatall.backend.service.MarkerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -53,12 +54,12 @@ public class MarkerController {
 
     @Operation(summary = "마커 삭제", description = "특정 마커를 삭제합니다. 마커 생성자만 삭제 가능합니다.")
     @DeleteMapping("/{markerId}") // 단순 삭제 로직이므로 DeleteMapping 적용
-    public ApiResponse<Void> deleteMarker(
+    public ApiResponse<SuccessStatus> deleteMarker(
             @Parameter(description = "마커 ID") @PathVariable Long markerId) {
 
         log.info("마커 ID {}의 삭제 요청", markerId);
         markerService.deleteMarker(markerId);
-        return ApiResponse.onSuccess(null);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
     }
 
     @Operation(summary = "사용자별 마커 조회", description = "현재 로그인한 사용자가 생성한 모든 마커를 조회합니다.")
