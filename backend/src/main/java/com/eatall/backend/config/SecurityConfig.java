@@ -120,6 +120,7 @@ public class SecurityConfig{
                                 "/api/token/refresh",
                                 "/api/user/authorize",
                                 "/api/user/verification",
+                                "/api/restaurants/**",
                                 "/api/test"
                         ).permitAll()
                         .anyRequest().authenticated()

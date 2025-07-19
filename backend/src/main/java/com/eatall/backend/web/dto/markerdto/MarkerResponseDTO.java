@@ -18,8 +18,8 @@ public class MarkerResponseDTO {
         private String name;
         private FoodType foodCategory;
         private String roadAddress;
-        private Integer mapX;
-        private Integer mapY;
+        private Long mapX;
+        private Long mapY;
         private Long createUserId;
         private LocalDateTime createdAt;
     }
@@ -36,8 +36,8 @@ public class MarkerResponseDTO {
         private String name;
         private FoodType foodCategory;
         private String roadAddress;
-        private Integer mapX;
-        private Integer mapY;
+        private Long mapX;
+        private Long mapY;
         private Long createUserId;
         private String createUserName; // 생성자 이름
         private LocalDateTime createdAt;
