@@ -8,6 +8,7 @@ import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.config.jwt.JwtToken;
 import com.eatall.backend.config.jwt.JwtTokenProvider;
 import com.eatall.backend.config.redis.RedisKeyPrefix;
+import com.eatall.backend.config.redis.RedisTtlProperties;
 import com.eatall.backend.config.redis.RedisUtil;
 import com.eatall.backend.config.crypto.CryptoUtil;
 import com.eatall.backend.config.crypto.RSAKeyManager;
@@ -47,6 +48,8 @@ public class UserService {
     private final RSAKeyManager rsaKeyManager;
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final RedisTtlProperties redisTtlProperties;
+
 
 //    public UserResponseDTO.Authorization processUser(UserRequestDTO.Authorization requestDto)   {
 //        // 1. 세션 ID로 RSA 개인키 조회
@@ -159,7 +162,9 @@ public class UserService {
 
         //Redis refresh token 저장
         String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(user.getId().toString());
-        redisUtil.set(redisKey, jwtToken.getRefreshToken(), 7L, TimeUnit.DAYS);
+        long ttl = redisTtlProperties.getRefreshTokenDays();
+
+        redisUtil.set(redisKey, jwtToken.getRefreshToken(), ttl, TimeUnit.DAYS);
 
         log.debug("redis에 토큰 저장 성공");
         return UserResponseDTO.Authorization.builder()
