@@ -26,7 +26,7 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     Optional<Marker> findByIdAndUserId(Long markerId, Long userId);
 
     // 특정 지도에서 음식 카테고리별 마커 조회
-    @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.food_category = :foodCategory")
+    @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.foodCategory = :foodCategory")
     List<Marker> findByMapIdAndFoodCategory(@Param("mapId") Long mapId,
                                             @Param("foodCategory") FoodType foodCategory);
     // 특정 지도의 마커 개수 조회
@@ -34,4 +34,6 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
 
     // 특정 지도에서 마커 존재 여부 확인
     boolean existsByMapIdAndId(Long mapId, Long markerId);
+
+    boolean existsByMapIdAndRoadAddress(Long mapId, String roadAddress);
 }

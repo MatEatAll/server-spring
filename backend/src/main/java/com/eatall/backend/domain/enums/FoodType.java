@@ -15,7 +15,8 @@ public enum FoodType {
     SEAFOOD(8), //해산물, 회
     FUSION(9), //퓨전요리, 기타
     CAFE(10), // 카페
-    BAKERY(11) // 빵집
+    BAKERY(11), // 빵집
+    ETC(12)
     ;
 
     private final int code;
