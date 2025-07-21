@@ -18,12 +18,14 @@ public class MarkerRequestDTO {
         private Long mapId;
 
         @NotBlank(message = "음식점 이름은 필수입니다.")
+        @Size(max = 100, message = "음식점 이름은 100자를 초과할 수 없습니다.")
         private String title;
 
         @NotBlank(message = "음식 카테고리는 필수입니다.")
         private String category;
 
         @NotBlank(message = "도로명 주소는 필수입니다.")
+        @Size(max = 120, message = "도로명 주소는 120자를 초과할 수 없습니다.")
         private String roadAddress;
 
         @NotBlank(message = "X 좌표는 필수입니다.")
