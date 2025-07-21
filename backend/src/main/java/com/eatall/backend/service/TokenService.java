@@ -6,6 +6,7 @@ import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.config.jwt.JwtToken;
 import com.eatall.backend.config.jwt.JwtTokenProvider;
 import com.eatall.backend.config.redis.RedisKeyPrefix;
+import com.eatall.backend.config.redis.RedisTtlProperties;
 import com.eatall.backend.config.redis.RedisUtil;
 import com.eatall.backend.config.crypto.RSAKeyManager;
 import com.eatall.backend.domain.entity.User;
@@ -37,6 +38,7 @@ public class TokenService {
 
     private final UserRepository userRepository;
     private final UserAuthorityRepository userAuthorityRepository;
+    private final RedisTtlProperties redisTtlProperties;
 
     public TokenResponseDTO.PublicKeyResponseDTO issuePublicKey(){
         KeyPair keyPair = rsaKeyManager.generateRsaKeyPair();
@@ -48,7 +50,8 @@ public class TokenService {
 
         String redisKey = RedisKeyPrefix.RSA_PRIVATE.with(sessionId);
 
-        redisUtil.set(redisKey, privateKey, 2L, TimeUnit.MINUTES);
+        long ttl = redisTtlProperties.getPublicKeyMins();
+        redisUtil.set(redisKey, privateKey, ttl, TimeUnit.MINUTES);
 
         return TokenResponseDTO.PublicKeyResponseDTO
                 .builder()
@@ -98,8 +101,9 @@ public class TokenService {
 
         JwtToken jwtToken = jwtTokenProvider.generateToken(userId, roles);
 
-        // 4. Redis에 RefreshToken 업데이트(7일)
-        redisUtil.set(redisKey, jwtToken.getRefreshToken(), 7L, TimeUnit.DAYS);
+        // 4. Redis에 RefreshToken 업데이트
+        long ttl = redisTtlProperties.getRefreshTokenDays();
+        redisUtil.set(redisKey, jwtToken.getRefreshToken(), ttl, TimeUnit.DAYS);
 
         return TokenResponseDTO.Reissue.builder()
                 .accessToken(jwtToken.getAccessToken())
