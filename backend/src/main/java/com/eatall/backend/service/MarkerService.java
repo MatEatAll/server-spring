@@ -1,6 +1,7 @@
 package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.apiPayload.exception.handler.MarkerExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.config.auth.AuthenticationUtil;
 import com.eatall.backend.domain.entity.Map;
@@ -40,14 +41,14 @@ public class MarkerService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
         Map map = mapRepository.findById(requestDto.getMapId())
-                .orElseThrow(() -> new RuntimeException("지도를 찾을 수 없습니다."));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
 
         // 마커 생성 권한 체크
         checkMarkerCreatePermission(userId, requestDto.getMapId());
 
         // 중복 마커 체크 (같은 지도에 같은 주소의 마커가 있는지)
         if (isDuplicatedMarker(requestDto.getMapId(), requestDto.getRoadAddress())) {
-            throw new RuntimeException("이미 등록된 음식점입니다.");
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_DUPLICATE);
         }
 
         // 네이버 카테고리를 FoodType으로 변환
@@ -83,12 +84,12 @@ public class MarkerService {
     public List<RestaurantSearchResponseDTO> searchRestaurantsForMap(Long mapId, String query) {
         // 지도 존재 확인
         Map map = mapRepository.findById(mapId)
-                .orElseThrow(() -> new RuntimeException("지도를 찾을 수 없습니다."));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
 
         // 지도 접근 권한 확인
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         mapParticipationRepository.findByUserIdAndMapId(userId, mapId)
-                .orElseThrow(() -> new RuntimeException("해당 지도에 접근 권한이 없습니다"));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_ACCESS_DENIED));
 
         return naverSearchService.searchRestaurants(query);
     }
@@ -145,7 +146,7 @@ public class MarkerService {
     public List<MarkerResponseDTO.Info> getMarkersByMap(Long mapId) {
         // 지도가 존재하는지 확인
         Map map = mapRepository.findById(mapId)
-                .orElseThrow(() -> new RuntimeException("지도를 찾을 수 없습니다."));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
 
         List<Marker> markers = markerRepository.findByMapId(mapId);
 
@@ -157,7 +158,7 @@ public class MarkerService {
     @Transactional(readOnly = true)
     public MarkerResponseDTO.Info getMarker(Long markerId) {
         Marker marker = markerRepository.findById(markerId)
-                .orElseThrow(() -> new RuntimeException("마커를 찾을 수 없습니다."));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
 
         return convertToInfoDTO(marker);
     }
@@ -167,7 +168,7 @@ public class MarkerService {
 
         // 마커 존재 및 소유권 확인
         Marker marker = markerRepository.findByIdAndUserId(markerId, userId)
-                .orElseThrow(() -> new RuntimeException("마커를 찾을 수 없거나 삭제 권한이 없습니다."));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_DELETE_PERMISSION_DENIED));
 
         markerRepository.delete(marker);
     }
@@ -186,7 +187,7 @@ public class MarkerService {
     public List<MarkerResponseDTO.Info> getMarkersByCategory(Long mapId, Integer foodCategoryCode) {
         // 지도 존재 확인
         Map map = mapRepository.findById(mapId)
-                .orElseThrow(() -> new RuntimeException("지도를 찾을 수 없습니다."));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
 
         // FoodType 반환
         FoodType foodType = FoodType.fromCode(foodCategoryCode);
@@ -201,11 +202,11 @@ public class MarkerService {
     // 마커 생성 권한 체크
     private void checkMarkerCreatePermission(Long userId, Long mapId) {
         MapParticipation participation = mapParticipationRepository.findByUserIdAndMapId(userId, mapId)
-                .orElseThrow(() -> new RuntimeException("해당 지도에 참여하지 않았습니다."));
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_PARTICIPATION_NOT_FOUND));
 
         // 권한 체크: 지도에 참여한 유저들은 각자의 마커를 생성 가능
         if (participation.getAuthority() != MapAuthority.ALL) {
-            throw new RuntimeException("마커 생성 권한이 없습니다.");
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_PERMISSION_DENIED);
         }
     }
 

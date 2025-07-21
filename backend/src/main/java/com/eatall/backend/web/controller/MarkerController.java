@@ -10,7 +10,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.annotations.Parent;
 import org.springframework.web.bind.annotation.*;
 import com.eatall.backend.web.dto.markerdto.MarkerRequestDTO;
 import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
@@ -38,7 +37,7 @@ public class MarkerController {
     @GetMapping("/map/{mapId}/search")
     public ApiResponse<List<RestaurantSearchResponseDTO>> searchRestaurantsForMap(
             @Parameter(description = "지도 ID") @PathVariable Long mapId,
-            @Parameter(description = "검색어") @PathVariable String query) {
+            @Parameter(description = "검색어") @RequestParam String query) {
         log.info("[MarkerController - searchRestaurantsForMap] - 지도 ID {} 에서 '{}' 검색", mapId, query);
         List<RestaurantSearchResponseDTO> response = markerService.searchRestaurantsForMap(mapId, query);
         return ApiResponse.onSuccess(response);
@@ -48,7 +47,7 @@ public class MarkerController {
     @GetMapping("/map/{mapId}/duplicate-check")
     public ApiResponse<Boolean> checkDuplicate(
             @Parameter(description = "지도 ID") @PathVariable Long mapId,
-            @Parameter(description = "도로명 주소") @PathVariable String roadAddress) {
+            @Parameter(description = "도로명 주소") @RequestParam String roadAddress) {
 
         log.info("[MarkerController - checkDuplicate] - 지도 ID {} 에서 주소 '{}' 중복 체크", mapId, roadAddress);
         boolean isDuplicate = markerService.isDuplicatedMarker(mapId, roadAddress);

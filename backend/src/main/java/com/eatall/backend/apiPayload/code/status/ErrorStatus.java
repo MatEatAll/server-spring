@@ -44,6 +44,15 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "USER400-3", "검색어가 null이거나 비어있습니다."),
     USER_NOT_AUTHORIZED(HttpStatus.NOT_ACCEPTABLE, "USER400-4", "인증되지 않은 유저입니다."),
 
+    // 마커 관련 에러
+    MAP_NOT_FOUND(HttpStatus.NOT_FOUND, "MAP404-1", "지도를 찾을 수 없습니다."),
+    MARKER_NOT_FOUND(HttpStatus.NOT_FOUND, "MARKER404-1", "마커를 찾을 수 없습니다."),
+    MARKER_DUPLICATE(HttpStatus.CONFLICT, "MARKER400-2", "이미 등록된 마커입니다."),
+    MARKER_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "MARKER403-1", "마커 생성 권한이 없습니다."),
+    MARKER_DELETE_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "MARKER403-2", "마커를 찾을 수 없거나 삭제 권한이 없습니다."),
+    MAP_PARTICIPATION_NOT_FOUND(HttpStatus.FORBIDDEN, "MAP403-1", "해당 지도에 참여하지 않았습니다."),
+    MAP_ACCESS_DENIED(HttpStatus.FORBIDDEN, "MAP403-2", "해당 지도에 접근 권한이 없습니다."),
+
     //서비스 접근 권한 관련
     AUTHORITY_NOT_EXISTS(HttpStatus.NOT_FOUND, "AUTHORITY400-1", "해당하는 서비스 접근 권한을 찾을 수 없습니다.")
     ;

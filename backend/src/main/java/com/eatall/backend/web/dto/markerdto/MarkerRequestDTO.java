@@ -29,7 +29,7 @@ public class MarkerRequestDTO {
         @NotBlank(message = "X 좌표는 필수입니다.")
         private String mapx; // 네이버 api상에서 위도, 경도 좌표가 문자열로 수신됨
 
-        @NotNull(message = "Y 좌표는 필수입니다.")
+        @NotBlank(message = "Y 좌표는 필수입니다.")
         private String mapy;
 
         // 선택사항들
