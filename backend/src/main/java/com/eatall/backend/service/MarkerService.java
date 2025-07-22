@@ -129,7 +129,7 @@ public class MarkerService {
 
     // 마커 생성 권한 체크
     private void checkMarkerCreatePermission(Long userId, Long mapId) {
-        MapParticipation participation = mapParticipationRepository.findByUserIdAndMapId(userId, mapId)
+        MapParticipation participation = mapParticipationRepository.findByMapIdAndUserId(mapId, userId)
                 .orElseThrow(() -> new RuntimeException("해당 지도에 참여하지 않았습니다."));
 
         // 권한 체크: 지도에 참여한 유저들은 각자의 마커를 생성 가능
