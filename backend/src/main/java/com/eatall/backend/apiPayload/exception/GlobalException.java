@@ -42,4 +42,19 @@ public class GlobalException {
     public ApiResponse<ErrorStatus> handleMapException(MapExceptionHandler handler){
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
+
+    @ExceptionHandler(FcmExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleFcmException(FcmExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    @ExceptionHandler(MapInvitationExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleMapInvitationException(MapInvitationExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    @ExceptionHandler(MapParticipationExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleMapParticipationException(MapParticipationExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
 }
