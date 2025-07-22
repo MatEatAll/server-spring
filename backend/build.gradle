@@ -58,6 +58,11 @@ dependencies {
 	compileOnly 'org.projectlombok:lombok'
 	annotationProcessor 'org.projectlombok:lombok'
 
+	//fcm
+	dependencies {
+		implementation 'com.google.firebase:firebase-admin:9.5.0'
+	}
+
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
