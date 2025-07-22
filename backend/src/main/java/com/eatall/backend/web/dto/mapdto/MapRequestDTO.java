@@ -2,13 +2,20 @@ package com.eatall.backend.web.dto.mapdto;
 
 import com.eatall.backend.domain.enums.GroupCategory;
 import com.eatall.backend.domain.enums.MapAuthority;
+import com.eatall.backend.domain.enums.MapRole;
 import com.eatall.backend.domain.enums.PlaceCategory;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 public class MapRequestDTO {
+
+    /**
+     * 지도 생성 요청 DTO
+     */
     @Getter
     @NoArgsConstructor
     @AllArgsConstructor
@@ -17,10 +24,13 @@ public class MapRequestDTO {
         private String title;
         private String description;
         private GroupCategory groupCategory;
-        private PlaceCategory locationCategory;
+        private PlaceCategory placeCategory;
         private MapAuthority defaultAuthority;
     }
 
+    /**
+     * 지도 제목 수정 요청 DTO
+     */
     @Getter
     @NoArgsConstructor
     @AllArgsConstructor
@@ -29,11 +39,48 @@ public class MapRequestDTO {
         private String title;
     }
 
+    /**
+     * 지도 설명 수정 요청 DTO
+     */
     @Getter
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
     public static class UpdateDescription {
         private String description;
+    }
+
+    /**
+     * 유저 초대 요청 DTO
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Invite {
+        private List<Long> userIds;
+    }
+
+    /**
+     * 권한 변경 요청 DTO
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class UpdateAuthority{
+        private List<Long> userIds;
+        private MapAuthority mapAuthority;
+    }
+
+    /**
+     * 지도 멤버 삭제 요청 DTO
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class RemoveMembers{
+        private List<Long> userIds;
     }
 }

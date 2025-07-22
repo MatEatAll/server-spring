@@ -1,17 +1,18 @@
 package com.eatall.backend.web.dto.mapdto;
 
-import com.eatall.backend.domain.enums.GroupCategory;
-import com.eatall.backend.domain.enums.MapAuthority;
-import com.eatall.backend.domain.enums.PlaceCategory;
+import com.eatall.backend.domain.enums.*;
+import com.eatall.backend.service.MapService;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class MapResponseDTO {
 
+    /** 지도 생성 결과 응답 DTO */
     @Getter
     @NoArgsConstructor
     @AllArgsConstructor
@@ -24,6 +25,7 @@ public class MapResponseDTO {
         private LocalDateTime createdAt;
     }
 
+    /** 지도 제목 수정 결과 응답 DTO */
     @Getter
     @NoArgsConstructor
     @AllArgsConstructor
@@ -33,6 +35,7 @@ public class MapResponseDTO {
         private String title;
     }
 
+    /** 지도 설명 수정 결과 응답 DTO */
     @Getter
     @NoArgsConstructor
     @AllArgsConstructor
@@ -40,5 +43,123 @@ public class MapResponseDTO {
     public static class UpdateDescription {
         private Long mapId;
         private String description;
+    }
+
+    /** 지도 초대 대상 단일 사용자 정보 DTO */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class InviteUser {
+        private Long mapInvitationId;
+        private Long mapId;
+        private Long receiverId;
+        private String nickname;
+        private InvitationStatus status; // PENDING으로 시작
+    }
+
+    /** 지도 초대 대상 사용자 리스트 응답 DTO */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class InviteUsers {
+        private List<InviteUser> invitations;
+    }
+
+    /** 특정 지도에 참여 중인 사용자 전체 목록 응답 DTO */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SearchMembers{
+        private Long mapId;
+        private List<SearchMember> members;
+    }
+
+    /** 지도 참여자 단일 정보 DTO */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SearchMember{
+        private Long userId;
+        private String nickname;
+        private String profileImage;
+    }
+
+    /** 지도에서 제거된 단일 사용자 정보 DTO */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class RemoveMember{
+        private Long userId;
+        private String nickname;
+        private String profileImage;
+        private MapAuthority authority;
+    }
+
+
+    /** 지도에서 제거된 사용자 리스트 응답 DTO */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class RemoveMembers{
+        private Long mapId;
+        private List<RemoveMember> members;
+    }
+
+    /**
+     * 특정 지도에 대한 소유자 단일 정보 DTO
+     * ex) 소유자의 id, 닉네임, 프로필 이미지 포함
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SearchOwner{
+        private Long userId;
+        private String nickname;
+        private String profileImage;
+    }
+
+    /**
+     * 특정 지도에 대한 소유자 리스트 응답 DTO
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SearchOwners{
+        private List<SearchOwner> owners;
+    }
+
+    /**
+     * 특정 유저가 소유한 지도 단일 정보 DTO
+     * ex) 지도 제목, 설명, 작성자 정보 포함
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SearchMap {
+        private Long mapId;
+        private String title;
+        private String description;
+        private String nickname;
+        private String profileImage;
+    }
+
+    /**
+     * 특정 유저가 소유한 지도 리스트 응답 DTO
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SearchMaps{
+        private List<SearchMap> maps;
     }
 }
