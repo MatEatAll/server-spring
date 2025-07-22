@@ -32,4 +32,8 @@ public class MapParticipation extends BaseEntity {
 
     @Column(nullable = false)
     private MapRole role;
+
+    public void updateAuthority(MapAuthority authority){
+        this.authority = authority;
+    }
 }
