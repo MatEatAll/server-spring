@@ -1,50 +1,52 @@
 package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
-import com.eatall.backend.apiPayload.exception.handler.MapExceptionHandler;
-import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
+import com.eatall.backend.apiPayload.exception.handler.*;
 import com.eatall.backend.config.auth.AuthenticationUtil;
+import com.eatall.backend.converter.MapConverter;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.InvitationStatus;
 import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.domain.enums.MapRole;
+import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.repository.MapInvitationRepository;
 import com.eatall.backend.repository.MapParticipationRepository;
 import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
-import jakarta.servlet.http.HttpServletRequest;
-import lombok.RequiredArgsConstructor;
+import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
+
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class MapService {
     private final UserRepository userRepository;
     private final MapRepository mapRepository;
     private final MapParticipationRepository mapParticipationRepository;
+    private final MapInvitationRepository mapInvitationRepository;
+    private final FcmService fcmService;
 
-    @Transactional
     public MapResponseDTO.Create createMap(MapRequestDTO.Create requestDto){
-        Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        log.debug("Security Context에 저장되어있는 userId는 {}입니다.", userId);
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+        User user = getAuthenticatedUser();
 
         Map map = Map.builder()
                 .title(requestDto.getTitle())
                 .description(requestDto.getDescription())
                 .group_category(requestDto.getGroupCategory())
-                .location_category(requestDto.getLocationCategory())
+                .location_category(requestDto.getPlaceCategory())
                 .default_authority(requestDto.getDefaultAuthority())
                 .build();
-
-        mapRepository.save(map);
 
         MapParticipation mapParticipation = MapParticipation.builder()
                 .map(map)
@@ -55,72 +57,275 @@ public class MapService {
 
         map.getParticipations().add(mapParticipation);
 
-        return MapResponseDTO.Create.builder()
-                .mapId(map.getId())
-                .title(map.getTitle())
-                .description(map.getDescription())
-                .createUserId(user.getId())
-                .createdAt(map.getCreatedAt())
-                .build();
+        mapRepository.save(map);
+
+        log.debug("[MapService - createMap] 지도(ID: {})를 생성하고 소유자(ID: {})로 설정", map.getId(), user.getId());
+
+        return MapConverter.toCreateDTO(map,user);
     }
 
-    @Transactional
     public MapResponseDTO.UpdateTitle updateTitle(MapRequestDTO.UpdateTitle requestDto, Long mapId){
-        Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        log.debug("Security Context에 저장되어있는 userId는 {}입니다.", userId);
+        User user = getAuthenticatedUser();
 
-        // 해당 지도가 존재하는지 확인
-        mapRepository.findById(mapId)
-                .orElseThrow(() -> new MapExceptionHandler(ErrorStatus.MAP_NOT_EXISTS));
+        MapParticipation participation = validateParticipation(mapId, user.getId());
+        validateAuthority(participation.getAuthority(), MapAuthority.ALL, MapAuthority.EDIT);
+        participation.getMap().setTitle(requestDto.getTitle());
 
-        //유저가 해당 지도에 참여 중인지 확인
-        MapParticipation mapParticipation = mapParticipationRepository.findByMapIdAndUserId(mapId, userId)
-                .orElseThrow(() -> new MapExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_FOUND));
-
-        MapAuthority authority = mapParticipation.getAuthority();
-
-        // 전체 or 편집 권한이 없는 경우
-        if(authority != MapAuthority.ALL && authority != MapAuthority.EDIT){
-            log.debug("지도 권한은 {}와 같습니다.",mapParticipation.getAuthority());
-            throw new MapExceptionHandler(ErrorStatus.MAP_FORBIDDEN_AUTHORITY);
-        }
-
-        String title = requestDto.getTitle();
-        mapParticipation.getMap().setTitle(title);
-
-        return MapResponseDTO.UpdateTitle.builder()
-                .mapId(mapParticipation.getMap().getId())
-                .title(mapParticipation.getMap().getTitle())
-                .build();
+        log.debug("[MapService - updateTitle] 지도(ID: {}) 제목을 '{}'로 변경", mapId, requestDto.getTitle());
+        return MapConverter.toUpdateTitleDTO(participation.getMap());
     }
 
-    @Transactional
     public MapResponseDTO.UpdateDescription updateDescription(MapRequestDTO.UpdateDescription requestDto, Long mapId){
+        User user = getAuthenticatedUser();
+        MapParticipation participation = validateParticipation(mapId, user.getId());
+
+        validateAuthority(participation.getAuthority(), MapAuthority.ALL, MapAuthority.EDIT);
+
+        participation.getMap().setDescription(requestDto.getDescription());
+
+        log.debug("[MapService - updateDescription] 지도(ID: {}) 설명을 '{}'로 변경", mapId, requestDto.getDescription());
+        return MapConverter.toUpdateDescriptionDTO(participation.getMap());
+    }
+
+    public MapResponseDTO.InviteUsers inviteUsers(MapRequestDTO.Invite requestDto, Long mapId) {
+        User sender = getAuthenticatedUser();
+        Map map = getMapById(mapId);
+        MapParticipation participation = validateParticipation(mapId, sender.getId());
+
+        // 지도 관리자가 아닌 경우
+        if(participation.getRole() != MapRole.OWNER){
+            log.debug("[MapService - inviteUsers] 사용자(ID: {})는 지도(ID: {})의 소유자가 아님", sender.getId(), mapId);
+            throw new MapExceptionHandler(ErrorStatus.MAP_NOT_OWNER);
+        }
+
+        List<MapInvitation> invitations = requestDto.getUserIds().stream()
+                .map(receiverId -> {
+
+                    User receiver = userRepository.findById(receiverId)
+                            .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+                    // 초대 대상이 이미 지도에 참여 중인지 확인
+                    if (mapParticipationRepository.existsByMapIdAndUserId(map.getId(), receiverId)) {
+                        throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
+                    }
+
+                    // 초대 대상이 이미 초대된 상태인지 확인
+                    if (mapInvitationRepository.existsByMapIdAndSenderIdAndReceiverId(map.getId(), sender.getId(), receiverId)) {
+                        throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
+                    }
+
+                    return MapInvitation.builder()
+                            .map(map)
+                            .sender(sender)
+                            .receiver(receiver)
+                            .status(InvitationStatus.PENDING)
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        mapInvitationRepository.saveAll(invitations);
+
+        // 현재 fcm 테스트 불가로 임시 비활성화
+//        sendInvitations.forEach(invites -> {
+//            fcmService.sendInvitation(invites.getReceiver(), invites.getSender(), invites.getMap());
+//        });
+
+        log.debug("[MapService - inviteUsers] 사용자(ID: {})가 지도(ID: {})에 사용자 {}명 초대", sender.getId(), mapId, invitations.size());
+        return MapConverter.toInviteDTO(invitations);
+    }
+
+    public void acceptInvitation(Long mapInvitationId){
+        User receiver = getAuthenticatedUser();
+
+        // 현재 로그인한 유저가 지도에 초대받았는지 확인
+        MapInvitation mapInvitation = mapInvitationRepository.findByIdAndReceiverId(mapInvitationId, receiver.getId())
+                .orElseThrow(() -> new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_NOT_EXISTS));
+
+        // 이미 거절되었거나 수락된 초대인지 확인
+        InvitationStatus status = mapInvitation.getStatus();
+        if (status == InvitationStatus.ACCEPTED || status == InvitationStatus.DECLINED) {
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_PROCESSED);
+        }
+
+        mapInvitation.updateStatus(InvitationStatus.ACCEPTED);
+
+        // 이미 지도 참여 중인지 확인 -> 초대 수락은 하지 않았는데 직접 지도 공유 요청을 해서 이미 지도에 추가된 상태
+        if(mapParticipationRepository.existsByMapIdAndUserId(mapInvitation.getMap().getId(), receiver.getId())){
+            throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
+        }
+
+        // 지도 참여 등록
+        MapParticipation participation = MapParticipation.builder()
+                .map(mapInvitation.getMap())
+                .user(mapInvitation.getReceiver())
+                .role(MapRole.MEMBER) // 기본 참여자는 MEMBER
+                .build();
+
+        log.debug("[MapService - acceptInvitation] 사용자(ID: {})가 초대(ID: {})를 수락하고 지도(ID: {})에 참여", receiver.getId(), mapInvitation.getId(), mapInvitation.getMap().getId());
+        mapParticipationRepository.save(participation);
+    }
+
+    public void rejectInvitation(Long mapInvitationId) {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        log.debug("Security Context에 저장되어있는 userId는 {}입니다.", userId);
+
+        // 현재 로그인한 유저가 초대받은 내역이 있는지 확인
+        MapInvitation mapInvitation = mapInvitationRepository.findByIdAndReceiverId(mapInvitationId, userId)
+                .orElseThrow(() -> new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_NOT_EXISTS));
+
+        // 이미 거절되었거나 수락된 초대인지 확인
+        InvitationStatus status = mapInvitation.getStatus();
+        if (status == InvitationStatus.ACCEPTED || status == InvitationStatus.DECLINED) {
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_PROCESSED);
+        }
+
+        // 상태를 거절로 업데이트
+        mapInvitation.updateStatus(InvitationStatus.DECLINED);
+    }
+
+    @Transactional(readOnly = true)
+    public MapResponseDTO.SearchMembers searchMembers(Long mapId) {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
 
         // 해당 지도가 존재하는지 확인
         mapRepository.findById(mapId)
                 .orElseThrow(() -> new MapExceptionHandler(ErrorStatus.MAP_NOT_EXISTS));
 
-        //유저가 해당 지도에 참여 중인지 확인
-        MapParticipation mapParticipation = mapParticipationRepository.findByMapIdAndUserId(mapId, userId)
-                .orElseThrow(() -> new MapExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_FOUND));
-
-        MapAuthority authority = mapParticipation.getAuthority();
-
-        // 전체 or 편집 권한이 없는 경우
-        if(authority != MapAuthority.ALL && authority != MapAuthority.EDIT){
-            log.debug("지도 권한은 {}와 같습니다.",mapParticipation.getAuthority());
-            throw new MapExceptionHandler(ErrorStatus.MAP_FORBIDDEN_AUTHORITY);
+        // 해당 지도의 참여자만 조회가 가능하도록
+        if (!mapParticipationRepository.existsByMapIdAndUserId(mapId, userId)) {
+            throw new MapExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_EXISTS);
         }
 
-        String description = requestDto.getDescription();
-        mapParticipation.getMap().setDescription(description);
+        List<MapParticipation> mapParticipations = mapParticipationRepository.findAllByMapId(mapId);
 
-        return MapResponseDTO.UpdateDescription.builder()
-                .mapId(mapParticipation.getMap().getId())
-                .description(mapParticipation.getMap().getDescription())
+        return MapConverter.toSearchMembersDTO(mapId, mapParticipations);
+    }
+
+    public void updateMembersAuthority(Long mapId, MapRequestDTO.UpdateAuthority requestDto){
+        requestDto.getUserIds().forEach(memberId -> {
+                    //존재하는 유저인지 확인
+                    if(!userRepository.existsById(memberId)){
+                        throw new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS);
+                    }
+
+                    // 지도 참여 여부 확인
+                    MapParticipation mp = mapParticipationRepository.findByMapIdAndUserId(mapId, memberId)
+                            .orElseThrow(() -> new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_EXISTS));
+
+                    mp.updateAuthority(requestDto.getMapAuthority());
+                    log.info("지도 ID {}에서 사용자 ID {}의 권한을 {}로 변경했습니다.", mapId, memberId, requestDto.getMapAuthority());
+                }
+        );
+    }
+
+    public MapResponseDTO.RemoveMembers removeMembers(Long mapId, MapRequestDTO.RemoveMembers requestDto){
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+
+        requestDto.getUserIds().stream().distinct().forEach(memberId -> {
+            // 자기 자신은 강퇴 불가
+            if (memberId.equals(userId)){
+                throw new MapParticipationExceptionHandler(ErrorStatus.CANT_REMOVE_SELF);
+            }
+
+            // 존재하는 유저인지 확인
+            if (!userRepository.existsById(memberId)) {
+                throw new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS);
+            }
+
+            // 지도 참여 여부 확인
+            MapParticipation mapParticipation = mapParticipationRepository.findByMapIdAndUserId(mapId, memberId)
+                    .orElseThrow(() -> new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_EXISTS));
+
+            // 삭제
+            mapParticipationRepository.delete(mapParticipation);
+
+            log.info("지도 {}에서 사용자 {} 강퇴 완료", mapId, memberId);
+        });
+
+        List<MapParticipation> mapParticipations = mapParticipationRepository.findAllByMapId(mapId);
+
+        return MapConverter.toRemoveMembersDTO(mapId, mapParticipations);
+    }
+
+    @Transactional(readOnly = true)
+    public MapResponseDTO.SearchOwners searchMapOwners(String nickname){
+
+        List<User> users = mapParticipationRepository.findDistinctUsersByNickname(nickname)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        List<MapResponseDTO.SearchOwner> ownerDtos = users.stream()
+                .map(MapConverter::toSearchMapOwnersDTO)
+                .toList();
+
+        return new MapResponseDTO.SearchOwners(ownerDtos);
+    }
+
+    @Transactional(readOnly = true)
+    public MapResponseDTO.SearchMaps searchMapList(Long userId){
+        List<MapParticipation> mapParticipations = mapParticipationRepository.findAllByUserId(userId);
+        return MapConverter.toSearchMapListDTO(mapParticipations);
+    }
+
+    public void requestMapShare(Long mapId){
+        Long senderId = AuthenticationUtil.getAuthenticatedUserId();
+
+        // 지도 존재 여부 확인
+        Map map = mapRepository.findById(mapId)
+                .orElseThrow(() -> new MapExceptionHandler(ErrorStatus.MAP_NOT_EXISTS));
+
+        // 지도에 참여 중인 관리자 가져오기
+        MapParticipation mapParticipation = mapParticipationRepository.findByMapIdAndRole(mapId, MapRole.OWNER)
+                .orElseThrow(() -> new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_EXISTS));
+
+        User receiver = mapParticipation.getUser();
+
+        if(senderId.equals(receiver.getId())) {
+            throw new MapParticipationExceptionHandler(ErrorStatus.CANT_INVITE_SELF);
+        }
+
+        // 이미 초대됐는지 확인
+        if(mapInvitationRepository.existsByMapIdAndSenderIdAndReceiverId(mapId, senderId, receiver.getId())){
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
+        }
+
+        User sender = userRepository.findById(senderId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        MapInvitation mapInvitation = MapInvitation.builder()
+                .map(map)
+                .sender(sender)
+                .receiver(receiver)
+                .status(InvitationStatus.PENDING)
                 .build();
+
+        mapInvitationRepository.save(mapInvitation);
+    }
+
+    private User getAuthenticatedUser() {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        log.info("[MapService - getAuthenticatedUser] 로그인한 사용자 ID = {}", userId);
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+    }
+
+    private Map getMapById(Long mapId) {
+        log.info("[MapService - getMapById] 조회할 지도 ID = {}", mapId);
+        return mapRepository.findById(mapId)
+                .orElseThrow(() -> new MapExceptionHandler(ErrorStatus.MAP_NOT_EXISTS));
+    }
+
+    private MapParticipation validateParticipation(Long mapId, Long userId) {
+        log.info("[MapService - validateParticipation] 지도 ID = {}, 사용자 ID = {} 참여 여부 검증 시작", mapId, userId);
+        return mapParticipationRepository.findByMapIdAndUserId(mapId, userId)
+                .orElseThrow(() -> new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_EXISTS));
+    }
+
+    private void validateAuthority(MapAuthority userAuthority, MapAuthority... allowedAuthorities) {
+        log.info("[MapService - validateAuthority] 현재 권한 = {}, 허용된 권한 목록 = {}", userAuthority, Arrays.toString(allowedAuthorities));
+        for (MapAuthority authority : allowedAuthorities) {
+            if (userAuthority == authority) return;
+        }
+
+        log.warn("[MapService - validateAuthority] 권한 없음: {}", userAuthority);
+        throw new MapExceptionHandler(ErrorStatus.MAP_FORBIDDEN_AUTHORITY);
     }
 }
