@@ -42,6 +42,24 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
+    @ExceptionHandler(MapExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleMapException(MapExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    @ExceptionHandler(FcmExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleFcmException(FcmExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    @ExceptionHandler(MapInvitationExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleMapInvitationException(MapInvitationExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    @ExceptionHandler(MapParticipationExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleMapParticipationException(MapParticipationExceptionHandler handler){
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     // 마커 관련 예외 처리 추가
     @ExceptionHandler(MarkerExceptionHandler.class)
     public ApiResponse<ErrorStatus> handleMarkerException(MarkerExceptionHandler handler) {

@@ -46,4 +46,12 @@ public class Map extends BaseEntity {
     @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapInvitation> invitations = new ArrayList<>();
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
 }

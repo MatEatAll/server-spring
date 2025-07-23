@@ -32,8 +32,8 @@ public class User extends BaseEntity {
     @Enumerated(EnumType.STRING)
     private ImageType custom_image_type;
 
-    @Column(length = 255)
-    private String profile_image;
+    @Column(length = 255, name = "profile_image")
+    private String profileImage;
 
     @Enumerated(EnumType.STRING)
     private SocialType provider;

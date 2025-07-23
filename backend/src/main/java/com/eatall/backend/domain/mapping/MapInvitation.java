@@ -1,5 +1,7 @@
 package com.eatall.backend.domain.mapping;
 
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.apiPayload.exception.handler.MapInvitationExceptionHandler;
 import com.eatall.backend.domain.common.BaseEntity;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
@@ -37,4 +39,8 @@ public class MapInvitation extends BaseEntity{
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private InvitationStatus status;
+
+    public void updateStatus(InvitationStatus status) {
+        this.status = status;
+    }
 }
