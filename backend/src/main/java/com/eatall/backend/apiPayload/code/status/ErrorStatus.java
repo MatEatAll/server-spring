@@ -40,7 +40,7 @@ public enum ErrorStatus implements BaseErrorCode {
 
     //유저 관련
     USER_NOT_EXISTS(HttpStatus.NOT_FOUND, "USER400-1", "해당하는 유저를 찾을 수 없습니다."),
-    NICKNAME_ALREADY_EXISTS(HttpStatus.INTERNAL_SERVER_ERROR,"USER400-2","이미 존재하는 유저 닉네임입니다."),
+    NICKNAME_ALREADY_EXISTS(HttpStatus.CONFLICT,"USER400-2","이미 존재하는 유저 닉네임입니다."),
     INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "USER400-3", "검색어가 null이거나 비어있습니다."),
     USER_NOT_AUTHORIZED(HttpStatus.NOT_ACCEPTABLE, "USER400-4", "인증되지 않은 유저입니다."),
 
@@ -54,7 +54,28 @@ public enum ErrorStatus implements BaseErrorCode {
     MAP_ACCESS_DENIED(HttpStatus.FORBIDDEN, "MAP403-2", "해당 지도에 접근 권한이 없습니다."),
 
     //서비스 접근 권한 관련
-    AUTHORITY_NOT_EXISTS(HttpStatus.NOT_FOUND, "AUTHORITY400-1", "해당하는 서비스 접근 권한을 찾을 수 없습니다.")
+    AUTHORITY_NOT_EXISTS(HttpStatus.NOT_FOUND, "AUTHORITY400-1", "해당하는 서비스 접근 권한을 찾을 수 없습니다."),
+
+    //지도 관련
+    MAP_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP400-1", "해당하는 지도를 찾을 수 없습니다."),
+    MAP_FORBIDDEN_AUTHORITY(HttpStatus.FORBIDDEN, "MAP400-2", "지도 수정 권한이 없습니다."),
+    MAP_NOT_OWNER(HttpStatus.FORBIDDEN, "MAP400-3", "지도의 관리자가 아닙니다."),
+
+    //지도 참여 관련
+    MAP_PARTICIPANT_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP_PARTICIPANT400-1", "해당 지도에 참여하고 있지 않습니다."),
+    MAP_PARTICIPATION_ALREADY_EXISTS(HttpStatus.CONFLICT, "MAP_PARTICIPANT400-2", "이미 참여 중인 사용자입니다."),
+    CANT_REMOVE_SELF(HttpStatus.BAD_REQUEST, "MAP_PARTICIPATION400-3", "자기 자신은 강퇴할 수 없습니다."),
+
+    //지도 초대 관련
+    MAP_INVITATION_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP_INVITATION400-1", "해당 지도에 초대받은 내역이 없습니다."),
+    MAP_INVITATION_ALREADY_PROCESSED(HttpStatus.INTERNAL_SERVER_ERROR, "MAP_INVITATION400-2", "이미 처리된 지도 초대입니다."),
+    MAP_INVITATION_ALREADY_EXISTS(HttpStatus.CONFLICT, "MAP_INVITATION400-3", "해당 지도에 이미 초대되었습니다."),
+    CANT_INVITE_SELF(HttpStatus.INTERNAL_SERVER_ERROR, "MAP_INVITATION400-4", "자기 자신은 초대할 수 없습니다."),
+
+
+    //FCM 관련
+    FCM_TOKEN_NOT_EXISTS(HttpStatus.NOT_FOUND, "FCM400-1", "해당 유저 소유의 FCM 토큰이 존재하지 않습니다."),
+    FCM_SEND_FAILED(HttpStatus.BAD_GATEWAY, "FCM400-2", "FCM 서버로 메시지 전송에 실패했습니다."),
     ;
 
     private final HttpStatus httpStatus;

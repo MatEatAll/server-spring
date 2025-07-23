@@ -26,6 +26,7 @@ import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.PrivateKey;
 import java.util.ArrayList;
@@ -117,6 +118,7 @@ public class UserService {
 //                    .build();
 //    }
 
+    @Transactional
     public UserResponseDTO.Authorization processUser(UserRequestDTO.AuthenticationStubDTO requestDto)   {
         KakaoUserInfoDTO userInfo = kakaoService.getUserInfo(requestDto.getSocialAccessToken());
 
@@ -134,7 +136,7 @@ public class UserService {
             user = User.builder()
                     .nickname(requestDto.getNickname())
                     .email(userInfo.getEmail())
-                    .profile_image(userInfo.getPicture())
+                    .profileImage(userInfo.getPicture())
                     .provider(SocialType.KAKAO)
                     .build();
 
@@ -199,7 +201,7 @@ public class UserService {
                 .map(user -> UserResponseDTO.Search.SearchUserInfo.builder()
                         .id(user.getId())
                         .nickname(user.getNickname())
-                        .profileImage(user.getProfile_image())
+                        .profileImage(user.getProfileImage())
                         .build())
                 .collect(Collectors.toList());
 

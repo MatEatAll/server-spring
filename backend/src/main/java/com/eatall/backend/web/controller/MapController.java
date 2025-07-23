@@ -1,35 +1,160 @@
 package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
-import com.eatall.backend.config.auth.AuthenticationUtil;
-import com.eatall.backend.config.jwt.JwtTokenProvider;
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.apiPayload.code.status.SuccessStatus;
+import com.eatall.backend.converter.MapConverter;
+import com.eatall.backend.domain.mapping.MapInvitation;
+import com.eatall.backend.service.FcmService;
 import com.eatall.backend.service.MapService;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-@Tag(name = "Map", description = "지도 관련 API")
+
+import java.util.List;
+
+@Tag(name = "Map", description = "지도 생성, 초대, 멤버 관리 등 지도 관련 API")
 @Slf4j
 @RestController
 @RequestMapping("/api/map")
 @RequiredArgsConstructor
 public class MapController {
     private final MapService mapService;
-    private final JwtTokenProvider jwtTokenProvider;
+    private final FcmService fcmService;
 
     @Operation(
             summary = "지도 생성",
-            description = "지도 제목, 설명, 그룹 카테고리, 장소 카테고리, 기본 멤버 권한을 입력받아 해당 유저의 지도를 생성합니다."
+            description = "지도 제목, 설명, 카테고리 및 기본 권한으로 새로운 지도를 생성합니다."
     )
     @PostMapping
-    public ApiResponse<MapResponseDTO.Create> createMap(
-            @RequestBody MapRequestDTO.Create requestDto) {
+    public ApiResponse<MapResponseDTO.Create> createMap(@RequestBody MapRequestDTO.Create requestDto) {
         return ApiResponse.onSuccess(mapService.createMap(requestDto));
+    }
+
+    @Operation(
+            summary = "지도 제목 수정",
+            description = "지도의 제목을 수정합니다."
+    )
+    @PatchMapping("/{mapId}/title")
+    public ApiResponse<MapResponseDTO.UpdateTitle> updateTitle(
+            @RequestBody MapRequestDTO.UpdateTitle requestDto,
+            @PathVariable Long mapId) {
+        return ApiResponse.onSuccess(mapService.updateTitle(requestDto, mapId));
+    }
+
+    @Operation(
+            summary = "지도 설명 수정",
+            description = "지도의 설명을 수정합니다."
+    )
+    @PatchMapping("/{mapId}/description")
+    public ApiResponse<MapResponseDTO.UpdateDescription> updateDescription(
+            @RequestBody MapRequestDTO.UpdateDescription requestDto,
+            @PathVariable Long mapId) {
+        return ApiResponse.onSuccess(mapService.updateDescription(requestDto, mapId));
+    }
+
+
+    @Operation(
+            summary = "사용자 초대",
+            description = "해당 지도에 사용자를 초대합니다."
+    )
+    @PostMapping("/{mapId}/invitation")
+    public ApiResponse<MapResponseDTO.InviteUsers> inviteUsers(
+            @RequestBody MapRequestDTO.Invite requestDto,
+            @PathVariable Long mapId){
+
+        return ApiResponse.onSuccess(mapService.inviteUsers(requestDto, mapId));
+    }
+
+    @Operation(
+            summary = "초대 수락",
+            description = "지도 초대를 수락합니다."
+    )
+    @GetMapping("/{mapInvitationId}/accept")
+    public ApiResponse<SuccessStatus> acceptInvitation(
+            @PathVariable Long mapInvitationId){
+
+        mapService.acceptInvitation(mapInvitationId);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
+    }
+
+    @Operation(
+            summary = "초대 거절",
+            description = "지도 초대를 거절합니다."
+    )
+    @GetMapping("/{mapInvitationId}/reject")
+    public ApiResponse<SuccessStatus> rejectInvitation(
+            @PathVariable Long mapInvitationId){
+
+        mapService.rejectInvitation(mapInvitationId);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
+    }
+
+    @Operation(
+            summary = "참여자 조회",
+            description = "지도의 참여자 목록을 조회합니다."
+    )
+    @GetMapping("/{mapId}/members")
+    public ApiResponse<MapResponseDTO.SearchMembers> searchMembers(
+            @PathVariable Long mapId){
+        return ApiResponse.onSuccess(mapService.searchMembers(mapId));
+    }
+
+    @Operation(
+            summary = "참여자 제거",
+            description = "지도의 참여자를 제거합니다."
+    )
+    @DeleteMapping("/{mapId}/members")
+    public ApiResponse<MapResponseDTO.RemoveMembers> removeMembers(
+            @PathVariable Long mapId,
+            @RequestBody MapRequestDTO.RemoveMembers requestDto) {
+        return ApiResponse.onSuccess(mapService.removeMembers(mapId, requestDto));
+    }
+
+    @Operation(
+            summary = "참여자 권한 수정",
+            description = "지도의 참여자 권한을 수정합니다."
+    )
+    @PatchMapping("/{mapId}/members/authority")
+    public ApiResponse<?> updateMembersAuthority(
+            @PathVariable Long mapId,
+            @RequestBody MapRequestDTO.UpdateAuthority requestDto) {
+        mapService.updateMembersAuthority(mapId, requestDto);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
+    }
+
+    @Operation(
+            summary = "지도 소유자 검색",
+            description = "닉네임으로 지도 소유자를 검색합니다."
+    )
+    @GetMapping("/search")
+    public ApiResponse<MapResponseDTO.SearchOwners> searchMapOwner(
+            @RequestParam String nickname){
+        return ApiResponse.onSuccess(mapService.searchMapOwners(nickname));
+    }
+
+    @Operation(
+            summary = "유저의 지도 목록 조회",
+            description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다."
+    )
+    @GetMapping("/{userId}")
+    public ApiResponse<MapResponseDTO.SearchMaps> searchMapList(
+            @PathVariable Long userId){
+        return ApiResponse.onSuccess(mapService.searchMapList(userId));
+    }
+
+    @Operation(
+            summary = "지도 공유 요청",
+            description = "지도를 외부에 공유하도록 요청합니다."
+    )
+    @PostMapping("/{mapId}/share")
+    public ApiResponse<SuccessStatus> requestMapShare(
+            @PathVariable Long mapId){
+        mapService.requestMapShare(mapId);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
     }
 }
