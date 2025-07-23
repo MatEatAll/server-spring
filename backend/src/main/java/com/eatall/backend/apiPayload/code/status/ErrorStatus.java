@@ -64,7 +64,7 @@ public enum ErrorStatus implements BaseErrorCode {
     //지도 참여 관련
     MAP_PARTICIPANT_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP_PARTICIPANT400-1", "해당 지도에 참여하고 있지 않습니다."),
     MAP_PARTICIPATION_ALREADY_EXISTS(HttpStatus.CONFLICT, "MAP_PARTICIPANT400-2", "이미 참여 중인 사용자입니다."),
-    CANT_REMOVE_SELF(HttpStatus.BAD_REQUEST, "MAP_PARTICIPATION400_3", "자기 자신은 강퇴할 수 없습니다."),
+    CANT_REMOVE_SELF(HttpStatus.BAD_REQUEST, "MAP_PARTICIPATION400-3", "자기 자신은 강퇴할 수 없습니다."),
 
     //지도 초대 관련
     MAP_INVITATION_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP_INVITATION400-1", "해당 지도에 초대받은 내역이 없습니다."),
