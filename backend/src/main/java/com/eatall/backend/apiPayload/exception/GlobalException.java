@@ -58,8 +58,10 @@ public class GlobalException {
     }
 
     @ExceptionHandler(MapParticipationExceptionHandler.class)
-    public ApiResponse<ErrorStatus> handleMapParticipationException(MapParticipationExceptionHandler handler){
+    public ApiResponse<ErrorStatus> handleMapParticipationException(MapParticipationExceptionHandler handler) {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
     // 마커 관련 예외 처리 추가
     @ExceptionHandler(MarkerExceptionHandler.class)
     public ApiResponse<ErrorStatus> handleMarkerException(MarkerExceptionHandler handler) {
