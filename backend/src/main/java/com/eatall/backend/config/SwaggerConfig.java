@@ -50,7 +50,8 @@ public class SwaggerConfig {
         log.info("activeProfile: {}", activeProfile);
 
 //        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
-        String serverUrl = "/api";
+        String serverUrl = "/api"; // 로컬 테스트 시 비활성화
+//        String serverUrl = ""; // 레포 push 시 비활성화
 
         return new OpenAPI()
                 .addServersItem(new Server().url(serverUrl).description("Swagger API"))

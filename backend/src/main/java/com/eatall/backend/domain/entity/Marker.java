@@ -30,17 +30,17 @@ public class Marker extends BaseEntity {
     private String name;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private FoodType food_category;
+    @Column(nullable = false, name = "food_category")
+    private FoodType foodCategory;
 
-    @Column(length = 120)
-    private String road_address;
-
-    @NotNull
-    @Column(nullable = false)
-    private Integer map_x;
+    @Column(length = 120, name = "road_address")
+    private String roadAddress;
 
     @NotNull
-    @Column(nullable = false)
-    private Integer map_y;
+    @Column(nullable = false, name = "map_x")
+    private Long mapX;
+
+    @NotNull
+    @Column(nullable = false, name = "map_y")
+    private Long mapY;
 }
