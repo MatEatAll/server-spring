@@ -88,7 +88,7 @@ public class MarkerService {
 
         // 지도 접근 권한 확인
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        mapParticipationRepository.findByUserIdAndMapId(userId, mapId)
+        mapParticipationRepository.findByMapIdAndUserId(userId, mapId)
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_ACCESS_DENIED));
 
         return naverSearchService.searchRestaurants(query);
@@ -201,7 +201,7 @@ public class MarkerService {
 
     // 마커 생성 권한 체크
     private void checkMarkerCreatePermission(Long userId, Long mapId) {
-        MapParticipation participation = mapParticipationRepository.findByUserIdAndMapId(userId, mapId)
+        MapParticipation participation = mapParticipationRepository.findByMapIdAndUserId(userId, mapId)
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_PARTICIPATION_NOT_FOUND));
 
         // 권한 체크: 지도에 참여한 유저들은 각자의 마커를 생성 가능
