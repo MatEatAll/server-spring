@@ -37,19 +37,13 @@ public class MarkerService {
     private final NaverSearchService naverSearchService;
 
     public MarkerResponseDTO.Create createMarker(MarkerRequestDTO.Create requestDto){
-        Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
-        Map map = mapRepository.findById(requestDto.getMapId())
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
-
-        // 마커 생성 권한 체크
-        checkMarkerCreatePermission(userId, requestDto.getMapId());
+        // 사용자 인증 및 권한 확인
+        User user = getAuthenticatedUser();
+        Map map = getMapById(requestDto.getMapId());
+        checkMarkerCreatePermission(user.getId(), requestDto.getMapId());
 
         // 중복 마커 체크 (같은 지도에 같은 주소의 마커가 있는지)
-        if (isDuplicatedMarker(requestDto.getMapId(), requestDto.getRoadAddress())) {
-            throw new MarkerExceptionHandler(ErrorStatus.MARKER_DUPLICATE);
-        }
+        validateDuplicateMarker(requestDto.getMapId(), requestDto.getRoadAddress());
 
         // 네이버 카테고리를 FoodType으로 변환
         FoodType foodType = MarkerConverter.convertToFoodType(requestDto.getCategory());
@@ -65,6 +59,7 @@ public class MarkerService {
                 .build();
 
         markerRepository.save(marker);
+        log.info("[MarkerService - createMarker] 마커 생성 완료 - ID: {}, 지도: {}", marker.getId(), map.getId());
 
         return MarkerConverter.toCreateDTO(marker);
     }
@@ -72,66 +67,59 @@ public class MarkerService {
     // 특정 지도에서 음식점 검색 권한 확인 후 NaverSearchService 위임
     @Transactional(readOnly = true)
     public List<RestaurantSearchResponseDTO> searchRestaurantsForMap(Long mapId, String query) {
-        // 지도 존재 확인
-        Map map = mapRepository.findById(mapId)
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
+        // 지도 존재 및 접근 권한 확인
+        validateMapAccess(mapId);
 
-        // 지도 접근 권한 확인
-        Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        mapParticipationRepository.findByMapIdAndUserId(userId, mapId)
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_ACCESS_DENIED));
-
+        // NaverSearchService 위임
         return naverSearchService.searchRestaurants(query);
     }
 
-    // 중복 마커 검증 메서드
+    // 마커 중복 체크
     @Transactional(readOnly = true)
     public boolean isDuplicatedMarker(Long mapId, String roadAddress) {
         return markerRepository.existsByMapIdAndRoadAddress(mapId, roadAddress);
     }
 
+    // 지도별 마커 목록 조회
     @Transactional(readOnly = true)
     public List<MarkerResponseDTO.Info> getMarkersByMap(Long mapId) {
-        // 지도가 존재하는지 확인
-        Map map = mapRepository.findById(mapId)
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
+        // 지도가 존재하는 지 확인
+        getMapById(mapId);
 
         List<Marker> markers = markerRepository.findByMapId(mapId);
-
         return MarkerConverter.toInfoDTOList(markers);
     }
 
+    // 마커 상세 조회
     @Transactional(readOnly = true)
     public MarkerResponseDTO.Info getMarker(Long markerId) {
-        Marker marker = markerRepository.findById(markerId)
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
-
+        Marker marker = getMarkerById(markerId);
         return MarkerConverter.toInfoDTO(marker);
     }
 
+    // 마커 삭제
     public void deleteMarker(Long markerId) {
-        Long userId = AuthenticationUtil.getAuthenticatedUserId();
-
-        // 마커 존재 및 소유권 확인
-        Marker marker = markerRepository.findByIdAndUserId(markerId, userId)
+        User user = getAuthenticatedUser();
+        Marker marker = markerRepository.findByIdAndUserId(markerId, user.getId())
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_DELETE_PERMISSION_DENIED));
 
         markerRepository.delete(marker);
+        log.info("[MarkerService - deleteMarker] 마커 삭제 완료 - ID: {}, 사용자: {}", markerId, user.getId());
     }
 
+    // 내 마커 목록 조회
     @Transactional(readOnly = true)
     public List<MarkerResponseDTO.Info> getMyMarkers() {
-        Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        List<Marker> markers = markerRepository.findByUserId(userId);
-
+        User user = getAuthenticatedUser();
+        List<Marker> markers = markerRepository.findByUserId(user.getId());
         return MarkerConverter.toInfoDTOList(markers);
     }
 
+    // 카테고리별 마커 조회
     @Transactional(readOnly = true)
     public List<MarkerResponseDTO.Info> getMarkersByCategory(Long mapId, Integer foodCategoryCode) {
         // 지도 존재 확인
-        Map map = mapRepository.findById(mapId)
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_FOUND));
+        getMapById(mapId);
 
         // FoodType 반환
         FoodType foodType = FoodType.fromCode(foodCategoryCode);
@@ -141,6 +129,8 @@ public class MarkerService {
         return MarkerConverter.toInfoDTOList(markers);
     }
 
+    // private helper methods //
+
     // 마커 생성 권한 체크
     private void checkMarkerCreatePermission(Long userId, Long mapId) {
         MapParticipation participation = mapParticipationRepository.findByMapIdAndUserId(userId, mapId)
@@ -149,6 +139,40 @@ public class MarkerService {
         // 권한 체크: 지도에 참여한 유저들은 각자의 마커를 생성 가능
         if (participation.getAuthority() != MapAuthority.ALL) {
             throw new MarkerExceptionHandler(ErrorStatus.MARKER_PERMISSION_DENIED);
+        }
+    }
+
+    // 인증된 사용자 조회
+    private User getAuthenticatedUser() {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+    }
+
+    // 지도 존재 여부 조회
+    private Map getMapById(Long mapId) {
+        return mapRepository.findById(mapId)
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_EXISTS));
+    }
+
+    // 마커 조회
+    private Marker getMarkerById(Long markerId) {
+        return markerRepository.findById(markerId)
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
+    }
+
+    // 지도 접근 권한 검증
+    private void validateMapAccess(Long mapId) {
+        User user = getAuthenticatedUser();
+        getMapById(mapId);
+        mapParticipationRepository.findByMapIdAndUserId(user.getId(), mapId)
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_ACCESS_DENIED));
+    }
+
+    // 중복 마커 검증
+    private void validateDuplicateMarker(Long mapId, String roadAddress) {
+        if (isDuplicatedMarker(mapId, roadAddress)) {
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_DUPLICATE);
         }
     }
 }
