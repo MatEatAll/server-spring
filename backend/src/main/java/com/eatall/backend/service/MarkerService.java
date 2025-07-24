@@ -4,6 +4,7 @@ import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.MarkerExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.config.auth.AuthenticationUtil;
+import com.eatall.backend.converter.MarkerConverter;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.User;
@@ -66,17 +67,7 @@ public class MarkerService {
 
         markerRepository.save(marker);
 
-        return MarkerResponseDTO.Create.builder()
-                .markerId(marker.getId())
-                .mapId(map.getId())
-                .name(marker.getName())
-                .foodCategory(marker.getFoodCategory())
-                .roadAddress(marker.getRoadAddress())
-                .mapX(marker.getMapX())
-                .mapY(marker.getMapY())
-                .createUserId(user.getId())
-                .createdAt(marker.getCreatedAt())
-                .build();
+        return MarkerConverter.toCreateDTO(marker);
     }
 
     // 특정 지도에서 음식점 검색 권한 확인 후 NaverSearchService 위임
@@ -150,9 +141,7 @@ public class MarkerService {
 
         List<Marker> markers = markerRepository.findByMapId(mapId);
 
-        return markers.stream()
-                .map(this::convertToInfoDTO)
-                .collect(Collectors.toList());
+        return MarkerConverter.toInfoDTOList(markers);
     }
 
     @Transactional(readOnly = true)
@@ -160,7 +149,7 @@ public class MarkerService {
         Marker marker = markerRepository.findById(markerId)
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
 
-        return convertToInfoDTO(marker);
+        return MarkerConverter.toInfoDTO(marker);
     }
 
     public void deleteMarker(Long markerId) {
@@ -178,9 +167,7 @@ public class MarkerService {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         List<Marker> markers = markerRepository.findByUserId(userId);
 
-        return markers.stream()
-                .map(this::convertToInfoDTO)
-                .collect(Collectors.toList());
+        return MarkerConverter.toInfoDTOList(markers);
     }
 
     @Transactional(readOnly = true)
@@ -194,9 +181,7 @@ public class MarkerService {
 
         List<Marker> markers = markerRepository.findByMapIdAndFoodCategory(mapId, foodType);
 
-        return markers.stream()
-                .map(this::convertToInfoDTO)
-                .collect(Collectors.toList());
+        return MarkerConverter.toInfoDTOList(markers);
     }
 
     // 마커 생성 권한 체크
@@ -208,23 +193,5 @@ public class MarkerService {
         if (participation.getAuthority() != MapAuthority.ALL) {
             throw new MarkerExceptionHandler(ErrorStatus.MARKER_PERMISSION_DENIED);
         }
-    }
-
-    // Marker -> MarkerResponseDTO.Info 변환
-    private MarkerResponseDTO.Info convertToInfoDTO(Marker marker) {
-        return MarkerResponseDTO.Info.builder()
-                .markerId(marker.getId())
-                .mapId(marker.getMap().getId())
-                .mapTitle(marker.getMap().getTitle())
-                .name(marker.getName())
-                .foodCategory(marker.getFoodCategory())
-                .roadAddress(marker.getRoadAddress())
-                .mapX(marker.getMapX())
-                .mapY(marker.getMapY())
-                .createUserId(marker.getUser().getId())
-                .createUserName(marker.getUser().getNickname())
-                .createdAt(marker.getCreatedAt())
-                .updatedAt(marker.getUpdatedAt())
-                .build();
     }
 }
