@@ -21,12 +21,12 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/markers")
-@Tag(name = "마커 관리", description = "지도 마커 생성, 조회, 삭제 API")
+@Tag(name = "Marker", description = "마커 관련 API + 네이버 지역검색 API (/api/markers/search)")
 public class MarkerController {
     private final MarkerService markerService;
     private final NaverSearchService naverSearchService;
 
-    @Operation(summary = "음식점 검색", description = "마커 생성을 위한 음식점 검색. 네이버 지역 검색 api를 활용합니다.")
+    @Operation(summary = "음식점 검색", description = "음식점 검색. 네이버 지역 검색 api 테스트용입니다.")
     @GetMapping("/search")
     public ApiResponse<List<RestaurantSearchResponseDTO>> searchRestaurants(
             @Parameter(description = "검색할 음식점 이름 또는 키워드", example = "버거도프")
