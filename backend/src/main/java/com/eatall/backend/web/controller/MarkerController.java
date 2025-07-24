@@ -3,6 +3,7 @@ package com.eatall.backend.web.controller;
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.SuccessStatus;
 import com.eatall.backend.service.MarkerService;
+import com.eatall.backend.service.NaverSearchService;
 import com.eatall.backend.web.dto.restaurantdto.RestaurantSearchResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,9 +21,34 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/markers")
-@Tag(name = "마커 관리", description = "지도 마커 생성, 조회, 삭제 API")
+@Tag(name = "Marker", description = "마커 관련 API + 네이버 지역검색 API (/api/markers/search)")
 public class MarkerController {
     private final MarkerService markerService;
+    private final NaverSearchService naverSearchService;
+
+    @Operation(summary = "음식점 검색", description = "음식점 검색. 네이버 지역 검색 api 테스트용입니다.")
+    @GetMapping("/search")
+    public ApiResponse<List<RestaurantSearchResponseDTO>> searchRestaurants(
+            @Parameter(description = "검색할 음식점 이름 또는 키워드", example = "버거도프")
+            @RequestParam String query) {
+
+        log.info("[MarkerController - searchRestaurants] - 음식점 검색 요청 - 검색어: {}", query);
+        List<RestaurantSearchResponseDTO> searchResults = naverSearchService.searchRestaurants(query);
+
+        log.info("[MarkerController - searchRestaurants] - 음식점 검색 완료 - 검색어: {}, 결과 개수: {}",
+                query, searchResults.size());
+        return ApiResponse.onSuccess(searchResults);
+    }
+
+    @Operation(summary = "지도별 음식점 검색", description = "특정 지도에서 네이버 API를 통해 음식점을 검색합니다.")
+    @GetMapping("/map/{mapId}/search")
+    public ApiResponse<List<RestaurantSearchResponseDTO>> searchRestaurantsForMap(
+            @Parameter(description = "지도 ID") @PathVariable Long mapId,
+            @Parameter(description = "검색어") @RequestParam String query) {
+        log.info("[MarkerController - searchRestaurantsForMap] - 지도 ID {} 에서 '{}' 검색", mapId, query);
+        List<RestaurantSearchResponseDTO> response = markerService.searchRestaurantsForMap(mapId, query);
+        return ApiResponse.onSuccess(response);
+    }
 
     @Operation(summary = "마커 생성", description = "음식점 검색 결과를 바탕으로 특정 지도에 새로운 마커를 생성합니다.")
     @PostMapping
@@ -30,16 +56,6 @@ public class MarkerController {
             @Valid @RequestBody MarkerRequestDTO.Create request) {
         log.info("[MarkerController - createMarker] - 마커 생성 요청: {}", request);
         MarkerResponseDTO.Create response = markerService.createMarker(request);
-        return ApiResponse.onSuccess(response);
-    }
-
-    @Operation(summary = "음식점 검색", description = "특정 지도에서 네이버 API를 통해 음식점을 검색합니다.")
-    @GetMapping("/map/{mapId}/search")
-    public ApiResponse<List<RestaurantSearchResponseDTO>> searchRestaurantsForMap(
-            @Parameter(description = "지도 ID") @PathVariable Long mapId,
-            @Parameter(description = "검색어") @RequestParam String query) {
-        log.info("[MarkerController - searchRestaurantsForMap] - 지도 ID {} 에서 '{}' 검색", mapId, query);
-        List<RestaurantSearchResponseDTO> response = markerService.searchRestaurantsForMap(mapId, query);
         return ApiResponse.onSuccess(response);
     }
 
