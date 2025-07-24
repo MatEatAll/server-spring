@@ -24,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -53,7 +52,7 @@ public class MarkerService {
         }
 
         // 네이버 카테고리를 FoodType으로 변환
-        FoodType foodType = convertNaverCategoryToFoodType(requestDto.getCategory());
+        FoodType foodType = MarkerConverter.convertToFoodType(requestDto.getCategory());
 
         Marker marker = Marker.builder()
                 .map(map)
@@ -89,48 +88,6 @@ public class MarkerService {
     @Transactional(readOnly = true)
     public boolean isDuplicatedMarker(Long mapId, String roadAddress) {
         return markerRepository.existsByMapIdAndRoadAddress(mapId, roadAddress);
-    }
-
-    private FoodType convertNaverCategoryToFoodType(String naverCategory) {
-        if (naverCategory == null) return FoodType.ETC;
-
-        String category = naverCategory.toLowerCase();
-
-        if (category.contains("한식") || category.contains("korean")) {
-            return FoodType.KOREAN;
-        } else if (category.contains("중식") || category.contains("chinese")) {
-            return FoodType.CHINESE;
-        } else if (category.contains("일식") || category.contains("japanese")) {
-            return FoodType.JAPANESE;
-        } else if (category.contains("양식") || category.contains("western")) {
-            return FoodType.WESTERN;
-        } else if (category.contains("치킨") || category.contains("chicken") ||
-                category.contains("햄버거") || category.contains("burger") ||
-                category.contains("피자") || category.contains("pizza") ||
-                category.contains("패스트푸드") || category.contains("fast")) {
-            return FoodType.FAST_FOOD;
-        } else if (category.contains("분식") || category.contains("김밥") || category.contains("떡볶이") ||
-                category.contains("순대") || category.contains("튀김") || category.contains("어묵")) {
-            return FoodType.BUNSIK;
-        } else if (category.contains("구이") || category.contains("삼겹살") || category.contains("갈비") ||
-                category.contains("bbq") || category.contains("고기") || category.contains("바베큐")) {
-            return FoodType.BBQ;
-        } else if (category.contains("회") || category.contains("해산물") || category.contains("초밥") ||
-                category.contains("스시") || category.contains("수산물") || category.contains("생선")) {
-            return FoodType.SEAFOOD;
-        } else if (category.contains("퓨전") || category.contains("fusion") ||
-                category.contains("아시안") || category.contains("이탈리안") ||
-                category.contains("멕시칸") || category.contains("태국")) {
-            return FoodType.FUSION;
-        } else if (category.contains("카페") || category.contains("cafe") || category.contains("dessert") ||
-                category.contains("coffee") || category.contains("커피")) {
-            return FoodType.CAFE;
-        } else if (category.contains("빵") || category.contains("베이커리") ||
-                category.contains("bakery") || category.contains("제과")) {
-            return FoodType.BAKERY;
-        } else {
-            return FoodType.ETC;
-        }
     }
 
     @Transactional(readOnly = true)
