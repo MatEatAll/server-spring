@@ -120,7 +120,7 @@ public class SecurityConfig{
                                 "/api/token/refresh",
                                 "/api/user/authorize",
                                 "/api/user/verification",
-                                "/api/restaurants/**",
+                                "/api/markers/search", // 음식점 검색 서비스는 JWT 토큰 없이 가능하도록 설정
                                 "/api/test"
                         ).permitAll()
                         .anyRequest().authenticated()
