@@ -1,0 +1,207 @@
+package com.eatall.backend.service;
+
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.apiPayload.exception.handler.MarkerExceptionHandler;
+import com.eatall.backend.apiPayload.exception.handler.ReviewExceptionHandler;
+import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
+import com.eatall.backend.config.auth.AuthenticationUtil;
+import com.eatall.backend.converter.ReviewConverter;
+import com.eatall.backend.domain.entity.Marker;
+import com.eatall.backend.domain.entity.Review;
+import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.mapping.ReviewCategory;
+import com.eatall.backend.domain.mapping.ReviewPicture;
+import com.eatall.backend.repository.*;
+import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
+import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class ReviewService {
+
+    private final MarkerRepository markerRepository;
+    private final ReviewRepository reviewRepository;
+    private final ReviewCategoryRepository reviewCategoryRepository;
+    private final ReviewPictureRepository reviewPictureRepository;
+    private final UserRepository userRepository;
+
+    // 리뷰 생성
+    @Transactional
+    public ReviewResponseDTO.Create createReview(ReviewRequestDTO.Create request) {
+        log.info("[ReviewService - createReview] - 리뷰 생성 시작: 마커 ID {}", request.getMarkerId());
+        // 1. 현재 사용자 조회
+        User currentUser = getCurrentUser();
+        // 2. 마커 조회
+        Marker marker = markerRepository.findById(request.getMarkerId())
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
+        // 3. 리뷰 엔티티 생성 및 저장
+        Review review = Review.builder()
+                .marker(marker)
+                .user(currentUser)
+                .content(request.getContent())
+                .liked(request.getLiked())
+                .disliked(request.getDisliked())
+                .build();
+
+        Review savedReview = reviewRepository.save(review);
+        log.debug("[ReviewService - createReview] - 리뷰 엔티티 저장 완료: ID {}", savedReview.getId());
+        // 4. 리뷰 카테고리 저장 (태그 있는 경우만)
+        List<ReviewCategory> savedCategories = List.of();
+        if (request.getTags() != null && !request.getTags().isEmpty()) {
+            List<ReviewCategory> categories = request.getTags().stream()
+                    .map(tag -> ReviewCategory.builder()
+                            .review(savedReview)
+                            .tag(tag)
+                            .build())
+                    .collect(Collectors.toList());
+
+            savedCategories = reviewCategoryRepository.saveAll(categories);
+            log.debug("[ReviewService - createReview] - 리뷰 카테고리 저장 완료: {} 개", savedCategories.size());
+        }
+        // 5. 리뷰 이미지 저장 (이미지 url 있는 경우만)
+        List<ReviewPicture> savedPictures = List.of();
+        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
+            List<ReviewPicture> pictures = request.getImageUrls().stream()
+                    .map(imageUrl -> ReviewPicture.builder()
+                            .review(savedReview)
+                            .picture(imageUrl)
+                            .build())
+                    .collect(Collectors.toList());
+
+            savedPictures = reviewPictureRepository.saveAll(pictures);
+            log.debug("[ReviewService - createReview] - 리뷰 사진 저장 완료: {} 개", savedPictures.size());
+        }
+        log.info("[ReviewService - createReview] - 리뷰 생성 완료: ID {}", savedReview.getId());
+        return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedPictures);
+    }
+
+    // 리뷰 상세 조회
+    public ReviewResponseDTO.Info getReview(Long reviewId) {
+        // 1. 리뷰 조회
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
+        // 2. 관련 데이터 조회
+        List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(reviewId);
+        List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(reviewId);
+
+        log.debug("[ReviewService - getReview] - 리뷰 조회 완료: 카테고리 {} 개, 사진 {} 개",
+                categories.size(), pictures.size());
+
+        return ReviewConverter.toInfoDTO(review, categories, pictures);
+    }
+
+    // 마커별 리뷰 목록 조회
+    public ReviewResponseDTO.MarkerReviews getReviewsByMarker(Long markerId) {
+        // 1. 마커 조회
+        Marker marker = markerRepository.findById(markerId)
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
+        // 2. 마커의 리뷰 목록 조회
+        List<Review> reviews = reviewRepository.findByMarkerIdOrderByCreatedAtDesc(markerId);
+        Long totalReviews = reviewRepository.countByMarkerId(markerId);
+        // 3. 각 리뷰의 카테고리와 사진 조회
+        List<ReviewResponseDTO.Info> reviewInfos = convertReviewsToInfoDTOs(reviews);
+
+        log.info("[ReviewService - getReviewsByMarker] - 마커별 리뷰 조회 완료: {} 개", reviewInfos.size());
+        return ReviewConverter.toMarkerReviewsDTO(markerId, marker.getName(), totalReviews, reviewInfos);
+    }
+
+    // 내 리뷰 목록 조회
+    public List<ReviewResponseDTO.Info> getMyReviews() {
+        User currentUser = getCurrentUser();
+        // 1. 내 리뷰 목록 조회
+        List<Review> reviews = reviewRepository.findByUserIdOrderByCreatedAtDesc(currentUser.getId());
+        // 2. 각 리뷰의 카테고리와 사진 조회
+        List<ReviewResponseDTO.Info> reviewInfos = convertReviewsToInfoDTOs(reviews);
+
+        log.info("[ReviewService - getMyReviews] - 내 리뷰 조회 완료: {} 개", reviewInfos.size());
+        return reviewInfos;
+    }
+
+    // 리뷰 수정
+    @Transactional
+    public ReviewResponseDTO.Info updateReview(Long reviewId, ReviewRequestDTO.Update request) {
+        // 1. 권한 확인
+        User currentUser = getCurrentUser();
+        Review review = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
+                .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
+        // 2. 리뷰 기본 정보 수정
+        Review updatedReview = Review.builder()
+                .id(review.getId())
+                .marker(review.getMarker())
+                .user(review.getUser())
+                .content(request.getContent())
+                .liked(request.getLiked())
+                .disliked(request.getDisliked())
+                .build();
+        reviewRepository.save(updatedReview);
+        // 3. 기존 카테고리 정보 삭제 및 재생성
+        reviewCategoryRepository.deleteByReviewId(reviewId);
+        List<ReviewCategory> newCategories = List.of();
+        if (request.getTags() != null && !request.getTags().isEmpty()) {
+            List<ReviewCategory> categories = request.getTags().stream()
+                    .map(tag -> ReviewCategory.builder()
+                            .review(updatedReview)
+                            .tag(tag)
+                            .build())
+                    .collect(Collectors.toList());
+            newCategories = reviewCategoryRepository.saveAll(categories);
+        }
+        // 4. 기존 사진 삭제 후 재생성
+        reviewPictureRepository.deleteByReviewId(reviewId);
+        List<ReviewPicture> newPictures = List.of();
+        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
+            List<ReviewPicture> pictures = request.getImageUrls().stream()
+                    .map(imageUrl -> ReviewPicture.builder()
+                            .review(updatedReview)
+                            .picture(imageUrl)
+                            .build())
+                    .collect(Collectors.toList());
+            newPictures = reviewPictureRepository.saveAll(pictures);
+        }
+        log.info("[ReviewService - updateReview] - 리뷰 수정 완료: ID {}", reviewId);
+        return ReviewConverter.toInfoDTO(updatedReview, newCategories, newPictures);
+    }
+
+    // 리뷰 삭제
+    @Transactional
+    public void deleteReview(Long reviewId) {
+        // 1. 권한 확인
+        User currentUser = getCurrentUser();
+        Review review = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
+                .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
+        // 2. 관련 데이터 삭제
+        reviewCategoryRepository.deleteByReviewId(reviewId);
+        reviewPictureRepository.deleteByReviewId(reviewId);
+        // 3. 리뷰 삭제
+        reviewRepository.delete(review);
+
+        log.info("[ReviewService - deleteReview] - 리뷰 삭제 완료: ID {}", reviewId);
+    }
+
+    // 헬퍼 메서드 //
+    private User getCurrentUser() {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+    }
+
+    // Repository에 접근하기 때문에 Converter의 경계를 위반한다고 판단함. 따라서 헬퍼 메서드로 뺌
+    private List<ReviewResponseDTO.Info> convertReviewsToInfoDTOs(List<Review> reviews) {
+        return reviews.stream()
+                .map(review -> {
+                    List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(review.getId());
+                    List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(review.getId());
+                    return ReviewConverter.toInfoDTO(review, categories, pictures);
+                })
+                .collect(Collectors.toList());
+    }
+}

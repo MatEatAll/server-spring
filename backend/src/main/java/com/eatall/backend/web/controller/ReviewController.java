@@ -3,6 +3,7 @@ package com.eatall.backend.web.controller;
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.SuccessStatus;
 import com.eatall.backend.service.FileService;
+import com.eatall.backend.service.ReviewService;
 import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
 import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,6 +30,7 @@ import java.util.Map;
 public class ReviewController {
 
     private final FileService fileService;
+    private final ReviewService reviewService;
 
     // 이미지 관련 엔드포인트 //
     @Operation(summary = "리뷰 이미지 조회", description = "업로드된 리뷰 이미지 파일을 조회합니다.")

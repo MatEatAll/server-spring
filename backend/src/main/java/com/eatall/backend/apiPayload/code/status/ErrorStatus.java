@@ -85,6 +85,9 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_FILE_NAME(HttpStatus.BAD_REQUEST, "FILE400-6", "유효하지 않은 파일명입니다."),
     FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "FILE400-7", "요청한 파일을 찾을 수 없습니다."),
     FILE_ACCESS_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE400-8", "파일 접근 중 오류가 발생했습니다."),
+
+    //리뷰 관련
+    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다.")
     ;
 
     private final HttpStatus httpStatus;

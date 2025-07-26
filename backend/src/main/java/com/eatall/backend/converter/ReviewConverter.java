@@ -45,12 +45,6 @@ public class ReviewConverter {
                 .build();
     }
 
-    public static List<ReviewResponseDTO.Info> toInfoDTOList(List<Review> reviews) {
-        return reviews.stream()
-                .map(ReviewConverter::toInfoDTO)
-                .collect(Collectors.toList());
-    }
-
     public static ReviewResponseDTO.MarkerReviews toMarkerReviewsDTO(Long markerId,
                                                                      String markerName,
                                                                      Long totalReviews,
@@ -76,15 +70,5 @@ public class ReviewConverter {
                 .map(ReviewPicture::getPicture)
                 .filter(url -> url != null && !url.trim().isEmpty())
                 .collect(Collectors.toList());
-    }
-
-    public static ReviewResponseDTO.Info toInfoDTO(Review review) {
-        // 기본값으로 빈 리스트 사용 (Service에서 별도로 조회해서 전달하는 것을 권장)
-        return toInfoDTO(review, List.of(), List.of());
-    }
-
-    public static ReviewResponseDTO.Create toCreateDTO(Review review) {
-        // 기본값으로 빈 리스트 사용 (Service에서 별도로 조회해서 전달하는 것을 권장)
-        return toCreateDTO(review, List.of(), List.of());
     }
 }
