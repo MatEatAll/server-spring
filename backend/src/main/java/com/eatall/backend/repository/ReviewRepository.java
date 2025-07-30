@@ -1,0 +1,49 @@
+package com.eatall.backend.repository;
+
+import com.eatall.backend.domain.entity.Review;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface ReviewRepository extends JpaRepository<Review, Long> {
+    /**
+     * 특정 마커의 모든 리뷰 조회
+     */
+    @Query("SELECT r FROM Review r WHERE r.marker.id = :markerId ORDER BY r.createdAt DESC")
+    List<Review> findByMarkerIdOrderByCreatedAtDesc(@Param("markerId") Long markerId);
+
+    /**
+     * 특정 사용자의 모든 리뷰 조회
+     */
+    @Query("SELECT r FROM Review r WHERE r.user.id = :userId ORDER BY r.createdAt DESC")
+    List<Review> findByUserIdOrderByCreatedAtDesc(@Param("userId") Long userId);
+
+    /**
+     * 특정 마커의 리뷰 개수 조회
+     */
+    @Query("SELECT COUNT(r) FROM Review r WHERE r.marker.id = :markerId")
+    Long countByMarkerId(@Param("markerId") Long markerId);
+
+    /**
+     * 리뷰 ID와 사용자 ID로 리뷰 조회 (권한 확인용)
+     */
+    @Query("SELECT r FROM Review r WHERE r.id = :reviewId AND r.user.id = :userId")
+    Optional<Review> findByIdAndUserId(@Param("reviewId") Long reviewId, @Param("userId") Long userId);
+
+    /**
+     * 특정 마커의 좋아요 개수 조회
+     */
+    @Query("SELECT COUNT(r) FROM Review r WHERE r.marker.id = :markerId AND r.liked = true")
+    Long countLikedByMarkerId(@Param("markerId") Long markerId);
+
+    /**
+     * 특정 마커의 싫어요 개수 조회
+     */
+    @Query("SELECT COUNT(r) FROM Review r WHERE r.marker.id = :markerId AND r.disliked = true")
+    Long countDislikedByMarkerId(@Param("markerId") Long markerId);
+}
