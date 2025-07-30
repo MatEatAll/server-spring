@@ -1,0 +1,61 @@
+package com.eatall.backend.web.dto.reviewdto;
+
+import com.eatall.backend.domain.enums.ReviewTag;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+
+public class ReviewRequestDTO {
+    @Getter
+    @Service
+    @Schema(description = "리뷰 생성 요청")
+    public static class Create {
+        @Schema(description = "마커 ID", example = "1")
+        @NotNull(message = "마커 ID는 필수입니다.")
+        private Long markerId;
+
+        @Schema(description = "리뷰 내용", example = "음식이 정말 '맛잇다!'")
+        @NotBlank(message = "리뷰 내용은 필수입니다.")
+        private String content;
+
+        @Schema(description = "좋아요 여부", example = "true")
+        private Boolean liked;
+
+        @Schema(description = "싫어요 여부", example = "false")
+        private Boolean disliked;
+
+        @Schema(description = "선택한 리뷰 태그들")
+        private List<ReviewTag> tags;
+
+        @Schema(description = "리뷰 이미지 URL들")
+        private List<String> imageUrls;
+    }
+
+    @Getter
+    @Setter
+    @Schema(description = "리뷰 수정 요청")
+    public static class Update {
+
+        @Schema(description = "리뷰 내용", example = "수정된 리뷰 내용입니다.")
+        @NotBlank(message = "리뷰 내용은 필수입니다.")
+        private String content;
+
+        @Schema(description = "좋아요 여부", example = "true")
+        private Boolean liked;
+
+        @Schema(description = "싫어요 여부", example = "false")
+        private Boolean disliked;
+
+        @Schema(description = "선택된 리뷰 태그들")
+        private List<ReviewTag> tags;
+
+        @Schema(description = "리뷰 이미지 URL들")
+        private List<String> imageUrls;
+    }
+}
