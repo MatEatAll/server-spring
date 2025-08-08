@@ -83,4 +83,9 @@ public class GlobalException {
 
         return ApiResponse.onFailure("VALIDATION_FAILED", "입력값 검증에 실패했습니다.", errorMessages);
     }
+
+    @ExceptionHandler(AdminExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleAdminException(AdminExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
 }
