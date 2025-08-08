@@ -1,4 +1,4 @@
-package com.eatall.backend.config;
+package com.eatall.backend.config.cors;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

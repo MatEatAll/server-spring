@@ -1,4 +1,4 @@
-package com.eatall.backend.config;
+package com.eatall.backend.config.jackson;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
