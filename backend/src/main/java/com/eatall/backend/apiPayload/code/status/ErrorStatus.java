@@ -72,6 +72,10 @@ public enum ErrorStatus implements BaseErrorCode {
     MAP_INVITATION_ALREADY_EXISTS(HttpStatus.CONFLICT, "MAP_INVITATION400-3", "해당 지도에 이미 초대되었습니다."),
     CANT_INVITE_SELF(HttpStatus.INTERNAL_SERVER_ERROR, "MAP_INVITATION400-4", "자기 자신은 초대할 수 없습니다."),
 
+    //관리자 관련
+    ADMIN_NOT_EXISTS(HttpStatus.NOT_FOUND, "ADMIN400-1", "해당하는 관리자를 찾을 수 없습니다."),
+    ADMIN_INVALID_PASSWORD(HttpStatus.BAD_REQUEST, "ADMIN400-2", "관리자 계정 비밀번호가 일치하지 않습니다."),
+  
     //FCM 관련
     FCM_TOKEN_NOT_EXISTS(HttpStatus.NOT_FOUND, "FCM400-1", "해당 유저 소유의 FCM 토큰이 존재하지 않습니다."),
     FCM_SEND_FAILED(HttpStatus.BAD_GATEWAY, "FCM400-2", "FCM 서버로 메시지 전송에 실패했습니다."),

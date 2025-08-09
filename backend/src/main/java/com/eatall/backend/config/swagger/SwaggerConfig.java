@@ -1,4 +1,4 @@
-package com.eatall.backend.config;
+package com.eatall.backend.config.swagger;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -10,7 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
 import org.springframework.web.filter.ForwardedHeaderFilter;
 
 @Slf4j
@@ -49,8 +48,9 @@ public class SwaggerConfig {
 
         log.info("activeProfile: {}", activeProfile);
 
-//        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
-        String serverUrl = "/api"; // 로컬 테스트 시 비활성화
+        //배포 환경에서 serverUrl -> '/api'로 설정
+        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
+//        String serverUrl = "/api"; // 로컬 테스트 시 비활성화
 //        String serverUrl = ""; // 레포 push 시 비활성화
 
         return new OpenAPI()
