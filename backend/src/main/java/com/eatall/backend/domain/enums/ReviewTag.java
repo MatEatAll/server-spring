@@ -11,7 +11,7 @@ public enum ReviewTag {
     UNFRIENDLY(4), // 불친절해요
     TOO_EXPENSIVE(5), // 너무 비싸요
     LONG_COOKING_TIME(6), // 조리시간이 너무 길어요
-    BAD_hygiene(7) // 위생이 안 좋아요
+    BAD_HYGIENE(7) // 위생이 안 좋아요
     ;
 
     private final int code;

@@ -75,10 +75,23 @@ public enum ErrorStatus implements BaseErrorCode {
     //관리자 관련
     ADMIN_NOT_EXISTS(HttpStatus.NOT_FOUND, "ADMIN400-1", "해당하는 관리자를 찾을 수 없습니다."),
     ADMIN_INVALID_PASSWORD(HttpStatus.BAD_REQUEST, "ADMIN400-2", "관리자 계정 비밀번호가 일치하지 않습니다."),
-
+  
     //FCM 관련
     FCM_TOKEN_NOT_EXISTS(HttpStatus.NOT_FOUND, "FCM400-1", "해당 유저 소유의 FCM 토큰이 존재하지 않습니다."),
     FCM_SEND_FAILED(HttpStatus.BAD_GATEWAY, "FCM400-2", "FCM 서버로 메시지 전송에 실패했습니다."),
+
+    //파일(이미지) 관련
+    UPLOAD_FOLDER_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE400-1", "업로드 폴더 생성에 실패했습니다."),
+    FILE_SAVE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE400-2", "파일 저장에 실패했습니다."),
+    EMPTY_FILE(HttpStatus.BAD_REQUEST, "FILE400-3", "빈 파일은 업로드할 수 없습니다."),
+    TOO_BIG_FILE(HttpStatus.PAYLOAD_TOO_LARGE, "FILE400-4", "파일 크기가 너무 큽니다. 최대 10MB까지 업로드 가능합니다."),
+    INVALID_FILE_EXTENSION(HttpStatus.BAD_REQUEST, "FILE400-5", "지원하지 않는 파일 형식입니다. jpg, jpeg, png, gif, webp 파일만 업로드 가능합니다."),
+    INVALID_FILE_NAME(HttpStatus.BAD_REQUEST, "FILE400-6", "유효하지 않은 파일명입니다."),
+    FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "FILE400-7", "요청한 파일을 찾을 수 없습니다."),
+    FILE_ACCESS_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE400-8", "파일 접근 중 오류가 발생했습니다."),
+
+    //리뷰 관련
+    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다.")
     ;
 
     private final HttpStatus httpStatus;
