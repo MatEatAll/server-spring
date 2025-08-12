@@ -99,7 +99,7 @@ public class MarkerService {
     }
 
     // 활성 마커 삭제
-    public void deleteMarker(Long markerId) {
+    public MarkerResponseDTO.Delete deleteMarker(Long markerId) {
         User user = getAuthenticatedUser();
         Marker marker = markerRepository.findActiveByIdAndUserId(markerId, user.getId())
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_DELETE_PERMISSION_DENIED));
