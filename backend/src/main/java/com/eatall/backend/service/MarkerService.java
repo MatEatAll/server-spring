@@ -94,7 +94,7 @@ public class MarkerService {
     // 활성 마커 상세 조회
     @Transactional(readOnly = true)
     public MarkerResponseDTO.Info getMarker(Long markerId) {
-        Marker marker = getActiveMarkerById(markerId);
+        Marker marker = getMarkerById(markerId);
         return MarkerConverter.toInfoDTO(marker);
     }
 
