@@ -137,7 +137,6 @@ public class MarkerService {
                     .reviewCount(0L)
                     .build();
         }
-        log.info("[MarkerService - deleteMarker] 마커 삭제 완료 - ID: {}, 사용자: {}", markerId, user.getId());
     }
 
     // 내 활성 마커 목록 조회

@@ -1,7 +1,6 @@
 package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
-import com.eatall.backend.apiPayload.code.status.SuccessStatus;
 import com.eatall.backend.service.MarkerService;
 import com.eatall.backend.service.NaverSearchService;
 import com.eatall.backend.web.dto.restaurantdto.RestaurantSearchResponseDTO;
@@ -59,7 +58,7 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "마커 중복 체크", description = "같은 지도에 동일한 주소의 마커가 이미 존재하는지 확인합니다.")
+    @Operation(summary = "마커 중복 체크", description = "같은 지도에 동일한 주소의 활성 마커가 이미 존재하는지 확인합니다.")
     @GetMapping("/map/{mapId}/duplicate-check")
     public ApiResponse<Boolean> checkDuplicate(
             @Parameter(description = "지도 ID") @PathVariable Long mapId,
@@ -70,7 +69,7 @@ public class MarkerController {
         return ApiResponse.onSuccess(isDuplicate);
     }
 
-    @Operation(summary = "지도별 마커 목록 조회", description = "특정 지도의 모든 마커를 조회합니다.")
+    @Operation(summary = "지도별 마커 목록 조회", description = "특정 지도의 모든 활성 마커를 조회합니다.")
     @GetMapping("/map/{mapId}")
     public ApiResponse<List<MarkerResponseDTO.Info>> getMarkersByMap(
             @Parameter(description = "지도 ID") @PathVariable Long mapId) {
@@ -80,7 +79,7 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "마커 상세 조회", description = "특정 마커의 상세 정보를 조회합니다.")
+    @Operation(summary = "마커 상세 조회", description = "특정 활성 마커의 상세 정보를 조회합니다.")
     @GetMapping("/{markerId}")
     public ApiResponse<MarkerResponseDTO.Info> getMarker(
             @Parameter(description = "마커 ID") @PathVariable Long markerId) {
@@ -90,17 +89,7 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "마커 삭제", description = "특정 마커를 삭제합니다. 마커 생성자만 삭제 가능합니다.")
-    @DeleteMapping("/{markerId}") // 단순 삭제 로직이므로 DeleteMapping 적용
-    public ApiResponse<SuccessStatus> deleteMarker(
-            @Parameter(description = "마커 ID") @PathVariable Long markerId) {
-
-        log.info("[MarkerController - deleteMarker] - 마커 ID {}의 삭제 요청", markerId);
-        markerService.deleteMarker(markerId);
-        return ApiResponse.onSuccess(SuccessStatus._OK);
-    }
-
-    @Operation(summary = "사용자별 마커 조회", description = "현재 로그인한 사용자가 생성한 모든 마커를 조회합니다.")
+    @Operation(summary = "사용자별 마커 조회", description = "현재 로그인한 사용자가 생성한 모든 활성 마커를 조회합니다.")
     @GetMapping("/my")
     public ApiResponse<List<MarkerResponseDTO.Info>> getMyMarkers() {
 
@@ -109,7 +98,7 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "지도별 음식 카테고리 마커 조회", description = "특정 지도에서 특정 음식 카테고리의 마커들을 조회합니다.")
+    @Operation(summary = "지도별 음식 카테고리 마커 조회", description = "특정 지도에서 특정 음식 카테고리의 활성 마커들을 조회합니다.")
     @GetMapping("/map/{mapId}/category/{foodCategoryCode}")
     public ApiResponse<List<MarkerResponseDTO.Info>> getMarkersByCategory(
             @Parameter(description = "지도 ID") @PathVariable Long mapId,
@@ -119,4 +108,29 @@ public class MarkerController {
         List<MarkerResponseDTO.Info> response = markerService.getMarkersByCategory(mapId, foodCategoryCode);
         return ApiResponse.onSuccess(response);
     }
+
+    @Operation(summary = "마커 삭제", description = "특정 활성 마커를 삭제합니다. 리뷰가 있는 경우 30일간 복구 가능한 소프트 삭제됩니다.")
+    @DeleteMapping("/{markerId}")
+    public ApiResponse<MarkerResponseDTO.Delete> deleteMarker(@PathVariable Long markerId) {
+        log.info("[MarkerController - deleteMarker] - 마커 ID {}의 삭제 요청", markerId);
+        MarkerResponseDTO.Delete response = markerService.deleteMarker(markerId);
+        return ApiResponse.onSuccess(response);
+    }
+
+    @Operation(summary = "마커 복구", description = "삭제된 마커를 복구합니다. 삭제 후 30일 내에만 가능합니다.")
+    @PostMapping("/{markerId}/restore")
+    public ApiResponse<MarkerResponseDTO.Restore> restoreMarker(@PathVariable Long markerId) {
+        log.info("[MarkerController - restoreMarker] - 마커 ID {}의 복구 요청", markerId);
+        MarkerResponseDTO.Restore response = markerService.restoreMarker(markerId);
+        return ApiResponse.onSuccess(response);
+    }
+
+    @Operation(summary = "삭제된 마커 목록", description = "현재 사용자의 삭제된 마커 목록을 조회합니다. (복구 가능한 30일 내 마커만)")
+    @GetMapping("/deleted")
+    public ApiResponse<List<MarkerResponseDTO.DeletedInfo>> getMyDeletedMarkers() {
+        log.info("[MarkerController - getMyDeletedMarkers] - 삭제된 마커 목록 조회");
+        List<MarkerResponseDTO.DeletedInfo> response = markerService.getMyDeletedMarkers();
+        return ApiResponse.onSuccess(response);
+    }
+
 }
