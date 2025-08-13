@@ -173,6 +173,11 @@ public class MarkerService {
             throw new MarkerExceptionHandler(ErrorStatus.MARKER_RESTORE_PERIOD_EXPIRED);
         }
 
+        // 복구 시점에 같은 도로명 주소에 활성 마커가 있는지 확인
+        if (isDuplicatedMarker(marker.getMap().getId(), marker.getRoadAddress())) {
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_RESTORE_DUPLICATE_ADDRESS);
+        }
+
         marker.restore();
         log.info("[MarkerService - restoreMarker] 마커 복구 완료 - ID: {}", markerId);
 
