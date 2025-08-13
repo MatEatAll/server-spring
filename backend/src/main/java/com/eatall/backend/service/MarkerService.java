@@ -55,6 +55,7 @@ public class MarkerService {
                 .name(requestDto.getTitle()) // HTML 태그 제거한 음식점 이름
                 .foodCategory(foodType)
                 .roadAddress(requestDto.getRoadAddress())
+                .isDeleted(false) // 첫 생성시 명시적으로 설정
                 .mapX(Long.valueOf(requestDto.getMapx())) // Long 타입으로 저장
                 .mapY(Long.valueOf(requestDto.getMapy())) // Long 타입으로 저장
                 .build();
@@ -207,7 +208,8 @@ public class MarkerService {
     private User getAuthenticatedUser() {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         return userRepository.findById(userId)
-                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+                .orElseThrow(
+                        () -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
     }
 
     // 지도 존재 여부 조회
