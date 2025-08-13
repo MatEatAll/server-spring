@@ -117,25 +117,15 @@ public class MarkerService {
             log.info("[MarkerService - deleteMarker] 마커 소프트 삭제 - ID: {}, 보존된 리뷰 수: {}",
                     markerId, reviewCount);
 
-            return MarkerResponseDTO.Delete.builder()
-                    .markerId(markerId)
-                    .deletionType("SOFT_DELETE")
-                    .message("마커가 임시 삭제되었습니다. 30일 내 복구 가능합니다.")
-                    .reviewCount(reviewCount)
-                    .restorableUntil(marker.getDeletedAt().plusDays(30))
-                    .build();
+            return MarkerConverter.toSoftDeleteDTO(marker, reviewCount);
 
         } else {
             // 리뷰가 없는 경우: 하드 삭제
+            Long markerIdForResponse = marker.getId();
             markerRepository.delete(marker);
             log.info("[MarkerService - deleteMarker] 마커 하드 삭제 - ID: {}", markerId);
 
-            return MarkerResponseDTO.Delete.builder()
-                    .markerId(markerId)
-                    .deletionType("HARD_DELETE")
-                    .message("마커가 완전히 삭제되었습니다.")
-                    .reviewCount(0L)
-                    .build();
+            return MarkerConverter.toHardDeleteDto(markerIdForResponse);
         }
     }
 
