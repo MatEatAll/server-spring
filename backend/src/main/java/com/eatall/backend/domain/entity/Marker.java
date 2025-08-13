@@ -73,5 +73,4 @@ public class Marker extends BaseEntity {
     public boolean isActive() {
         return !this.isDeleted;
     }
-
 }
