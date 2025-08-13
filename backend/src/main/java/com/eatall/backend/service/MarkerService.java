@@ -125,7 +125,7 @@ public class MarkerService {
             markerRepository.delete(marker);
             log.info("[MarkerService - deleteMarker] 마커 하드 삭제 - ID: {}", markerId);
 
-            return MarkerConverter.toHardDeleteDto(markerIdForResponse);
+            return MarkerConverter.toHardDeleteDTO(markerIdForResponse);
         }
     }
 
