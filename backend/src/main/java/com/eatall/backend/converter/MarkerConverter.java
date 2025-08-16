@@ -4,6 +4,7 @@ import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.enums.FoodType;
 import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
 
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -45,6 +46,55 @@ public class MarkerConverter {
     public static List<MarkerResponseDTO.Info> toInfoDTOList(List<Marker> markers) {
         return markers.stream()
                 .map(MarkerConverter::toInfoDTO)
+                .collect(Collectors.toList());
+    }
+
+    // 소프트 삭제 응답 변환
+    public static MarkerResponseDTO.Delete toSoftDeleteDTO(Marker marker, long reviewCount) {
+        return MarkerResponseDTO.Delete.builder()
+                .markerId(marker.getId())
+                .deletionType("SOFT_DELETE")
+                .message("마커가 임시 삭제되었습니다. 30일 내 복구 가능합니다.")
+                .reviewCount(reviewCount)
+                .restorableUntil(marker.getDeletedAt().plusDays(30))
+                .build();
+    }
+
+    // 하드 삭제 응답 변환
+    public static MarkerResponseDTO.Delete toHardDeleteDTO(Long markerId) {
+        return MarkerResponseDTO.Delete.builder()
+                .markerId(markerId)
+                .deletionType("HARD_DELETE")
+                .message("마커가 완전히 삭제되었습니다.")
+                .reviewCount(0L)
+                .build();
+    }
+
+    // 복구 응답 변환
+    public static MarkerResponseDTO.Restore toRestoreDTO(Marker marker) {
+        return MarkerResponseDTO.Restore.builder()
+                .markerId(marker.getId())
+                .markerName(marker.getName())
+                .restoredAt(LocalDateTime.now())
+                .message("마커가 성공적으로 복구되었습니다.")
+                .build();
+    }
+
+    // 삭제된 마커 정보 변환
+    public static MarkerResponseDTO.DeletedInfo toDeletedInfoDTO(Marker marker) {
+        return MarkerResponseDTO.DeletedInfo.builder()
+                .markerId(marker.getId())
+                .markerName(marker.getName())
+                .roadAddress(marker.getRoadAddress())
+                .deletedAt(marker.getDeletedAt())
+                .restorableUntil(marker.getDeletedAt().plusDays(30))
+                .build();
+    }
+
+    // 삭제된 마커 정보 리스트 변환
+    public static List<MarkerResponseDTO.DeletedInfo> toDeletedInfoDTOList(List<Marker> markers) {
+        return markers.stream()
+                .map(MarkerConverter::toDeletedInfoDTO)
                 .collect(Collectors.toList());
     }
 

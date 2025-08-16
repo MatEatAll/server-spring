@@ -7,33 +7,66 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface MarkerRepository extends JpaRepository<Marker, Long> {
 
-    // 특정 지도의 모든 마커 조회
-    List<Marker> findByMapId(Long mapId);
+    // ======================== 활성 마커 조회 (기본 - 삭제되지 않은 것만) ========================
 
-    // 특정 지도의 특정 사용자 마커 조회
-    List<Marker> findByMapIdAndUserId(Long mapId, Long userId);
+    // 특정 지도의 활성 마커 조회
+    @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.isDeleted = false")
+    List<Marker> findActiveByMapId(@Param("mapId") Long mapId);
 
-    // 특정 사용자의 모든 마커 조회
-    List<Marker> findByUserId(Long userId);
+    // 특정 지도의 특정 사용자 활성 마커 조회
+    @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.user.id = :userId AND m.isDeleted = false")
+    List<Marker> findActiveByMapIdAndUserId(@Param("mapId") Long mapId, @Param("userId") Long userId);
 
-    // 마커 ID와 사용자 ID로 마커 조회 (권한 체크용)
-    Optional<Marker> findByIdAndUserId(Long markerId, Long userId);
+    // 특정 사용자의 모든 활성 마커 조회
+    @Query("SELECT m FROM Marker m WHERE m.user.id = :userId AND m.isDeleted = false")
+    List<Marker> findActiveByUserId(@Param("userId") Long userId);
 
-    // 특정 지도에서 음식 카테고리별 마커 조회
-    @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.foodCategory = :foodCategory")
-    List<Marker> findByMapIdAndFoodCategory(@Param("mapId") Long mapId,
-                                            @Param("foodCategory") FoodType foodCategory);
-    // 특정 지도의 마커 개수 조회
-    long countByMapId(Long mapId);
+    // 마커 ID로 활성 마커 조회
+    @Query("SELECT m FROM Marker m WHERE m.id = :id AND m.isDeleted = false")
+    Optional<Marker> findActiveById(@Param("id") Long id);
 
-    // 특정 지도에서 마커 존재 여부 확인
-    boolean existsByMapIdAndId(Long mapId, Long markerId);
+    // 마커 ID와 사용자 ID로 활성 마커 조회 (권한 체크용)
+    @Query("SELECT m FROM Marker m WHERE m.id = :markerId AND m.user.id = :userId AND m.isDeleted = false")
+    Optional<Marker> findActiveByIdAndUserId(@Param("markerId") Long markerId, @Param("userId") Long userId);
 
-    boolean existsByMapIdAndRoadAddress(Long mapId, String roadAddress);
+    // 특정 지도에서 음식 카테고리별 활성 마커 조회
+    @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.foodCategory = :foodCategory AND m.isDeleted = false")
+    List<Marker> findActiveByMapIdAndFoodCategory(@Param("mapId") Long mapId,
+                                                  @Param("foodCategory") FoodType foodCategory);
+
+    // 특정 지도의 활성 마커 개수 조회
+    @Query("SELECT COUNT(m) FROM Marker m WHERE m.map.id = :mapId AND m.isDeleted = false")
+    long countActiveByMapId(@Param("mapId") Long mapId);
+
+    // 특정 지도에서 활성 마커 존재 여부 확인
+    @Query("SELECT COUNT(m) > 0 FROM Marker m WHERE m.map.id = :mapId AND m.id = :markerId AND m.isDeleted = false")
+    boolean existsActiveByMapIdAndId(@Param("mapId") Long mapId, @Param("markerId") Long markerId);
+
+    // 특정 지도에서 도로명 주소 중복 확인 (활성 마커만)
+    @Query("SELECT COUNT(m) > 0 FROM Marker m WHERE m.map.id = :mapId AND m.roadAddress = :roadAddress AND m.isDeleted = false")
+    boolean existsActiveByMapIdAndRoadAddress(@Param("mapId") Long mapId, @Param("roadAddress") String roadAddress);
+
+    // ======================== 삭제된 마커 관련 ========================
+
+    // 특정 사용자의 삭제된 마커 조회 (30일 내 복구 가능한 것만)
+    @Query("SELECT m FROM Marker m WHERE m.user.id = :userId AND m.isDeleted = true AND m.deletedAt > :thirtyDaysAgo")
+    List<Marker> findDeletedByUserIdWithinRetentionPeriod(@Param("userId") Long userId,
+                                                          @Param("thirtyDaysAgo") LocalDateTime thirtyDaysAgo);
+
+    // 완전 삭제 대상 조회 (30일 경과한 소프트 삭제 마커들)
+    @Query("SELECT m FROM Marker m WHERE m.isDeleted = true AND m.deletedAt < :thirtyDaysAgo")
+    List<Marker> findPermanentDeletionTargets(@Param("thirtyDaysAgo") LocalDateTime thirtyDaysAgo);
+
+    // ======================== 리뷰 관련 ========================
+
+    // 특정 마커의 리뷰 개수 확인
+    @Query("SELECT COUNT(r) FROM Review r WHERE r.marker.id = :markerId")
+    long countReviewsByMarkerId(@Param("markerId") Long markerId);
 }
