@@ -44,6 +44,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/map/**",
+                                "/api/markers/**",
+                                "/api/reviews/**",
                                 "/api/user/search"
                         ).hasAnyRole("USER", "ADMIN")
 

@@ -43,4 +43,43 @@ public class MarkerResponseDTO {
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
     }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor(access = AccessLevel.PROTECTED)
+    @AllArgsConstructor
+    public static class Delete {
+        private Long markerId;
+        private String deletionType; // SOFT_DELETE, HARD_DELETE
+        private String message;
+        private Long reviewCount;
+        private LocalDateTime restorableUntil;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor(access = AccessLevel.PROTECTED)
+    @AllArgsConstructor
+    public static class Restore {
+        private Long markerId;
+        private String markerName;
+        private LocalDateTime restoredAt;
+        private String message;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor(access = AccessLevel.PROTECTED)
+    @AllArgsConstructor
+    public static class DeletedInfo {
+        private Long markerId;
+        private String markerName;
+        private String roadAddress;
+        private LocalDateTime deletedAt;
+        private LocalDateTime restorableUntil;
+        private Long reviewCount;
+        private String deletionReason;
+    }
+
+
 }

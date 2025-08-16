@@ -23,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Slf4j
@@ -54,6 +55,7 @@ public class MarkerService {
                 .name(requestDto.getTitle()) // HTML 태그 제거한 음식점 이름
                 .foodCategory(foodType)
                 .roadAddress(requestDto.getRoadAddress())
+                .isDeleted(false) // 첫 생성시 명시적으로 설정
                 .mapX(Long.valueOf(requestDto.getMapx())) // Long 타입으로 저장
                 .mapY(Long.valueOf(requestDto.getMapy())) // Long 타입으로 저장
                 .build();
@@ -74,48 +76,69 @@ public class MarkerService {
         return naverSearchService.searchRestaurants(query);
     }
 
-    // 마커 중복 체크
+    // 활성 마커 중복 체크
     @Transactional(readOnly = true)
     public boolean isDuplicatedMarker(Long mapId, String roadAddress) {
-        return markerRepository.existsByMapIdAndRoadAddress(mapId, roadAddress);
+        return markerRepository.existsActiveByMapIdAndRoadAddress(mapId, roadAddress);
     }
 
-    // 지도별 마커 목록 조회
+    // 지도별 활성 마커 목록 조회
     @Transactional(readOnly = true)
     public List<MarkerResponseDTO.Info> getMarkersByMap(Long mapId) {
         // 지도가 존재하는 지 확인
         getMapById(mapId);
 
-        List<Marker> markers = markerRepository.findByMapId(mapId);
+        List<Marker> markers = markerRepository.findActiveByMapId(mapId);
         return MarkerConverter.toInfoDTOList(markers);
     }
 
-    // 마커 상세 조회
+    // 활성 마커 상세 조회
     @Transactional(readOnly = true)
     public MarkerResponseDTO.Info getMarker(Long markerId) {
         Marker marker = getMarkerById(markerId);
         return MarkerConverter.toInfoDTO(marker);
     }
 
-    // 마커 삭제
-    public void deleteMarker(Long markerId) {
+    // 활성 마커 삭제
+    public MarkerResponseDTO.Delete deleteMarker(Long markerId) {
         User user = getAuthenticatedUser();
-        Marker marker = markerRepository.findByIdAndUserId(markerId, user.getId())
+        Marker marker = markerRepository.findActiveByIdAndUserId(markerId, user.getId())
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_DELETE_PERMISSION_DENIED));
 
-        markerRepository.delete(marker);
-        log.info("[MarkerService - deleteMarker] 마커 삭제 완료 - ID: {}, 사용자: {}", markerId, user.getId());
+        // 이미 삭제된 마커인지 확인
+        if (marker.getIsDeleted()) {
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_ALREADY_DELETED);
+        }
+
+        long reviewCount = markerRepository.countReviewsByMarkerId(markerId);
+
+        if (reviewCount > 0) {
+            // 리뷰가 있는 경우: 소프트 삭제
+            marker.softDelete();
+            log.info("[MarkerService - deleteMarker] 마커 소프트 삭제 - ID: {}, 보존된 리뷰 수: {}",
+                    markerId, reviewCount);
+
+            return MarkerConverter.toSoftDeleteDTO(marker, reviewCount);
+
+        } else {
+            // 리뷰가 없는 경우: 하드 삭제
+            Long markerIdForResponse = marker.getId();
+            markerRepository.delete(marker);
+            log.info("[MarkerService - deleteMarker] 마커 하드 삭제 - ID: {}", markerId);
+
+            return MarkerConverter.toHardDeleteDTO(markerIdForResponse);
+        }
     }
 
-    // 내 마커 목록 조회
+    // 내 활성 마커 목록 조회
     @Transactional(readOnly = true)
     public List<MarkerResponseDTO.Info> getMyMarkers() {
         User user = getAuthenticatedUser();
-        List<Marker> markers = markerRepository.findByUserId(user.getId());
+        List<Marker> markers = markerRepository.findActiveByUserId(user.getId());
         return MarkerConverter.toInfoDTOList(markers);
     }
 
-    // 카테고리별 마커 조회
+    // 카테고리별 활성 마커 조회
     @Transactional(readOnly = true)
     public List<MarkerResponseDTO.Info> getMarkersByCategory(Long mapId, Integer foodCategoryCode) {
         // 지도 존재 확인
@@ -124,9 +147,53 @@ public class MarkerService {
         // FoodType 반환
         FoodType foodType = FoodType.fromCode(foodCategoryCode);
 
-        List<Marker> markers = markerRepository.findByMapIdAndFoodCategory(mapId, foodType);
+        List<Marker> markers = markerRepository.findActiveByMapIdAndFoodCategory(mapId, foodType);
 
         return MarkerConverter.toInfoDTOList(markers);
+    }
+
+    // 마커 복구
+    public MarkerResponseDTO.Restore restoreMarker(Long markerId) {
+        User user = getAuthenticatedUser();
+        Marker marker = markerRepository.findById(markerId)
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
+
+        // 권한 확인
+        if (!marker.getUser().getId().equals(user.getId())) {
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_RESTORE_PERMISSION_DENIED);
+        }
+
+        // 삭제된 마커인지 확인
+        if (!marker.getIsDeleted()) {
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_DELETED);
+        }
+
+        // 30일 경과 확인
+        if (marker.canPermanentlyDelete()) {
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_RESTORE_PERIOD_EXPIRED);
+        }
+
+        // 복구 시점에 같은 도로명 주소에 활성 마커가 있는지 확인
+        if (isDuplicatedMarker(marker.getMap().getId(), marker.getRoadAddress())) {
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_RESTORE_DUPLICATE_ADDRESS);
+        }
+
+        marker.restore();
+        log.info("[MarkerService - restoreMarker] 마커 복구 완료 - ID: {}", markerId);
+
+        return MarkerConverter.toRestoreDTO(marker);
+    }
+
+    // 삭제된 마커 목록 조회 (복구용)
+    @Transactional(readOnly = true)
+    public List<MarkerResponseDTO.DeletedInfo> getMyDeletedMarkers() {
+        User user = getAuthenticatedUser();
+        LocalDateTime thirtyDaysAgo = LocalDateTime.now().minusDays(30);
+
+        List<Marker> deletedMarkers = markerRepository
+                .findDeletedByUserIdWithinRetentionPeriod(user.getId(), thirtyDaysAgo);
+
+        return MarkerConverter.toDeletedInfoDTOList(deletedMarkers);
     }
 
     // private helper methods //
@@ -146,7 +213,8 @@ public class MarkerService {
     private User getAuthenticatedUser() {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         return userRepository.findById(userId)
-                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+                .orElseThrow(
+                        () -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
     }
 
     // 지도 존재 여부 조회
@@ -155,9 +223,9 @@ public class MarkerService {
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_NOT_EXISTS));
     }
 
-    // 마커 조회
+    // 활성 마커 조회
     private Marker getMarkerById(Long markerId) {
-        return markerRepository.findById(markerId)
+        return markerRepository.findActiveById(markerId)
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
     }
 
