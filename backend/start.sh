@@ -2,6 +2,6 @@
 
 docker network inspect webnet >/dev/null 2>&1 || docker network create webnet
 
-docker-compose down --rmi all
+docker compose down --rmi all
 
-docker-compose up --build -d
+docker compose up --build -d
