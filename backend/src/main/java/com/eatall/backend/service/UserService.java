@@ -1,24 +1,16 @@
 package com.eatall.backend.service;
 
-import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
-import com.eatall.backend.apiPayload.code.status.SuccessStatus;
-import com.eatall.backend.apiPayload.exception.handler.AuthorityExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.config.jwt.JwtToken;
 import com.eatall.backend.config.jwt.JwtTokenProvider;
 import com.eatall.backend.config.redis.RedisKeyPrefix;
 import com.eatall.backend.config.redis.RedisTtlProperties;
 import com.eatall.backend.config.redis.RedisUtil;
-import com.eatall.backend.config.crypto.CryptoUtil;
 import com.eatall.backend.config.crypto.RSAKeyManager;
-import com.eatall.backend.domain.entity.Authority;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
-import com.eatall.backend.domain.mapping.UserAuthority;
-import com.eatall.backend.repository.AuthorityRepository;
-import com.eatall.backend.repository.UserAuthorityRepository;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.socialdto.response.KakaoUserInfoDTO;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
@@ -28,11 +20,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.PrivateKey;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -42,8 +31,6 @@ import java.util.stream.Collectors;
 public class UserService {
     private final KakaoService kakaoService;
     private final UserRepository userRepository;
-    private final UserAuthorityRepository userAuthorityRepository;
-    private final AuthorityRepository authorityRepository;
 
     private final RedisUtil redisUtil;
     private final RSAKeyManager rsaKeyManager;
@@ -123,9 +110,7 @@ public class UserService {
         KakaoUserInfoDTO userInfo = kakaoService.getUserInfo(requestDto.getSocialAccessToken());
 
         Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
-
         User user;
-        List<UserAuthority> authorities = new ArrayList<>();
 
         //유저가 존재하지 않으면 회원가입
         if(!optionalUser.isPresent()) {
@@ -138,13 +123,8 @@ public class UserService {
                     .email(userInfo.getEmail())
                     .profileImage(userInfo.getPicture())
                     .provider(SocialType.KAKAO)
+                    .roleName(RoleType.ROLE_USER)
                     .build();
-
-            Authority authority = authorityRepository.findByRoleName(RoleType.ROLE_USER)
-                    .orElseThrow(() -> new AuthorityExceptionHandler(ErrorStatus.AUTHORITY_NOT_EXISTS));
-
-            //USER 권한 추가
-            user.addAuthority(authority);
 
             userRepository.save(user);
             log.info("회원가입 성공 - userId: {}, email: {}, nickname: {}", user.getId(), user.getEmail(), user.getNickname());
@@ -152,15 +132,8 @@ public class UserService {
             user = optionalUser.get();
         }
 
-        //해당 유저가 보유하고 있는 서비스 접근 권한 가져오기
-        authorities = user.getUserAuthorities();
-
-        List<String> roles = authorities.stream()
-                .map(ua -> ua.getAuthority().getRoleName().name()) // RoleType enum → String
-                .collect(Collectors.toList());
-
         //맛잇다 서비스 토큰 발급
-        JwtToken jwtToken = jwtTokenProvider.generateToken(user.getId(), roles);
+        JwtToken jwtToken = jwtTokenProvider.generateToken(user.getId(), List.of(user.getRoleName().name()));
 
         //Redis refresh token 저장
         String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(user.getId().toString());
