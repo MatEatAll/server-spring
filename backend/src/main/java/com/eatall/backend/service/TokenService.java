@@ -10,22 +10,18 @@ import com.eatall.backend.config.redis.RedisTtlProperties;
 import com.eatall.backend.config.redis.RedisUtil;
 import com.eatall.backend.config.crypto.RSAKeyManager;
 import com.eatall.backend.domain.entity.User;
-import com.eatall.backend.domain.mapping.UserAuthority;
-import com.eatall.backend.repository.UserAuthorityRepository;
+import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.tokendto.TokenRequestDTO;
 import com.eatall.backend.web.dto.tokendto.TokenResponseDTO;
 import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.security.*;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -37,7 +33,6 @@ public class TokenService {
     private final JwtTokenProvider jwtTokenProvider;
 
     private final UserRepository userRepository;
-    private final UserAuthorityRepository userAuthorityRepository;
     private final RedisTtlProperties redisTtlProperties;
 
     public TokenResponseDTO.PublicKeyResponseDTO issuePublicKey(){
@@ -93,13 +88,13 @@ public class TokenService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
 
-        List<UserAuthority> authorities = user.getUserAuthorities();
+//        List<UserAuthority> authorities = user.getUserAuthorities();
+//
+//        List<String> roles = authorities.stream()
+//                .map(ua -> ua.getAuthority().getRoleName().name())
+//                .toList();
 
-        List<String> roles = authorities.stream()
-                .map(ua -> ua.getAuthority().getRoleName().name())
-                .toList();
-
-        JwtToken jwtToken = jwtTokenProvider.generateToken(userId, roles);
+        JwtToken jwtToken = jwtTokenProvider.generateToken(userId, List.of(RoleType.ROLE_USER.name()));
 
         // 4. Redis에 RefreshToken 업데이트
         long ttl = redisTtlProperties.getRefreshTokenDays();
