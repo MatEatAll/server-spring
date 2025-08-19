@@ -2,10 +2,10 @@ package com.eatall.backend.domain.entity;
 
 import com.eatall.backend.domain.common.BaseEntity;
 import com.eatall.backend.domain.enums.ImageType;
+import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
-import com.eatall.backend.domain.mapping.UserAuthority;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -23,40 +23,36 @@ public class User extends BaseEntity {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 100, unique = true)
+    @Column(name = "nickname", nullable = false, length = 100, unique = true)
     private String nickname;
 
-    @Column(nullable = false, length = 100, unique = true)
+    @Column(name = "email", nullable = false, length = 100, unique = true)
     private String email;
 
+    @Column(name = "custom_image_type")
     @Enumerated(EnumType.STRING)
     private ImageType custom_image_type;
 
-    @Column(length = 255, name = "profile_image")
+    @Column(name = "profile_image", length = 255)
     private String profileImage;
 
+    @Column(name = "provider")
     @Enumerated(EnumType.STRING)
     private SocialType provider;
 
-    @Column(length = 512, unique = true)
+    @Column(name = "fcm_token", length = 512, unique = true)
     private String fcm_token;
+
+    @Column(name = "role_name", length = 50, nullable = false, unique = true)
+    @Enumerated(EnumType.STRING)
+    private RoleType roleName;
+
+    @Column(name = "password")
+    private String password;
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapParticipation> participations = new ArrayList<>();
-
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
-    @Builder.Default
-    private List<UserAuthority> userAuthorities = new ArrayList<>();
-
-    public void addAuthority(Authority authority) {
-        UserAuthority userAuthority = UserAuthority.builder()
-                .user(this)
-                .authority(authority)
-                .build();
-
-        this.userAuthorities.add(userAuthority);
-    }
 
     @OneToMany(mappedBy = "sender", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
