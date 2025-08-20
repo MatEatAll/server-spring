@@ -97,7 +97,8 @@ public enum ErrorStatus implements BaseErrorCode {
     FILE_ACCESS_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE400-8", "파일 접근 중 오류가 발생했습니다."),
 
     //리뷰 관련
-    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다.")
+    REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다."),
+    REVIEW_CREATE_FORBIDDEN(HttpStatus.FORBIDDEN, "REVIEW403-1", "일반 사용자만 리뷰를 생성할 수 있습니다.")
     ;
 
     private final HttpStatus httpStatus;

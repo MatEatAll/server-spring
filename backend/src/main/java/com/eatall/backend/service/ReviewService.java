@@ -9,6 +9,7 @@ import com.eatall.backend.converter.ReviewConverter;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import com.eatall.backend.repository.*;
@@ -40,10 +41,14 @@ public class ReviewService {
         log.info("[ReviewService - createReview] - 리뷰 생성 시작: 마커 ID {}", request.getMarkerId());
         // 1. 현재 사용자 조회
         User currentUser = getCurrentUser();
-        // 2. 마커 조회
+
+        // 2. 일반 사용자만 리뷰 생성 가능하도록 검증
+        validateUserRoleForReviewCreation(currentUser);
+
+        // 3. 마커 조회
         Marker marker = markerRepository.findById(request.getMarkerId())
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
-        // 3. 리뷰 엔티티 생성 및 저장
+        // 4. 리뷰 엔티티 생성 및 저장
         Review review = Review.builder()
                 .marker(marker)
                 .user(currentUser)
@@ -54,7 +59,7 @@ public class ReviewService {
 
         Review savedReview = reviewRepository.save(review);
         log.debug("[ReviewService - createReview] - 리뷰 엔티티 저장 완료: ID {}", savedReview.getId());
-        // 4. 리뷰 카테고리 저장 (태그 있는 경우만)
+        // 5. 리뷰 카테고리 저장 (태그 있는 경우만)
         List<ReviewCategory> savedCategories = List.of();
         if (request.getTags() != null && !request.getTags().isEmpty()) {
             List<ReviewCategory> categories = request.getTags().stream()
@@ -67,7 +72,7 @@ public class ReviewService {
             savedCategories = reviewCategoryRepository.saveAll(categories);
             log.debug("[ReviewService - createReview] - 리뷰 카테고리 저장 완료: {} 개", savedCategories.size());
         }
-        // 5. 리뷰 이미지 저장 (이미지 url 있는 경우만)
+        // 6. 리뷰 이미지 저장 (이미지 url 있는 경우만)
         List<ReviewPicture> savedPictures = List.of();
         if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
             List<ReviewPicture> pictures = request.getImageUrls().stream()
@@ -82,6 +87,19 @@ public class ReviewService {
         }
         log.info("[ReviewService - createReview] - 리뷰 생성 완료: ID {}", savedReview.getId());
         return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedPictures);
+    }
+
+    /**
+     * 리뷰 생성 시 사용자 역할 검증
+     * 일반 사용자 (ROLE_USER)만 리뷰 생성 가능
+     * @param user
+     */
+    private void validateUserRoleForReviewCreation(User user) {
+        if (user.getRoleName() != RoleType.ROLE_USER) {
+            log.warn("[ReviewService - validateUserRoleForMarkerCreation] 리뷰 생성 권한 없음 - 사용자: {} ({})",
+                    user.getNickname(), user.getRoleName());
+            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_CREATE_FORBIDDEN);
+        }
     }
 
     // 리뷰 상세 조회
