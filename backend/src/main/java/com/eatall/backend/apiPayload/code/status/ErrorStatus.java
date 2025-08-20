@@ -49,6 +49,7 @@ public enum ErrorStatus implements BaseErrorCode {
     MARKER_NOT_FOUND(HttpStatus.NOT_FOUND, "MARKER404-1", "마커를 찾을 수 없습니다."),
     MARKER_DUPLICATE(HttpStatus.CONFLICT, "MARKER400-2", "이미 등록된 마커입니다."),
     MARKER_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "MARKER403-1", "마커 생성 권한이 없습니다."),
+    MARKER_CREATE_FORBIDDEN(HttpStatus.FORBIDDEN, "MARKER403-2", "일반 사용자만 마커를 생성할 수 있습니다."),
     MARKER_DELETE_PERMISSION_DENIED(HttpStatus.FORBIDDEN, "MARKER403-2", "마커를 찾을 수 없거나 삭제 권한이 없습니다."),
     MARKER_ALREADY_DELETED(HttpStatus.BAD_REQUEST, "MARKER400-1", "이미 삭제된 마커입니다."),
     MARKER_NOT_DELETED(HttpStatus.BAD_REQUEST, "MARKER400-2", "삭제되지 않은 마커입니다."),
