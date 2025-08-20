@@ -9,6 +9,7 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
+@Table(name = "marker")
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -27,29 +28,29 @@ public class Marker extends BaseEntity {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @Column(nullable = false, length = 100)
+    @Column(name = "marker_name", nullable = false, length = 100)
     private String name;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, name = "food_category")
+    @Column( name = "food_category", nullable = false)
     private FoodType foodCategory;
 
-    @Column(length = 120, name = "road_address")
+    @Column(name = "road_address", length = 120)
     private String roadAddress;
 
     @NotNull
-    @Column(nullable = false, name = "map_x")
+    @Column(name = "map_x", nullable = false)
     private Long mapX;
 
     @NotNull
-    @Column(nullable = false, name = "map_y")
+    @Column(name = "map_y", nullable = false)
     private Long mapY;
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
     @NotNull
-    @Column(nullable = false, name = "is_deleted")
+    @Column(name = "is_deleted", nullable = false)
     private Boolean isDeleted;
 
     // 소프트 삭제 메서드
