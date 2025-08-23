@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@Table(name = "map")
 @Getter
 @Builder
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -23,20 +24,22 @@ public class Map extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 100)
+    @Column(name = "title", nullable = false, length = 100)
     private String title;
 
-    @Column(nullable = false, length = 500)
+    @Column(name = "description", nullable = false, length = 500)
     private String description;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "group_category")
     private GroupCategory group_category;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "location_category")
     private PlaceCategory location_category;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "default_authority", nullable = false)
     private MapAuthority default_authority;
 
     @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -47,9 +50,7 @@ public class Map extends BaseEntity {
     @Builder.Default
     private List<MapInvitation> invitations = new ArrayList<>();
 
-    public void setTitle(String title) {
-        this.title = title;
-    }
+    public void setTitle(String title) { this.title = title; }
 
     public void setDescription(String description) {
         this.description = description;

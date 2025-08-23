@@ -10,6 +10,7 @@ import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.FoodType;
 import com.eatall.backend.domain.enums.MapAuthority;
+import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.repository.MapParticipationRepository;
 import com.eatall.backend.repository.MapRepository;
@@ -41,6 +42,9 @@ public class MarkerService {
         // 사용자 인증 및 권한 확인
         User user = getAuthenticatedUser();
         Map map = getMapById(requestDto.getMapId());
+
+        // 일반 사용자만 마커 생성 가능하도록 검증
+        valdidateUserRoleForMarkerCreation(user);
         checkMarkerCreatePermission(user.getId(), requestDto.getMapId());
 
         // 중복 마커 체크 (같은 지도에 같은 주소의 마커가 있는지)
@@ -64,6 +68,19 @@ public class MarkerService {
         log.info("[MarkerService - createMarker] 마커 생성 완료 - ID: {}, 지도: {}", marker.getId(), map.getId());
 
         return MarkerConverter.toCreateDTO(marker);
+    }
+
+    /**
+     * 마커 생성 시 사용자 역할 검증
+     * 일반 사용자(ROLE_USER)만 마커 생성 가능
+     * @param user
+     */
+    private void valdidateUserRoleForMarkerCreation(User user) {
+        if (user.getRoleName() != RoleType.ROLE_USER) {
+            log.warn("[MarkerService - validateUserRoleForMarkerCreation] 마커 생성 권한 없음 - 사용자: {} ({})",
+                    user.getNickname(), user.getRoleName());
+            throw new MarkerExceptionHandler(ErrorStatus.MARKER_CREATE_FORBIDDEN);
+        }
     }
 
     // 특정 지도에서 음식점 검색 권한 확인 후 NaverSearchService 위임
