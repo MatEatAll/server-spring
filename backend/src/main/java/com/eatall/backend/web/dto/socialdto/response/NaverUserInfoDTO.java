@@ -7,17 +7,17 @@ import lombok.Getter;
 @Builder
 public class NaverUserInfoDTO {
     private String id;
-    private String username;
+    private String nickname;
     private String email;
     private String profileImage;
 
-    public static NaverUserInfoDTO fromNaverResponse(NaverApiResponseDTO response) {
-        NaverApiResponseDTO.Item item = response.getResponse();
+    public static NaverUserInfoDTO fromNaverResponse(NaverLoginResponseDTO response) {
+        NaverLoginResponseDTO.Response userResponse = response.getResponse();
         return NaverUserInfoDTO.builder()
-                .id(item.getId())
-                .nickname(item.getNickname())
-                .email(item.getEmail())
-                .profileImage(item.getProfile_image())
+                .id(userResponse.getId())
+                .nickname(userResponse.getNickname())
+                .email(userResponse.getEmail())
+                .profileImage(userResponse.getProfile_image())
                 .build();
     }
 }
