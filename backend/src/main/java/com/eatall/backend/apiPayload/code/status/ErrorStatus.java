@@ -31,11 +31,13 @@ public enum ErrorStatus implements BaseErrorCode {
     KAKAO_RESPONSE_PARSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "SOCIAL400-1", "카카오 응답 파싱에 실패했습니다."),
     KAKAO_API_CALL_FAILED(HttpStatus.BAD_GATEWAY,"SOCIAL400-2 ","카카오 API 호출에 실패했습니다."),
 
-    // 소셜 관련 - 네이버
+    //소셜 관련 - 네이버
     NAVER_USER_INFO_FAILED(HttpStatus.BAD_REQUEST, "NAVER401-1", "네이버 사용자 정보 조회에 실패했습니다."),
     NAVER_API_CALL_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "NAVER500-1", "네이버 API 호출에 실패했습니다."),
     NAVER_RESPONSE_PARSE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "NAVER500-2", "네이버 API 응답 파싱에 실패했습니다."),
 
+    //소셜 관련 - 공통
+    UNSUPPORTED_SOCIAL_TYPE(HttpStatus.BAD_REQUEST, "SOCIAL401-1", "지원하지 않는 소셜 로그인 타입입니다."),
 
     //토큰 관련
     REFRESH_TOKEN_EXPIRED(HttpStatus.BAD_REQUEST,"TOKEN400-1", "Refresh Token이 만료되었습니다."),
