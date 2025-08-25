@@ -13,6 +13,7 @@ import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.socialdto.response.KakaoUserInfoDTO;
+import com.eatall.backend.web.dto.socialdto.response.NaverUserInfoDTO;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class UserService {
     private final KakaoService kakaoService;
+    private final NaverLoginService naverLoginService;
     private final UserRepository userRepository;
 
     private final RedisUtil redisUtil;
@@ -106,19 +108,49 @@ public class UserService {
 //    }
 
     @Transactional
-    public UserResponseDTO.Authorization processUser(UserRequestDTO.AuthenticationStubDTO requestDto)   {
-        KakaoUserInfoDTO userInfo = kakaoService.getUserInfo(requestDto.getSocialAccessToken());
-
-        Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
+    public UserResponseDTO.Authorization processUser(UserRequestDTO.AuthenticationStubDTO requestDto) {
         User user;
 
-        //유저가 존재하지 않으면 회원가입
-        if(!optionalUser.isPresent()) {
-            if(userRepository.existsByNickname(requestDto.getNickname())){
+        // 소셜 타입에 따른 분기 처리
+        switch (requestDto.getSocialType()) {
+            case KAKAO:
+                user = processKakaoUser(requestDto);
+                break;
+            case NAVER:
+                user = processNaverUser(requestDto);
+                break;
+            default:
+                throw new UserExceptionHandler(ErrorStatus.UNSUPPORTED_SOCIAL_TYPE);
+        }
+
+        // 공통 JWT 토큰 발급 로직
+        JwtToken jwtToken = jwtTokenProvider.generateToken(user.getId(), List.of(user.getRoleName().name()));
+
+        // Redis refresh token 저장
+        String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(user.getId().toString());
+        long ttl = redisTtlProperties.getRefreshTokenDays();
+        redisUtil.set(redisKey, jwtToken.getRefreshToken(), ttl, TimeUnit.DAYS);
+
+        log.debug("redis에 토큰 저장 성공");
+        return UserResponseDTO.Authorization.builder()
+                .accessToken(jwtToken.getAccessToken())
+                .refreshToken(jwtToken.getRefreshToken())
+                .accessTokenExpireAt(jwtToken.getAccessTokenExpireAt())
+                .refreshTokenExpireAt(jwtToken.getRefreshTokenExpireAt())
+                .build();
+    }
+
+    private User processKakaoUser(UserRequestDTO.AuthenticationStubDTO requestDto) {
+        KakaoUserInfoDTO userInfo = kakaoService.getUserInfo(requestDto.getSocialAccessToken());
+        Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
+
+        // 유저가 존재하지 않는 경우 회원가입
+        if (!optionalUser.isPresent()) {
+            if (userRepository.existsByNickname(requestDto.getNickname())) {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
             }
-            //새로운 유저 생성
-            user = User.builder()
+
+            User newUser = User.builder()
                     .nickname(requestDto.getNickname())
                     .email(userInfo.getEmail())
                     .profileImage(userInfo.getPicture())
@@ -126,28 +158,40 @@ public class UserService {
                     .roleName(RoleType.ROLE_USER)
                     .build();
 
-            userRepository.save(user);
-            log.info("회원가입 성공 - userId: {}, email: {}, nickname: {}", user.getId(), user.getEmail(), user.getNickname());
-        }else{
-            user = optionalUser.get();
+            userRepository.save(newUser);
+            log.info("카카오 회원가입 성공 - userId: {}, email: {}, nickname: {}",
+                    newUser.getId(), newUser.getEmail(), newUser.getNickname());
+            return newUser;
+        } else {
+            return optionalUser.get();
         }
+    }
 
-        //맛잇다 서비스 토큰 발급
-        JwtToken jwtToken = jwtTokenProvider.generateToken(user.getId(), List.of(user.getRoleName().name()));
+    private User processNaverUser(UserRequestDTO.AuthenticationStubDTO requestDto) {
+        NaverUserInfoDTO userInfo = naverLoginService.getUserInfo(requestDto.getSocialAccessToken()); // 변경된 서비스 호출
+        Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
 
-        //Redis refresh token 저장
-        String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(user.getId().toString());
-        long ttl = redisTtlProperties.getRefreshTokenDays();
+        // 유저가 존재하지 않는 경우 회원가입
+        if (!optionalUser.isPresent()) {
+            if (userRepository.existsByNickname(requestDto.getNickname())) {
+                throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
+            }
 
-        redisUtil.set(redisKey, jwtToken.getRefreshToken(), ttl, TimeUnit.DAYS);
-
-        log.debug("redis에 토큰 저장 성공");
-        return UserResponseDTO.Authorization.builder()
-                    .accessToken(jwtToken.getAccessToken())
-                    .refreshToken(jwtToken.getRefreshToken())
-                    .accessTokenExpireAt(jwtToken.getAccessTokenExpireAt())
-                    .refreshTokenExpireAt(jwtToken.getRefreshTokenExpireAt())
+            User newUser = User.builder()
+                    .nickname(requestDto.getNickname())
+                    .email(userInfo.getEmail())
+                    .profileImage(userInfo.getProfileImage())
+                    .provider(SocialType.NAVER)
+                    .roleName(RoleType.ROLE_USER)
                     .build();
+
+            userRepository.save(newUser);
+            log.info("네이버 회원가입 성공 - userId: {}, email: {}, nickname: {}",
+                    newUser.getId(), newUser.getEmail(), newUser.getNickname());
+            return newUser;
+        } else {
+            return optionalUser.get();
+        }
     }
 
 
