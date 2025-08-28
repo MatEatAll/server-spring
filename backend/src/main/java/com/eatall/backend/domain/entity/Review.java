@@ -1,8 +1,12 @@
 package com.eatall.backend.domain.entity;
 
 import com.eatall.backend.domain.common.BaseEntity;
+import com.eatall.backend.domain.mapping.ReviewPicture;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "review")
@@ -32,4 +36,23 @@ public class Review extends BaseEntity {
 
     @Column(name = "disliked", nullable = false)
     private Boolean disliked;
+
+    // ReviewPicture 연동
+    @OneToMany(mappedBy = "review", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<ReviewPicture> pictures = new ArrayList<>();
+
+    // 양방향 편의 메서드
+    public void addPicture(ReviewPicture picture) {
+        this.pictures.add(picture);
+        picture.setReview(this);
+    }
+
+    public void clearPictures() {
+        // orphanRemoval=true이므로 연관 해제 시 자식 자동 삭제
+        for (ReviewPicture pic : this.pictures) {
+            pic.setReview(null);
+        }
+        this.pictures.clear();
+    }
 }
