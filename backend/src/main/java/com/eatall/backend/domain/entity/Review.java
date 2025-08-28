@@ -55,4 +55,11 @@ public class Review extends BaseEntity {
         }
         this.pictures.clear();
     }
+
+    // 내용/선호 업데이트 (변경감지 대상)
+    public void update(String content, Boolean liked, Boolean disliked) {
+        this.content = content;
+        this.liked = liked;
+        this.disliked = disliked;
+    }
 }

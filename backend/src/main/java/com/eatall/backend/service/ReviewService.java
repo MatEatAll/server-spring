@@ -39,16 +39,16 @@ public class ReviewService {
     @Transactional
     public ReviewResponseDTO.Create createReview(ReviewRequestDTO.Create request) {
         log.info("[ReviewService - createReview] - 리뷰 생성 시작: 마커 ID {}", request.getMarkerId());
-        // 1. 현재 사용자 조회
+        // 현재 사용자 조회
         User currentUser = getCurrentUser();
 
-        // 2. 일반 사용자만 리뷰 생성 가능하도록 검증
+        // 일반 사용자만 리뷰 생성 가능하도록 검증
         validateUserRoleForReviewCreation(currentUser);
 
-        // 3. 마커 조회
+        // 마커 조회
         Marker marker = markerRepository.findById(request.getMarkerId())
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
-        // 4. 리뷰 엔티티 생성 및 저장
+        // 리뷰 엔티티 생성 및 저장
         Review review = Review.builder()
                 .marker(marker)
                 .user(currentUser)
@@ -57,9 +57,20 @@ public class ReviewService {
                 .disliked(request.getDisliked())
                 .build();
 
+        // 이미지 URL → ReviewPicture 생성 후 연동 (cascade로 함께 저장)
+        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
+            for (String url : request.getImageUrls()) {
+                ReviewPicture pic = ReviewPicture.builder()
+                        .picture(url)
+                        .build();
+                review.addPicture(pic); // ← 여기서 FK 세팅 + 컬렉션 추가
+            }
+        }
+
         Review savedReview = reviewRepository.save(review);
-        log.debug("[ReviewService - createReview] - 리뷰 엔티티 저장 완료: ID {}", savedReview.getId());
-        // 5. 리뷰 카테고리 저장 (태그 있는 경우만)
+        log.info("[ReviewService - createReview] - 리뷰 생성 완료: ID {}", savedReview.getId());
+
+        // 태그 저장 (별도 연동 구조 동일)
         List<ReviewCategory> savedCategories = List.of();
         if (request.getTags() != null && !request.getTags().isEmpty()) {
             List<ReviewCategory> categories = request.getTags().stream()
@@ -68,25 +79,11 @@ public class ReviewService {
                             .tag(tag)
                             .build())
                     .collect(Collectors.toList());
-
             savedCategories = reviewCategoryRepository.saveAll(categories);
-            log.debug("[ReviewService - createReview] - 리뷰 카테고리 저장 완료: {} 개", savedCategories.size());
         }
-        // 6. 리뷰 이미지 저장 (이미지 url 있는 경우만)
-        List<ReviewPicture> savedPictures = List.of();
-        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
-            List<ReviewPicture> pictures = request.getImageUrls().stream()
-                    .map(imageUrl -> ReviewPicture.builder()
-                            .review(savedReview)
-                            .picture(imageUrl)
-                            .build())
-                    .collect(Collectors.toList());
 
-            savedPictures = reviewPictureRepository.saveAll(pictures);
-            log.debug("[ReviewService - createReview] - 리뷰 사진 저장 완료: {} 개", savedPictures.size());
-        }
-        log.info("[ReviewService - createReview] - 리뷰 생성 완료: ID {}", savedReview.getId());
-        return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedPictures);
+        // pictures는 savedReview.getPictures() 에 이미 들어있음
+        return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedReview.getPictures());
     }
 
     /**
@@ -147,46 +144,40 @@ public class ReviewService {
     // 리뷰 수정
     @Transactional
     public ReviewResponseDTO.Info updateReview(Long reviewId, ReviewRequestDTO.Update request) {
-        // 1. 권한 확인
+        // 권한 검증 + 원본 로딩
         User currentUser = getCurrentUser();
-        Review review = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
+        Review original = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
                 .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
-        // 2. 리뷰 기본 정보 수정
-        Review updatedReview = Review.builder()
-                .id(review.getId())
-                .marker(review.getMarker())
-                .user(review.getUser())
-                .content(request.getContent())
-                .liked(request.getLiked())
-                .disliked(request.getDisliked())
-                .build();
-        reviewRepository.save(updatedReview);
-        // 3. 기존 카테고리 정보 삭제 및 재생성
+
+        // 본문/선호 플래그 수정 (변경감지)
+        original.update(request.getContent(), request.getLiked(), request.getDisliked());
+
+        // 3) 이미지 재구성 (컬렉션 기반, orphanRemoval=true로 자동 삭제/삽입)
+        original.clearPictures();
+        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
+            for (String url : request.getImageUrls()) {
+                ReviewPicture pic = ReviewPicture.builder()
+                        .picture(url)
+                        .build();
+                original.addPicture(pic);
+            }
+        }
+
+        // 4) 태그 재구성 (기존 로직 유지)
         reviewCategoryRepository.deleteByReviewId(reviewId);
         List<ReviewCategory> newCategories = List.of();
         if (request.getTags() != null && !request.getTags().isEmpty()) {
             List<ReviewCategory> categories = request.getTags().stream()
                     .map(tag -> ReviewCategory.builder()
-                            .review(updatedReview)
+                            .review(original)   // ← 원본에 연결
                             .tag(tag)
                             .build())
                     .collect(Collectors.toList());
             newCategories = reviewCategoryRepository.saveAll(categories);
         }
-        // 4. 기존 사진 삭제 후 재생성
-        reviewPictureRepository.deleteByReviewId(reviewId);
-        List<ReviewPicture> newPictures = List.of();
-        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
-            List<ReviewPicture> pictures = request.getImageUrls().stream()
-                    .map(imageUrl -> ReviewPicture.builder()
-                            .review(updatedReview)
-                            .picture(imageUrl)
-                            .build())
-                    .collect(Collectors.toList());
-            newPictures = reviewPictureRepository.saveAll(pictures);
-        }
+
         log.info("[ReviewService - updateReview] - 리뷰 수정 완료: ID {}", reviewId);
-        return ReviewConverter.toInfoDTO(updatedReview, newCategories, newPictures);
+        return ReviewConverter.toInfoDTO(original, newCategories, original.getPictures());
     }
 
     // 리뷰 삭제
