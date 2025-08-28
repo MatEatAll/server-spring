@@ -43,7 +43,7 @@ public class User extends BaseEntity {
     @Column(name = "fcm_token", length = 512, unique = true)
     private String fcm_token;
 
-    @Column(name = "role_name", length = 50, nullable = false, unique = true)
+    @Column(name = "role_name", length = 50, nullable = false)
     @Enumerated(EnumType.STRING)
     private RoleType roleName;
 
