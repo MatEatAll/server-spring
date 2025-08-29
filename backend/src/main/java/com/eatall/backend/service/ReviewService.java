@@ -86,19 +86,6 @@ public class ReviewService {
         return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedReview.getPictures());
     }
 
-    /**
-     * 리뷰 생성 시 사용자 역할 검증
-     * 일반 사용자 (ROLE_USER)만 리뷰 생성 가능
-     * @param user
-     */
-    private void validateUserRoleForReviewCreation(User user) {
-        if (user.getRoleName() != RoleType.ROLE_USER) {
-            log.warn("[ReviewService - validateUserRoleForMarkerCreation] 리뷰 생성 권한 없음 - 사용자: {} ({})",
-                    user.getNickname(), user.getRoleName());
-            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_CREATE_FORBIDDEN);
-        }
-    }
-
     // 리뷰 상세 조회
     public ReviewResponseDTO.Info getReview(Long reviewId) {
         // 1. 리뷰 조회
@@ -187,11 +174,9 @@ public class ReviewService {
         User currentUser = getCurrentUser();
         Review review = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
                 .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
-        // 2. 관련 데이터 삭제
-        reviewCategoryRepository.deleteByReviewId(reviewId);
-        reviewPictureRepository.deleteByReviewId(reviewId);
-        // 3. 리뷰 삭제
+        // orphanRemoval 덕에 자식(ReviewPicture) 자동 삭제
         reviewRepository.delete(review);
+
 
         log.info("[ReviewService - deleteReview] - 리뷰 삭제 완료: ID {}", reviewId);
     }
@@ -212,5 +197,18 @@ public class ReviewService {
                     return ReviewConverter.toInfoDTO(review, categories, pictures);
                 })
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 리뷰 생성 시 사용자 역할 검증
+     * 일반 사용자 (ROLE_USER)만 리뷰 생성 가능
+     * @param user
+     */
+    private void validateUserRoleForReviewCreation(User user) {
+        if (user.getRoleName() != RoleType.ROLE_USER) {
+            log.warn("[ReviewService - validateUserRoleForMarkerCreation] 리뷰 생성 권한 없음 - 사용자: {} ({})",
+                    user.getNickname(), user.getRoleName());
+            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_CREATE_FORBIDDEN);
+        }
     }
 }

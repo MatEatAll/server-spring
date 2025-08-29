@@ -84,7 +84,7 @@ public class FileService {
 
             return webUrl;
         } catch (IOException e) {
-            log.error("[FileService - saveImage] - 파일 저장 실패 - 파일명: {], 경로: {}", fileName, filePath, e);
+            log.error("[FileService - saveImage] - 파일 저장 실패 - 파일명: {}, 경로: {}", fileName, filePath, e);
             throw new FileExceptionHandler(ErrorStatus.FILE_SAVE_FAILED);
         }
     }
