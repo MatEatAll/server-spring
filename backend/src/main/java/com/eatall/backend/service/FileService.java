@@ -138,38 +138,6 @@ public class FileService {
         return filename.substring(filename.lastIndexOf(".") + 1);
     }
 
-    // 파일 삭제
-    public boolean deleteFile(String fileUrl) {
-        try {
-            String fileName = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
-            Path filePath = Paths.get(uploadPath, fileName);
-
-            boolean deleted = Files.deleteIfExists(filePath);
-
-            if (deleted) {
-                log.debug("[FileService - deleteFile] - 파일 삭제 완료: {}", fileName);
-            } else {
-                log.warn("[FileService - deleteFile] - 파일이 존재하지 않음: {}", fileName);
-            }
-            return deleted;
-        } catch (Exception e) {
-            log.error("[FileService - deleteFile] - 파일 삭제 실패: {}", fileUrl, e);
-            return false;
-        }
-    }
-
-    // 파일 존재 여부 확인
-    public boolean fileExists(String fileUrl) {
-        try {
-            String fileName = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
-            Path filePath = Paths.get(uploadPath, fileName);
-            return Files.exists(filePath);
-        } catch (Exception e) {
-            log.error("[FileService - deleteFile] - 파일 존재 확인 실패: {}", fileUrl, e);
-            return false;
-        }
-    }
-
     /**
      * 이미지 파일 조회 (Resource 반환)
      */
