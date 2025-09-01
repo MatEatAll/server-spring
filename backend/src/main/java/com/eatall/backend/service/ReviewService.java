@@ -147,8 +147,9 @@ public class ReviewService {
         // 본문/선호 플래그 수정 (변경 감지)
         original.update(request.getContent(), request.getLiked(), request.getDisliked());
 
-        // 3) 이미지 재구성 (컬렉션 기반, orphanRemoval=true로 자동 삭제/삽입)
+        // 3) 이미지 재구성 (컬렉션 기반, orphanRemoval=true로 reviewPicture 자동 삭제/삽입)
         original.clearPictures();
+
         if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
             for (String url : request.getImageUrls()) {
                 ReviewPicture pic = ReviewPicture.builder()
