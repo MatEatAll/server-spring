@@ -63,7 +63,7 @@ public class ReviewController {
         private List<String> tags;  // String으로 받아서 ReviewTag로 변환
     }
 
-    @Operation(summary = "리뷰 생성 (파일 업로드 포함)", description = "특정 마커에 대한 새로운 리뷰를 이미지와 함께 생성합니다.")
+    @Operation(summary = "리뷰 생성 (이미지 업로드 포함)", description = "특정 마커에 대한 새로운 리뷰를 이미지와 함께 생성합니다.")
     @PostMapping
     public ApiResponse<ReviewResponseDTO.Create> createReviewWithFiles(
             @Parameter(description = "리뷰 데이터 (JSON)")
