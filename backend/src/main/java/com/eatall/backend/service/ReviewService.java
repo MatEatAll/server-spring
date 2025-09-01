@@ -34,6 +34,7 @@ public class ReviewService {
     private final ReviewCategoryRepository reviewCategoryRepository;
     private final ReviewPictureRepository reviewPictureRepository;
     private final UserRepository userRepository;
+    private final FileService fileService;
 
     // 리뷰 생성
     @Transactional
@@ -136,7 +137,14 @@ public class ReviewService {
         Review original = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
                 .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
 
-        // 본문/선호 플래그 수정 (변경감지)
+        // 기존 이미지 파일들 삭제 (추가)
+        List<ReviewPicture> oldPictures = original.getPictures();
+        for (ReviewPicture pic : oldPictures) {
+            String filename = extractFilenameFromUrl(pic.getPicture());
+            fileService.deleteFile(filename); // 실제 파일 삭제
+        }
+
+        // 본문/선호 플래그 수정 (변경 감지)
         original.update(request.getContent(), request.getLiked(), request.getDisliked());
 
         // 3) 이미지 재구성 (컬렉션 기반, orphanRemoval=true로 자동 삭제/삽입)
@@ -174,10 +182,16 @@ public class ReviewService {
         User currentUser = getCurrentUser();
         Review review = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
                 .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
-        // orphanRemoval 덕에 자식(ReviewPicture) 자동 삭제
+
+        // 실제 파일 삭제
+        List<ReviewPicture> pictures = review.getPictures();
+        for (ReviewPicture pic : pictures) {
+            String filename = extractFilenameFromUrl(pic.getPicture());
+            fileService.deleteFile(filename);
+        }
+
+        // orphanRemoval로 자식(ReviewPicture)도 자동 삭제
         reviewRepository.delete(review);
-
-
         log.info("[ReviewService - deleteReview] - 리뷰 삭제 완료: ID {}", reviewId);
     }
 
@@ -210,5 +224,10 @@ public class ReviewService {
                     user.getNickname(), user.getRoleName());
             throw new ReviewExceptionHandler(ErrorStatus.REVIEW_CREATE_FORBIDDEN);
         }
+    }
+
+    //
+    private String extractFilenameFromUrl(String imageUrl) {
+        return imageUrl.substring(imageUrl.lastIndexOf("/") + 1);
     }
 }

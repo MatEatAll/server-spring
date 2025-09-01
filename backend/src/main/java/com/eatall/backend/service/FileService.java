@@ -133,6 +133,26 @@ public class FileService {
         return UUID.randomUUID().toString() + "." + extenstion.toLowerCase();
     }
 
+    // 파일 삭제
+    public boolean deleteFile(String fileUrl) {
+        try {
+            String fileName = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
+            Path filePath = Paths.get(uploadPath, fileName);
+
+            boolean deleted = Files.deleteIfExists(filePath);
+
+            if (deleted) {
+                log.debug("[FileService - deleteFile] - 파일 삭제 완료: {}", fileName);
+            } else {
+                log.warn("[FileService - deleteFile] - 파일이 존재하지 않음: {}", fileName);
+            }
+            return deleted;
+        } catch (Exception e) {
+            log.error("[FileService - deleteFile] - 파일 삭제 실패: {}", fileUrl, e);
+            return false;
+        }
+    }
+
     // 파일 확장자 추출
     private String getFileExtension(String filename) {
         return filename.substring(filename.lastIndexOf(".") + 1);
