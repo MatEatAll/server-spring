@@ -68,6 +68,18 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
+    // 리뷰 관련 예외 처리 추가
+    @ExceptionHandler(ReviewExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleReviewException(ReviewExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    // 파일 서비스 관련 예외 처리 추가
+    @ExceptionHandler(FileExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleFileException(FileExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
     // @Valid 검증 실패 처리 추가
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ApiResponse<List<String>> handleValidationException(MethodArgumentNotValidException ex) {

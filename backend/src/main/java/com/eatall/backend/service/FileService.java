@@ -84,7 +84,7 @@ public class FileService {
 
             return webUrl;
         } catch (IOException e) {
-            log.error("[FileService - saveImage] - 파일 저장 실패 - 파일명: {], 경로: {}", fileName, filePath, e);
+            log.error("[FileService - saveImage] - 파일 저장 실패 - 파일명: {}, 경로: {}", fileName, filePath, e);
             throw new FileExceptionHandler(ErrorStatus.FILE_SAVE_FAILED);
         }
     }
@@ -133,11 +133,6 @@ public class FileService {
         return UUID.randomUUID().toString() + "." + extenstion.toLowerCase();
     }
 
-    // 파일 확장자 추출
-    private String getFileExtension(String filename) {
-        return filename.substring(filename.lastIndexOf(".") + 1);
-    }
-
     // 파일 삭제
     public boolean deleteFile(String fileUrl) {
         try {
@@ -158,16 +153,9 @@ public class FileService {
         }
     }
 
-    // 파일 존재 여부 확인
-    public boolean fileExists(String fileUrl) {
-        try {
-            String fileName = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
-            Path filePath = Paths.get(uploadPath, fileName);
-            return Files.exists(filePath);
-        } catch (Exception e) {
-            log.error("[FileService - deleteFile] - 파일 존재 확인 실패: {}", fileUrl, e);
-            return false;
-        }
+    // 파일 확장자 추출
+    private String getFileExtension(String filename) {
+        return filename.substring(filename.lastIndexOf(".") + 1);
     }
 
     /**

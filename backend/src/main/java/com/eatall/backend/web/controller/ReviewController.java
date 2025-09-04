@@ -2,6 +2,7 @@ package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.SuccessStatus;
+import com.eatall.backend.domain.enums.ReviewTag;
 import com.eatall.backend.service.FileService;
 import com.eatall.backend.service.ReviewService;
 import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
@@ -10,7 +11,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
+import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -18,15 +21,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/reviews")
-@Tag(name = "Review", description = "리뷰 관련 API (이미지 포함)")
+@Tag(name = "Review", description = "리뷰 관련 API (이미지 업로드 포함)")
 public class ReviewController {
 
     private final FileService fileService;
@@ -52,120 +53,47 @@ public class ReviewController {
                 .body(resource);
     }
 
-    @Operation(summary = "단일 리뷰 이미지 업로드", description = "리뷰용 이미지 파일을 단일 업로드합니다. (테스트용)")
-    @PostMapping(value = "/images/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<Map<String, Object>> uploadReviewImage(
-            @Parameter(description = "업로드할 이미지 파일")
-            @RequestParam("file") MultipartFile file) {
-
-        log.info("[ReviewController - uploadReviewImage] - 리뷰 이미지 업로드 요청: {}", file.getOriginalFilename());
-
-        String imageUrl = fileService.saveImage(file);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("imageUrl", imageUrl);
-        response.put("originalName", file.getOriginalFilename());
-        response.put("size", file.getSize());
-
-        log.info("[ReviewController - uploadReviewImage] - 리뷰 이미지 업로드 성공: {}", imageUrl);
-        return ApiResponse.onSuccess(response);
+    @Getter
+    @Setter
+    public static class CreateReviewWithFiles {
+        private Long markerId;
+        private String content;
+        private Boolean liked;
+        private Boolean disliked;
+        private List<String> tags;  // String으로 받아서 ReviewTag로 변환
     }
 
-    @Operation(summary = "다중 리뷰 이미지 업로드", description = "리뷰용 이미지 파일을 다중 업로드합니다. (테스트용)")
-    @PostMapping("/images/upload/multiple")
-    public ApiResponse<Map<String, Object>> uploadReviewImages(
+    @Operation(summary = "리뷰 생성 (이미지 업로드 포함)", description = "특정 마커에 대한 새로운 리뷰를 이미지와 함께 생성합니다.")
+    @PostMapping
+    public ApiResponse<ReviewResponseDTO.Create> createReviewWithFiles(
+            @Parameter(description = "리뷰 데이터 (JSON)")
+            @RequestPart("review") @Valid CreateReviewWithFiles reviewData,
             @Parameter(description = "업로드할 이미지 파일들")
-            @RequestParam("files") List<MultipartFile> files) {
+            @RequestPart(value = "images", required = false) List<MultipartFile> images) {
 
-        log.info("[ReviewController - uploadReviewImages] - 다중 리뷰 이미지 업로드 요청: {} 개", files.size());
+        log.info("[ReviewController - createReviewWithFiles] - 이미지 포함 리뷰 생성 요청: 마커 ID {}, 이미지 {} 개",
+                reviewData.getMarkerId(), images != null ? images.size() : 0);
 
-        List<String> imageUrls = fileService.saveImages(files);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("imageUrls", imageUrls);
-        response.put("count", imageUrls.size());
-        response.put("uploadedFiles", files.stream()
-                .filter(file -> !file.isEmpty())
-                .map(MultipartFile::getOriginalFilename)
-                .toList());
-
-        log.info("[ReviewController - uploadReviewImages] - 다중 리뷰 이미지 업로드 성공: {} 개", imageUrls.size());
-        return ApiResponse.onSuccess(response);
-    }
-
-    @Operation(summary = "리뷰 이미지 삭제", description = "업로드된 리뷰 이미지를 삭제합니다. (테스트용)")
-    @DeleteMapping("/images/{filename}")
-    public ApiResponse<Map<String, Object>> deleteReviewImage(
-            @Parameter(description = "삭제할 이미지 파일명", example = "uuid-filename.jpg")
-            @PathVariable String filename) {
-
-        log.info("[ReviewController - deleteReviewImage] - 리뷰 이미지 삭제 요청: {}", filename);
-
-        String fileUrl = "/api/reviews/images/" + filename;
-        boolean deleted = fileService.deleteFile(fileUrl);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("deleted", deleted);
-        response.put("filename", filename);
-        response.put("message", deleted ? "이미지가 성공적으로 삭제되었습니다." : "이미지를 찾을 수 없거나 삭제에 실패했습니다.");
-
-        if (deleted) {
-            log.info("[ReviewController - deleteReviewImage] - 이미지 삭제 성공: {}", filename);
-        } else {
-            log.warn("[ReviewController - deleteReviewImage] - 이미지 삭제 실패: {}", filename);
+        // 1. 파일 업로드
+        List<String> imageUrls = List.of();
+        if (images != null && !images.isEmpty()) {
+            imageUrls = fileService.saveImages(images);
+            log.info("[ReviewController - createReviewWithFiles] - 이미지 업로드 성공: {} 개", imageUrls.size());
         }
 
-        return ApiResponse.onSuccess(response);
-    }
-
-    @Operation(summary = "리뷰 이미지 존재 확인", description = "업로드된 리뷰 이미지의 존재 여부를 확인합니다. (테스트용)")
-    @GetMapping("/images/{filename}/exists")
-    public ApiResponse<Map<String, Object>> checkReviewImageExists(
-            @Parameter(description = "확인할 이미지 파일명", example = "uuid-filename.jpg")
-            @PathVariable String filename) {
-
-        log.debug("[ReviewController - checkReviewImageExists] - 리뷰 이미지 존재 확인 요청: {}", filename);
-
-        String fileUrl = "/api/reviews/images/" + filename;
-        boolean exists = fileService.fileExists(fileUrl);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("filename", filename);
-        response.put("exists", exists);
-        response.put("message", exists ? "이미지가 존재합니다." : "이미지가 존재하지 않습니다.");
-
-        log.debug("[ReviewController - checkReviewImageExists] - 이미지 존재 확인: {} -> {}", filename, exists);
-        return ApiResponse.onSuccess(response);
-    }
-
-    // 이미지 관련 유틸리티 메서드 //
-
-    /**
-     * 파일 확장자에 따른 MediaType 반환
-     */
-    private MediaType getMediaTypeForImage(String filename) {
-        String extension = filename.substring(filename.lastIndexOf(".") + 1).toLowerCase();
-
-        return switch (extension) {
-            case "jpg", "jpeg" -> MediaType.IMAGE_JPEG;
-            case "png" -> MediaType.IMAGE_PNG;
-            case "gif" -> MediaType.IMAGE_GIF;
-            case "webp" -> MediaType.parseMediaType("image/webp");
-            default -> MediaType.APPLICATION_OCTET_STREAM;
-        };
-    }
-
-    // 리뷰 관련 엔드포인트 //
-    @Operation(summary = "리뷰 생성", description = "특정 마커에 대한 새로운 리뷰를 생성합니다.")
-    @PostMapping
-    public ApiResponse<ReviewResponseDTO.Create> createReview(
-            @Valid @RequestBody ReviewRequestDTO.Create request) {
-
-        log.info("[ReviewController - createReview] - 리뷰 생성 요청: 마커 ID {}", request.getMarkerId());
+        // 2. 기존 DTO로 변환
+        ReviewRequestDTO.Create request = ReviewRequestDTO.Create.builder()
+                .markerId(reviewData.getMarkerId())
+                .content(reviewData.getContent())
+                .liked(reviewData.getLiked())
+                .disliked(reviewData.getDisliked())
+                .tags(convertStringToTags(reviewData.getTags()))
+                .imageUrls(imageUrls)
+                .build();
 
         ReviewResponseDTO.Create response = reviewService.createReview(request);
 
-        log.info("[ReviewController - createReview] - 리뷰 생성 성공: 리뷰 ID {}", response.getReviewId());
+        log.info("[ReviewController - createReviewWithFiles] - 이미지 포함 리뷰 생성 성공: 리뷰 ID {}", response.getReviewId());
         return ApiResponse.onSuccess(response);
     }
 
@@ -230,5 +158,47 @@ public class ReviewController {
 
         log.info("[ReviewController - deleteReview] - 리뷰 삭제 성공: 리뷰 ID {}", reviewId);
         return ApiResponse.onSuccess(SuccessStatus._OK);
+    }
+
+    // 유틸리티 메서드 //
+
+    /**
+     * 파일 확장자에 따른 MediaType 반환
+     */
+    private MediaType getMediaTypeForImage(String filename) {
+        String extension = filename.substring(filename.lastIndexOf(".") + 1).toLowerCase();
+
+        return switch (extension) {
+            case "jpg", "jpeg" -> MediaType.IMAGE_JPEG;
+            case "png" -> MediaType.IMAGE_PNG;
+            case "gif" -> MediaType.IMAGE_GIF;
+            case "webp" -> MediaType.parseMediaType("image/webp");
+            default -> MediaType.APPLICATION_OCTET_STREAM;
+        };
+    }
+
+    /**
+     * String 태그를 ReviewTag enum으로 변환
+     */
+    private List<ReviewTag> convertStringToTags(List<String> tagStrings) {
+        if (tagStrings == null || tagStrings.isEmpty()) {
+            return List.of();
+        }
+
+        return tagStrings.stream()
+                .map(tagString -> {
+                    try {
+                        int code = Integer.parseInt(tagString);
+                        return ReviewTag.fromCode(code);
+                    } catch (NumberFormatException e) {
+                        log.warn("[ReviewController - convertStringToTags] - 숫자가 아닌 태그: {}", tagString);
+                        return null;
+                    } catch (IllegalArgumentException e) {
+                        log.warn("[ReviewController - convertStringToTags] - 유효하지 않은 태그 코드: {}", tagString);
+                        return null;
+                    }
+                })
+                .filter(tag -> tag != null)
+                .toList();
     }
 }

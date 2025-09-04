@@ -4,16 +4,16 @@ import com.eatall.backend.domain.enums.ReviewTag;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
-import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 
 public class ReviewRequestDTO {
+    @Builder
     @Getter
-    @Service
     @Schema(description = "리뷰 생성 요청")
     public static class Create {
         @Schema(description = "마커 ID", example = "1")
