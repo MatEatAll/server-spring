@@ -23,4 +23,8 @@ public class ReviewCategory extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     private ReviewTag tag;
+
+    public void setReview(Review review) {
+        this.review = review;
+    }
 }

@@ -1,6 +1,7 @@
 package com.eatall.backend.domain.entity;
 
 import com.eatall.backend.domain.common.BaseEntity;
+import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import jakarta.persistence.*;
 import lombok.*;
@@ -42,6 +43,11 @@ public class Review extends BaseEntity {
     @Builder.Default
     private List<ReviewPicture> pictures = new ArrayList<>();
 
+    // ReviewCategory 연동
+    @OneToMany(mappedBy = "review", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<ReviewCategory> categories = new ArrayList<>();
+
     // 양방향 편의 메서드
     public void addPicture(ReviewPicture picture) {
         this.pictures.add(picture);
@@ -54,6 +60,13 @@ public class Review extends BaseEntity {
             pic.setReview(null);
         }
         this.pictures.clear();
+    }
+
+    public void clearCategories() {
+        for (ReviewCategory cat : this.categories) {
+            cat.setReview(null);
+        }
+        this.categories.clear();
     }
 
     // 내용/선호 업데이트 (변경감지 대상)
