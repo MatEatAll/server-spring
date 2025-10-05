@@ -1,4 +1,4 @@
-FROM openjdk:17.0-slim
+FROM openjdk:21.0-slim
 
 ARG JAR_FILE=build/libs/*SNAPSHOT.jar
 
