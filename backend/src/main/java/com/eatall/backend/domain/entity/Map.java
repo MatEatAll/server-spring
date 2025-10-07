@@ -50,6 +50,22 @@ public class Map extends BaseEntity {
     @Builder.Default
     private List<MapInvitation> invitations = new ArrayList<>();
 
+    @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<Marker> markers = new ArrayList<>();
+
+    // 마커 추가
+    public void addMarker(Marker marker) {
+        markers.add(marker);
+        marker.setMap(this);
+    }
+
+    // 마커 삭제
+    public void removeMarker(Marker marker) {
+        markers.remove(marker);
+        marker.setMap(null);
+    }
+
     public void setTitle(String title) { this.title = title; }
 
     public void setDescription(String description) {

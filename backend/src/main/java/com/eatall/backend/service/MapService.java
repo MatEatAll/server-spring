@@ -11,10 +11,7 @@ import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.domain.enums.MapRole;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
-import com.eatall.backend.repository.MapInvitationRepository;
-import com.eatall.backend.repository.MapParticipationRepository;
-import com.eatall.backend.repository.MapRepository;
-import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.repository.*;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
 import lombok.*;
@@ -260,9 +257,47 @@ public class MapService {
     }
 
     @Transactional(readOnly = true)
-    public MapResponseDTO.SearchMaps searchMapList(Long userId){
+    public MapResponseDTO.SearchMaps searchMapList(){
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
         List<MapParticipation> mapParticipations = mapParticipationRepository.findAllByUserId(userId);
-        return MapConverter.toSearchMapListDTO(mapParticipations);
+
+        // 해당 지도 ID들만 뽑아서 집계
+        List<Long> mapIds = mapParticipations.stream()
+                .map(mp -> mp.getMap().getId())
+                .distinct()
+                .collect(Collectors.toList());
+
+        // 지도별 (마커 수, 참여자 수) 집계 가져오기
+        java.util.Map<Long, MapParticipationRepository.MapStats> statsByMapId =
+                mapParticipationRepository.countMapStatsByMapIds(mapIds).stream()
+                        .collect(Collectors.toMap(
+                                MapParticipationRepository.MapStats::getMapId,
+                                it -> it
+                        ));
+
+        List<MapResponseDTO.SearchMap> maps = mapParticipations.stream()
+                .map(participation -> {
+                    Map map = participation.getMap();
+                    boolean isHost = participation.getRole() == MapRole.OWNER;
+
+                    User user = participation.getUser();
+
+                    MapParticipationRepository.MapStats stats = statsByMapId.get(map.getId());
+                    long markerCount = (stats != null) ? stats.getMarkerCount() : 0L;
+                    long participantCount = (stats != null) ? stats.getParticipantCount() : 0L;
+
+                    return MapConverter.toMapListDTO(
+                            map,
+                            user.getNickname(),
+                            user.getProfileImage(),
+                            isHost,
+                            markerCount,
+                            participantCount
+                    );
+                })
+                .collect(Collectors.toList());
+
+        return MapResponseDTO.SearchMaps.builder().maps(maps).build();
     }
 
     public void requestMapShare(Long mapId){

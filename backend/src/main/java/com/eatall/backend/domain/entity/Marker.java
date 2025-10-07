@@ -53,6 +53,11 @@ public class Marker extends BaseEntity {
     @Column(name = "is_deleted", nullable = false)
     private Boolean isDeleted;
 
+    // 지도 추가
+    public void setMap(Map map) {
+        this.map = map;
+    }
+
     // 소프트 삭제 메서드
     public void softDelete() {
         this.isDeleted = true;
