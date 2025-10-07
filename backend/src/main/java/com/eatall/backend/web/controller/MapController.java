@@ -17,6 +17,12 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * Controller class for handling map-related APIs.
+ * This controller provides functionalities to create maps, update map details,
+ * manage map members, handle invitations, and perform other operations
+ * related to maps.
+ */
 @Tag(name = "Map", description = "지도 생성, 초대, 멤버 관리 등 지도 관련 API")
 @Slf4j
 @RestController
