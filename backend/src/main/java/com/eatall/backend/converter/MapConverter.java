@@ -130,34 +130,25 @@ public class MapConverter {
     /**
      * 지도 목록 조회 응답 DTO
      * */
-    public static MapResponseDTO.SearchMap toMapListDTO(Map map, String nickname, String profileImage){
+    public static MapResponseDTO.SearchMap toMapListDTO(
+            Map map,
+            String nickname,
+            String profileImage,
+            boolean isHost,
+            long markerCount,
+            long participantCount
+    ) {
         return MapResponseDTO.SearchMap.builder()
                 .mapId(map.getId())
                 .title(map.getTitle())
                 .description(map.getDescription())
                 .nickname(nickname)
                 .profileImage(profileImage)
-                .build();
-    }
-
-    /**
-     * 사용자 참여 지도 전체 목록 응답 DTO로 변환
-     */
-    public static MapResponseDTO.SearchMaps toSearchMapListDTO(List<MapParticipation> mapParticipations) {
-        List<MapResponseDTO.SearchMap> mapsDto =  mapParticipations.stream()
-                .map(participation -> {
-                    Map map = participation.getMap();
-                    User user = participation.getUser();
-                    String nickname = user.getNickname();
-                    String profileImage = user.getProfileImage();
-
-                    return MapConverter.toMapListDTO(map, nickname, profileImage);
-                })
-                .collect(Collectors.toList());
-
-        return MapResponseDTO.SearchMaps
-                .builder()
-                .maps(mapsDto)
+                .host(isHost)
+                .markerCount(markerCount)
+                .participantCount(participantCount)
+                .groupCategory(map.getGroup_category())
+                .createdAt(map.getCreatedAt())
                 .build();
     }
 }

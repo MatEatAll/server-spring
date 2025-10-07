@@ -1,7 +1,6 @@
 package com.eatall.backend.web.dto.mapdto;
 
 import com.eatall.backend.domain.enums.*;
-import com.eatall.backend.service.MapService;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -150,6 +149,11 @@ public class MapResponseDTO {
         private String description;
         private String nickname;
         private String profileImage;
+        private Long markerCount;
+        private Long participantCount;
+        private GroupCategory groupCategory;
+        private boolean host;
+        private LocalDateTime createdAt;
     }
 
     /**
