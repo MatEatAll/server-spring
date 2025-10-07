@@ -152,8 +152,9 @@ public class MapResponseDTO {
         private Long markerCount;
         private Long participantCount;
         private GroupCategory groupCategory;
+        private PlaceCategory placeCategory;
         private boolean host;
-        private LocalDateTime createdAt;
+        private String createdAt;
     }
 
     /**
