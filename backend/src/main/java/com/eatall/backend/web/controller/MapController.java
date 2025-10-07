@@ -141,10 +141,9 @@ public class MapController {
             summary = "유저의 지도 목록 조회",
             description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다."
     )
-    @GetMapping("/{userId}")
-    public ApiResponse<MapResponseDTO.SearchMaps> searchMapList(
-            @PathVariable Long userId){
-        return ApiResponse.onSuccess(mapService.searchMapList(userId));
+    @GetMapping
+    public ApiResponse<MapResponseDTO.SearchMaps> searchMapList(){
+        return ApiResponse.onSuccess(mapService.searchMapList());
     }
 
     @Operation(

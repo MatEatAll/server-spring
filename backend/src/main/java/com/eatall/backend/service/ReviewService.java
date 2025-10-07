@@ -191,7 +191,11 @@ public class ReviewService {
             fileService.deleteFile(filename);
         }
 
-        // orphanRemoval로 자식(ReviewPicture)도 자동 삭제
+        // 자식 엔티티 (ReviewPictures, ReviewCategories) 정리 (orphanRemoval = true)
+        review.clearPictures();
+        review.clearCategories();
+
+        // 부모 삭제 (Review)
         reviewRepository.delete(review);
         log.info("[ReviewService - deleteReview] - 리뷰 삭제 완료: ID {}", reviewId);
     }

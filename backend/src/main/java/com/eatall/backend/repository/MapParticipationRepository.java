@@ -30,4 +30,24 @@ public interface MapParticipationRepository extends JpaRepository<MapParticipati
     WHERE u.nickname = :nickname
     """)
     Optional<List<User>> findDistinctUsersByNickname(@Param("nickname") String nickname);
+
+    //지도 ID 목록에 대해 마커 수 & 참여자 수를 한 번에 집계
+    @Query("""
+        SELECT mp.map.id AS mapId,
+               COUNT(DISTINCT m.id) AS markerCount,
+               COUNT(DISTINCT mp.id) AS participantCount
+        FROM MapParticipation mp
+        LEFT JOIN Marker m
+               ON m.map.id = mp.map.id
+              AND m.isDeleted = false
+        WHERE mp.map.id IN :mapIds
+        GROUP BY mp.map.id
+    """)
+    List<MapStats> countMapStatsByMapIds(@Param("mapIds") List<Long> mapIds);
+
+    interface MapStats {
+        Long getMapId();
+        Long getMarkerCount();
+        Long getParticipantCount();
+    }
 }
