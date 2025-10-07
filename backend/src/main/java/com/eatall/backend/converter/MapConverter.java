@@ -5,6 +5,8 @@ import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
+
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -147,8 +149,10 @@ public class MapConverter {
                 .host(isHost)
                 .markerCount(markerCount)
                 .participantCount(participantCount)
+                .placeCategory(map.getLocation_category())
                 .groupCategory(map.getGroup_category())
-                .createdAt(map.getCreatedAt())
+                .createdAt(map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
+                )
                 .build();
     }
 }
