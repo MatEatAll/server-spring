@@ -10,6 +10,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
+/**
+ * @packageName    : com.eatall.backend.converter
+ * @fileName       : MapConverter.java
+ * @author         : Hun Shim
+ * @date           : 2025.10.08
+ * @description    : Map entity를 다양한 응답 DTO로 변환하는 유틸리티 클래스.
+ */
 public class MapConverter {
 
 

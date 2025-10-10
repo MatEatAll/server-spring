@@ -1,10 +1,7 @@
 package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
-import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.code.status.SuccessStatus;
-import com.eatall.backend.converter.MapConverter;
-import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.service.FcmService;
 import com.eatall.backend.service.MapService;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
@@ -15,14 +12,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
-/**
- * Controller class for handling map-related APIs.
- * This controller provides functionalities to create maps, update map details,
- * manage map members, handle invitations, and perform other operations
- * related to maps.
- */
 @Tag(name = "Map", description = "지도 생성, 초대, 멤버 관리 등 지도 관련 API")
 @Slf4j
 @RestController
@@ -39,6 +28,16 @@ public class MapController {
     @PostMapping
     public ApiResponse<MapResponseDTO.Create> createMap(@RequestBody MapRequestDTO.Create requestDto) {
         return ApiResponse.onSuccess(mapService.createMap(requestDto));
+    }
+
+    @Operation(
+            summary = "지도 삭제",
+            description = "지도를 삭제합니다."
+    )
+    @DeleteMapping("/{mapId}")
+    public ApiResponse<SuccessStatus> deleteMap(@PathVariable Long mapId) {
+        mapService.deleteMap(mapId);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
     }
 
     @Operation(
