@@ -20,6 +20,13 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.isDeleted = false")
     List<Marker> findActiveByMapId(@Param("mapId") Long mapId);
 
+    // 마커 조회시 리뷰까지 한번에 조회
+    @Query("SELECT DISTINCT m FROM Marker m " +
+            "LEFT JOIN FETCH m.reviews " +
+            "JOIN FETCH m.user " +
+            "WHERE m.map.id = :mapId AND m.isDeleted = false")
+    List<Marker> findActiveByMapIdWithReviews(@Param("mapId") Long mapId);
+
     // 특정 지도의 특정 사용자 활성 마커 조회
     @Query("SELECT m FROM Marker m WHERE m.map.id = :mapId AND m.user.id = :userId AND m.isDeleted = false")
     List<Marker> findActiveByMapIdAndUserId(@Param("mapId") Long mapId, @Param("userId") Long userId);
