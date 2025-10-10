@@ -30,6 +30,10 @@ public class MapController {
         return ApiResponse.onSuccess(mapService.createMap(requestDto));
     }
 
+    @Operation(
+            summary = "지도 삭제",
+            description = "지도를 삭제합니다."
+    )
     @DeleteMapping("/{mapId}")
     public ApiResponse<SuccessStatus> deleteMap(@PathVariable Long mapId) {
         mapService.deleteMap(mapId);
