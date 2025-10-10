@@ -61,6 +61,20 @@ public class MapService {
         return MapConverter.toCreateDTO(map,user);
     }
 
+    public void deleteMap(Long mapId) {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+
+        MapParticipation mapParticipation = validateParticipation(mapId, userId);
+
+        if (mapParticipation.getRole() != MapRole.OWNER) {
+            throw new MapParticipationExceptionHandler(ErrorStatus.MAP_NOT_OWNER);
+        }
+
+        Map map = mapParticipation.getMap();
+
+        mapRepository.delete(map);
+    }
+
     public MapResponseDTO.UpdateTitle updateTitle(MapRequestDTO.UpdateTitle requestDto, Long mapId){
         User user = getAuthenticatedUser();
 
@@ -213,6 +227,7 @@ public class MapService {
                 }
         );
     }
+
 
     public MapResponseDTO.RemoveMembers removeMembers(Long mapId, MapRequestDTO.RemoveMembers requestDto){
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
