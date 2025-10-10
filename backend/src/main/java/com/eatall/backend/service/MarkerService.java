@@ -105,7 +105,7 @@ public class MarkerService {
         // 지도가 존재하는 지 확인
         getMapById(mapId);
 
-        List<Marker> markers = markerRepository.findActiveByMapId(mapId);
+        List<Marker> markers = markerRepository.findActiveByMapIdWithReviews(mapId);
         return MarkerConverter.toInfoDTOList(markers);
     }
 

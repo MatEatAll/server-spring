@@ -1,6 +1,7 @@
 package com.eatall.backend.web.dto.markerdto;
 
 import com.eatall.backend.domain.enums.FoodType;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -40,7 +41,12 @@ public class MarkerResponseDTO {
         private Long mapY;
         private Long createUserId;
         private String createUserName; // 생성자 이름
+        private Long reviewCount;
+        private Long totalLikeCount;
+        private Long totalDislikeCount;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy.MM.dd", timezone = "Asia/Seoul")
         private LocalDateTime createdAt;
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy.MM.dd", timezone = "Asia/Seoul")
         private LocalDateTime updatedAt;
     }
 
@@ -63,8 +69,8 @@ public class MarkerResponseDTO {
     public static class Restore {
         private Long markerId;
         private String markerName;
-        private LocalDateTime restoredAt;
         private String message;
+        private LocalDateTime restoredAt;
     }
 
     @Getter

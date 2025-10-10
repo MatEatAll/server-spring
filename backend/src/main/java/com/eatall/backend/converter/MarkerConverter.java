@@ -1,6 +1,7 @@
 package com.eatall.backend.converter;
 
 import com.eatall.backend.domain.entity.Marker;
+import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.enums.FoodType;
 import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
 
@@ -27,6 +28,17 @@ public class MarkerConverter {
     }
 
     public static MarkerResponseDTO.Info toInfoDTO(Marker marker) {
+        List<Review> reviews = marker.getReviews(); // Review 엔티티에 대한 getter가 있다고 가정
+        long reviewCount = reviews.size();
+
+        long totalLikeCount = reviews.stream()
+                .filter(Review::getLiked)
+                .count();
+
+        long totalDislikeCount = reviews.stream()
+                .filter(Review::getDisliked)
+                .count();
+
         return MarkerResponseDTO.Info.builder()
                 .markerId(marker.getId())
                 .mapId(marker.getMap().getId())
@@ -38,6 +50,9 @@ public class MarkerConverter {
                 .mapY(marker.getMapY())
                 .createUserId(marker.getUser().getId())
                 .createUserName(marker.getUser().getNickname())
+                .reviewCount(reviewCount)
+                .totalLikeCount(totalLikeCount)
+                .totalDislikeCount(totalDislikeCount)
                 .createdAt(marker.getCreatedAt())
                 .updatedAt(marker.getUpdatedAt())
                 .build();
