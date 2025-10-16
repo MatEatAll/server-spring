@@ -2,6 +2,7 @@ package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.SocialExceptionHandler;
+import com.eatall.backend.util.FoodCategoryMapper;
 import com.eatall.backend.web.dto.restaurantdto.RestaurantSearchResponseDTO;
 import com.eatall.backend.web.dto.socialdto.response.NaverApiResponseDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -72,9 +73,10 @@ public class NaverSearchService {
     private RestaurantSearchResponseDTO convertToRestaurantDTO(NaverApiResponseDTO.Item item){
         return RestaurantSearchResponseDTO.builder()
                 .title(removeHtmlTags(item.getTitle()))
-                .category(item.getCategory())
+                .category(FoodCategoryMapper.convertToFoodType(item.getCategory()))
                 .address(item.getAddress())
                 .roadAddress(item.getRoadAddress())
+                .hashTags(FoodCategoryMapper.convertToHashTagList(item.getCategory()))
                 .mapx(item.getMapx())
                 .mapy(item.getMapy())
                 .telephone(item.getTelephone())

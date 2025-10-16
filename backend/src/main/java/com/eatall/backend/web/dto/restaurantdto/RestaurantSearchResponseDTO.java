@@ -1,10 +1,10 @@
 package com.eatall.backend.web.dto.restaurantdto;
 
+import com.eatall.backend.domain.enums.FoodType;
 import io.swagger.v3.oas.annotations.media.Schema;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import lombok.*;
+
+import java.util.List;
 
 @Getter
 @NoArgsConstructor
@@ -14,8 +14,11 @@ public class RestaurantSearchResponseDTO {
     @Schema(description = "음식점 이름", example = "맛있는 치킨집")
     private String title;
 
-    @Schema(description = "업종 분류", example = "음식점>치킨")
-    private String category;
+    @Schema(description = "업종 분류", example = "KOREAN")
+    private FoodType category;
+
+    @Schema(description = "네이버 원본 카테고리를 꺾쇠(>) 기준으로 분리한 해시태그 목록", example = "[\"음식점\", \"이탈리아음식\"]")
+    private List<String> hashTags;
 
     @Schema(description = "지번 주소", example = "서울특별시 강남구 역삼동 123-45")
     private String address;
