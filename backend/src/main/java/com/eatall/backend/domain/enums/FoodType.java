@@ -9,14 +9,15 @@ public enum FoodType {
     JAPANESE(2), //일식
     CHINESE(3), //중식
     WESTERN(4), //양식
-    FAST_FOOD(5), //패스트푸드
+    CHICKEN(5), //치킨
     BUNSIK(6), // 김밥, 떡볶이 등 분식
     BBQ(7), // 구이 요리
     SEAFOOD(8), //해산물, 회
-    FUSION(9), //퓨전요리, 기타
-    CAFE(10), // 카페
-    BAKERY(11), // 빵집
-    ETC(12)
+    ASIAN(9), //한식, 일식, 중식을 제외한 아시아 요리
+    CAFE(10), // 카페, 빵집
+    SALAD(11), //샐러드
+    DRINKS(12),
+    ETC(13)
     ;
 
     private final int code;

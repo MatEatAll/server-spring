@@ -2,7 +2,6 @@ package com.eatall.backend.web.dto.mapdto;
 
 import com.eatall.backend.domain.enums.GroupCategory;
 import com.eatall.backend.domain.enums.MapAuthority;
-import com.eatall.backend.domain.enums.MapRole;
 import com.eatall.backend.domain.enums.PlaceCategory;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
