@@ -30,6 +30,7 @@ public class MapParticipation extends BaseEntity {
     @Column(nullable = false)
     private MapAuthority authority;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private MapRole role;
 
