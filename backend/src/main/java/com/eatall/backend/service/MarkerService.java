@@ -1,6 +1,7 @@
 package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.apiPayload.exception.handler.MapParticipationExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.MarkerExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.config.auth.AuthenticationUtil;
@@ -50,18 +51,15 @@ public class MarkerService {
         // 중복 마커 체크 (같은 지도에 같은 주소의 마커가 있는지)
         validateDuplicateMarker(requestDto.getMapId(), requestDto.getRoadAddress());
 
-        // 네이버 카테고리를 FoodType으로 변환
-        FoodType foodType = MarkerConverter.convertToFoodType(requestDto.getCategory());
-
         Marker marker = Marker.builder()
                 .map(map)
                 .user(user)
                 .name(requestDto.getTitle()) // HTML 태그 제거한 음식점 이름
-                .foodCategory(foodType)
+                .foodCategory(requestDto.getCategory())
                 .roadAddress(requestDto.getRoadAddress())
                 .isDeleted(false) // 첫 생성시 명시적으로 설정
-                .mapX(Long.valueOf(requestDto.getMapx())) // Long 타입으로 저장
-                .mapY(Long.valueOf(requestDto.getMapy())) // Long 타입으로 저장
+                .mapX(requestDto.getMapx()) // Long 타입으로 저장
+                .mapY(requestDto.getMapy()) // Long 타입으로 저장
                 .build();
 
         markerRepository.save(marker);
@@ -213,14 +211,11 @@ public class MarkerService {
         return MarkerConverter.toDeletedInfoDTOList(deletedMarkers);
     }
 
-    // private helper methods //
-
     // 마커 생성 권한 체크
     private void checkMarkerCreatePermission(Long userId, Long mapId) {
         MapParticipation participation = mapParticipationRepository.findByMapIdAndUserId(mapId, userId)
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_PARTICIPATION_NOT_FOUND));
+                .orElseThrow(() -> new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_NOT_FOUND));
 
-        // 권한 체크: 지도에 참여한 유저들은 각자의 마커를 생성 가능
         if (participation.getAuthority() != MapAuthority.ALL) {
             throw new MarkerExceptionHandler(ErrorStatus.MARKER_PERMISSION_DENIED);
         }
@@ -250,7 +245,8 @@ public class MarkerService {
     private void validateMapAccess(Long mapId) {
         User user = getAuthenticatedUser();
         getMapById(mapId);
-        mapParticipationRepository.findByMapIdAndUserId(user.getId(), mapId)
+
+        mapParticipationRepository.findByMapIdAndUserId(mapId, user.getId())
                 .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MAP_ACCESS_DENIED));
     }
 
