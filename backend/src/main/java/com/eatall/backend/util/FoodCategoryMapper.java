@@ -24,7 +24,7 @@ public class FoodCategoryMapper {
         map.put(FoodType.BBQ, List.of("곱창,막창,양", "돼지고기구이", "소고기구이", "육류,고기요리"));
         map.put(FoodType.SEAFOOD, List.of("생선회", "해물,생선요리", "조개요리", "오징어요리", "대게요리", "게요리"));
         map.put(FoodType.ASIAN, List.of("아시아음식", "태국음식", "베트남음식", "인도음식"));
-        map.put(FoodType.CAFE, List.of("카페,디저트", "베이커리", "아이스크림", "도넛", "호두과자", "와플", "크레페", "빙수", "브런치", "브런치카페"));
+        map.put(FoodType.CAFE, List.of("카페", "카페,디저트", "베이커리", "아이스크림", "도넛", "호두과자", "와플", "크레페", "빙수", "브런치", "브런치카페"));
         map.put(FoodType.SALAD, List.of("다이어트,샐러드"));
         map.put(FoodType.DRINKS, List.of("요리주점", "와인", "바(BAR)", "이자카야", "오뎅,꼬치", "포장마차", "맥주,호프"));
 
