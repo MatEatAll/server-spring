@@ -60,6 +60,10 @@ dependencies {
 		implementation 'com.google.firebase:firebase-admin:9.5.0'
 	}
 
+	//부하테스트 및 모니터링
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'io.micrometer:micrometer-registry-prometheus' // 프로메테우스 연동용
+
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
 
@@ -67,6 +71,11 @@ dependencies {
 	testImplementation 'org.springframework.restdocs:spring-restdocs-mockmvc'
 	testImplementation 'org.springframework.security:spring-security-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+	// MacOS 환경에서 Netty DNS 리졸버 에러 해결을 위해 추가
+	 if (org.gradle.internal.os.OperatingSystem.current().isMacOsX()) {
+			runtimeOnly 'io.netty:netty-resolver-dns-native-macos::osx-aarch_64'
+	 }
 }
 
 tasks.named('test') {
