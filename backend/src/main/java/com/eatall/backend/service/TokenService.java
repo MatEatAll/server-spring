@@ -42,7 +42,6 @@ public class TokenService {
         String privateKey = rsaKeyManager.encodePrivateKeyToBase64(keyPair.getPrivate());
 
         String sessionId = UUID.randomUUID().toString();
-
         String redisKey = RedisKeyPrefix.RSA_PRIVATE.with(sessionId);
 
         long ttl = redisTtlProperties.getPublicKeyMins();
@@ -106,5 +105,29 @@ public class TokenService {
                 .accessTokenExpireAt(jwtToken.getAccessTokenExpireAt())
                 .refreshTokenExpireAt(jwtToken.getRefreshTokenExpireAt())
                 .build();
+    }
+
+    public void logout(String accessToken) {
+        // 1. Access Token 검증
+        if (!jwtTokenProvider.validateToken(accessToken)) {
+            throw new TokenExceptionHandler(ErrorStatus._UNAUTHORIZED);
+        }
+
+        // 2. Access Token에서 User ID 추출
+        Long userId = jwtTokenProvider.extractUserIdFromAccessToken("Bearer " + accessToken);
+
+        // 3. Redis에서 해당 User ID의 Refresh Token 삭제
+        String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(userId.toString());
+        if (redisUtil.hasKey(redisKey)) {
+            redisUtil.delete(redisKey);
+        }
+
+        // 4. 해당 Access Token 유효시간 가지고 와서 블랙리스트로 저장
+        Long expiration = jwtTokenProvider.getExpiration(accessToken);
+        String blacklistKey = RedisKeyPrefix.LOGOUT.with(accessToken);
+
+        redisUtil.set(blacklistKey, "logout", expiration, TimeUnit.MILLISECONDS);
+
+        log.info("[TokenService - logout] 로그아웃 성공: userId={}, accessToken={}", userId, accessToken);
     }
 }
