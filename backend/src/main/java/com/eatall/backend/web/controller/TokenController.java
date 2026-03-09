@@ -35,4 +35,15 @@ public class TokenController {
             @RequestBody TokenRequestDTO.Reissue requestDto){
         return ApiResponse.onSuccess(tokenService.reissueServiceToken(requestDto));
     }
+
+    @Operation(
+            summary = "로그아웃",
+            description = "사용자의 Refresh Token을 삭제하고 Access Token을 블랙리스트에 등록하여 로그아웃 처리합니다."
+    )
+    @PostMapping("/logout")
+    public ApiResponse<?> logout(@RequestHeader("Authorization") String bearerToken) {
+        String accessToken = bearerToken.substring(7).trim();
+        tokenService.logout(accessToken);
+        return ApiResponse.onSuccess("로그아웃 성공");
+    }
 }
