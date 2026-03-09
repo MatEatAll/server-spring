@@ -1,6 +1,7 @@
 package com.eatall.backend.config.security;
 
 import com.eatall.backend.config.jwt.*;
+import com.eatall.backend.config.redis.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,6 +21,7 @@ import org.springframework.web.filter.CorsFilter;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final JwtTokenProvider jwtTokenProvider;
+    private final RedisUtil redisUtil;
     private final CorsFilter corsFilter;
     private final JwtAccessDeniedHandler jwtAccessDeniedHandler;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
@@ -43,24 +45,24 @@ public class SecurityConfig {
                 .securityMatcher("/api/**")
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
-                                "/api/map/**",
-                                "/api/markers/**",
                                 "/api/reviews/**",
                                 "/api/user/search"
                         ).hasAnyRole("USER", "ADMIN")
 
                         .requestMatchers(
+                                "/api/map/**",
+                                "/api/markers/**",
                                 "/api/token/public-key",
                                 "/api/token/refresh",
+                                "/api/token/logout",
                                 "/api/user/authorize",
                                 "/api/user/verification",
-                                "/api/markers/search", // 음식점 검색 서비스는 JWT 토큰 없이 가능하도록 설정
                                 "/api/test",
                                 "/index.html"
                         ).permitAll()
 
                 )
-                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
+                .with(new JwtSecurityConfig(jwtTokenProvider, redisUtil), Customizer.withDefaults())
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .accessDeniedHandler(jwtAccessDeniedHandler)
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
@@ -90,7 +92,7 @@ public class SecurityConfig {
                         ).permitAll()
                 )
                 .addFilterBefore(corsFilter, UsernamePasswordAuthenticationFilter.class)
-                .with(new JwtSecurityConfig(jwtTokenProvider), Customizer.withDefaults())
+                .with(new JwtSecurityConfig(jwtTokenProvider, redisUtil), Customizer.withDefaults())
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .accessDeniedHandler(jwtAccessDeniedHandler)
                         .authenticationEntryPoint(jwtAuthenticationEntryPoint)
@@ -117,7 +119,8 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/swagger-resources/**",
                                 "/webjars/**",
-                                "/error"
+                                "/error",
+                                "/actuator/**"
                         ).permitAll()
                 )
                 .csrf(csrf->csrf.disable())

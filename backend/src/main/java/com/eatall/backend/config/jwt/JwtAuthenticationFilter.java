@@ -1,27 +1,28 @@
 package com.eatall.backend.config.jwt;
 
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.config.redis.RedisKeyPrefix;
+import com.eatall.backend.config.redis.RedisUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.java.Log;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.util.ObjectUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.GenericFilterBean;
 
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.Enumeration;
 
 @Slf4j
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends GenericFilterBean {
     private final JwtTokenProvider jwtTokenProvider;
+    private final RedisUtil redisUtil;
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain filterChain)
@@ -37,11 +38,18 @@ public class JwtAuthenticationFilter extends GenericFilterBean {
 
         //validateToken으로 토큰 유효성 검사
         if (StringUtils.hasText(jwt) && jwtTokenProvider.validateToken(jwt)) {
+            // Redis 에 해당 accessToken 이 블랙리스트로 등록되어 있는지 확인
+            String isLogout = redisUtil.get(RedisKeyPrefix.LOGOUT.with(jwt));
 
-            // 토큰에서 권한 추출하고, SecurityContext에 저장
-            Authentication authentication = jwtTokenProvider.getAuthentication(jwt);
-            SecurityContextHolder.getContext().setAuthentication(authentication);
-            log.debug("Security Context에 '{}' 인증 정보를 저장했습니다, uri: {}", authentication.getName(), requestURI);
+            if (ObjectUtils.isEmpty(isLogout)) {
+                // 토큰에서 권한 추출하고, SecurityContext에 저장
+                Authentication authentication = jwtTokenProvider.getAuthentication(jwt);
+                SecurityContextHolder.getContext().setAuthentication(authentication);
+                log.debug("Security Context에 '{}' 인증 정보를 저장했습니다, uri: {}", authentication.getName(), requestURI);
+            } else {
+                log.debug("이미 로그아웃된 토큰입니다, uri: {}", requestURI);
+                request.setAttribute("exception", ErrorStatus.ALREADY_LOGGED_OUT);
+            }
         }else{
             log.debug("유효한 JWT 토큰이 없습니다, uri: {}", requestURI);
         }
