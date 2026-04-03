@@ -2,7 +2,6 @@ package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.SuccessStatus;
-import com.eatall.backend.service.FcmService;
 import com.eatall.backend.service.MapService;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
@@ -19,7 +18,6 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class MapController {
     private final MapService mapService;
-    private final FcmService fcmService;
 
     @Operation(
             summary = "지도 생성",

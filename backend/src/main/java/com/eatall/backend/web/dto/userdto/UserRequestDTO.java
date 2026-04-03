@@ -24,12 +24,25 @@ public class UserRequestDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class AuthenticationStubDTO{
+    public static class Authentication {
         private String socialAccessToken;
-
         private String nickname;
-
         private SocialType socialType;
     }
 
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UpdateFcmToken {
+        private String fcmToken;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UpdateNotificationSetting {
+        private Boolean isNotificationEnabled;
+    }
 }
