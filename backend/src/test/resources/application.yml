@@ -1,0 +1,64 @@
+spring:
+  application:
+    name: backend-test
+  profiles:
+    active: test
+  
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=MySQL;DB_CLOSE_DELAY=-1 # H2 In-Memory, MySQL 호환
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  
+  h2:
+    console:
+      enabled: true
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop # 테스트 시작 시 생성, 종료 시 삭제
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 1000
+
+social:
+  kakao:
+    access-token: S-HfSsHhw5RpWFlMJb-ICWOkOwZG8MuOAAAAAQoXEC8AAAGWAlgsjCJyl_dg0lnq
+  naver:
+    client-id: VFzw3kct1Yn5js3SsRit
+    client-secret: Adiy9BZ_Mg
+
+file:
+  upload:
+    path: ${user.dir}/uploads/test-images
+    base-url: /api/reviews/images
+    allowed-extensions: jpg, jpeg, png, gif, webp
+    max-file-size: 10485760
+
+redis:
+  ttl:
+    refresh-token-days: 60
+    public-key-mins: 2
+
+fcm:
+  account-file: /fcm.json # 테스트용 더미 파일 경로 (config에서 null 체크 로직 필요)
+  topic: test
+  project-id: mateatall-test
+
+jwt:
+  secret: 40yhONTMxWZPvpZT3DAtrbgeSFiNqX07SU1ZQ/FkxZFktYr/7HdPmn3kfTUEFeHUX+dVVqCVpoCSdhiaRfy9tA==
+  access-token-expire-time: 3600
+  refresh-token-expire-time: 7200
+
+logging:
+  level:
+    root: INFO
+    com.eatall.backend: DEBUG
+    org.hibernate.SQL: DEBUG
