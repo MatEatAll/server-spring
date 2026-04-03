@@ -11,6 +11,7 @@ import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.FoodType;
 import com.eatall.backend.domain.enums.MapAuthority;
+import com.eatall.backend.domain.enums.NotificationType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.repository.MapParticipationRepository;
@@ -38,6 +39,7 @@ public class MarkerService {
     private final MarkerRepository markerRepository;
     private final MapParticipationRepository mapParticipationRepository;
     private final NaverSearchService naverSearchService;
+    private final FcmService fcmService;
 
     public MarkerResponseDTO.Create createMarker(MarkerRequestDTO.Create requestDto){
         // 사용자 인증 및 권한 확인
@@ -64,6 +66,14 @@ public class MarkerService {
 
         markerRepository.save(marker);
         log.info("[MarkerService - createMarker] 마커 생성 완료 - ID: {}, 지도: {}", marker.getId(), map.getId());
+
+        fcmService.sendToMapMembers(
+                NotificationType.MARKER_CREATED,
+                map.getId(),
+                user.getId(),
+                user.getNickname(),
+                map.getTitle()
+        );
 
         return MarkerConverter.toCreateDTO(marker);
     }

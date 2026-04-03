@@ -31,6 +31,7 @@ public class TokenService {
     private final RSAKeyManager rsaKeyManager;
     private final RedisUtil redisUtil;
     private final JwtTokenProvider jwtTokenProvider;
+    private final UserService userService;
 
     private final UserRepository userRepository;
     private final RedisTtlProperties redisTtlProperties;
@@ -127,6 +128,7 @@ public class TokenService {
         String blacklistKey = RedisKeyPrefix.LOGOUT.with(accessToken);
 
         redisUtil.set(blacklistKey, "logout", expiration, TimeUnit.MILLISECONDS);
+        userService.clearFcmToken(userId);
 
         log.info("[TokenService - logout] 로그아웃 성공: userId={}, accessToken={}", userId, accessToken);
     }

@@ -9,6 +9,7 @@ import com.eatall.backend.converter.ReviewConverter;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.NotificationType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
@@ -35,6 +36,7 @@ public class ReviewService {
     private final ReviewPictureRepository reviewPictureRepository;
     private final UserRepository userRepository;
     private final FileService fileService;
+    private final FcmService fcmService;
 
     // 리뷰 생성
     @Transactional
@@ -82,6 +84,14 @@ public class ReviewService {
                     .collect(Collectors.toList());
             savedCategories = reviewCategoryRepository.saveAll(categories);
         }
+
+        fcmService.sendToMapMembers(
+                NotificationType.REVIEW_CREATED,
+                marker.getMap().getId(),
+                currentUser.getId(),
+                currentUser.getNickname(),
+                marker.getName()
+        );
 
         // pictures는 savedReview.getPictures() 에 이미 들어있음
         return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedReview.getPictures());

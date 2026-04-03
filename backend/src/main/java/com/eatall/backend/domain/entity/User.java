@@ -31,7 +31,7 @@ public class User extends BaseEntity {
 
     @Column(name = "custom_image_type")
     @Enumerated(EnumType.STRING)
-    private ImageType custom_image_type;
+    private ImageType customImageType;
 
     @Column(name = "profile_image", length = 255)
     private String profileImage;
@@ -41,7 +41,11 @@ public class User extends BaseEntity {
     private SocialType provider;
 
     @Column(name = "fcm_token", length = 512, unique = true)
-    private String fcm_token;
+    private String fcmToken;
+
+    @Column(name = "is_notification_enabled", nullable = false)
+    @Builder.Default
+    private Boolean isNotificationEnabled = false;
 
     @Column(name = "role_name", length = 50, nullable = false)
     @Enumerated(EnumType.STRING)
@@ -49,6 +53,18 @@ public class User extends BaseEntity {
 
     @Column(name = "password")
     private String password;
+
+    public void updateFcmToken(String fcmToken) {
+        this.fcmToken = fcmToken;
+    }
+
+    public void clearFcmToken() {
+        this.fcmToken = null;
+    }
+
+    public void updateNotificationSetting(Boolean enabled) {
+        this.isNotificationEnabled = enabled;
+    }
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default

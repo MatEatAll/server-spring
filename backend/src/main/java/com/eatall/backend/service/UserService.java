@@ -40,75 +40,8 @@ public class UserService {
     private final JwtTokenProvider jwtTokenProvider;
     private final RedisTtlProperties redisTtlProperties;
 
-
-//    public UserResponseDTO.Authorization processUser(UserRequestDTO.Authorization requestDto)   {
-//        // 1. 세션 ID로 RSA 개인키 조회
-//        PrivateKey privateKey = rsaKeyManager.getPrivateKey(requestDto.getSessionId());
-//        log.info("RSA 개인키: {}", privateKey);
-//
-//        // 2. RSA 개인키로 AES 키 복호화
-//        String aesKey = CryptoUtil.decryptAESKey(requestDto.getEncryptedAes(), privateKey);
-//        log.info("복호화된 AES키: {}", aesKey);
-//
-//        // 3. AES 키로 소셜 access token 복호화
-//        String socialAccessToken = CryptoUtil.decryptSocialAccessToken(requestDto.getEncryptedToken(), aesKey);
-//        log.info("복호화된 소셜 액세스 토큰: {}", socialAccessToken);
-//
-//        KakaoUserInfoDTO userInfo = kakaoService.getUserInfo(socialAccessToken);
-//
-//        Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
-//
-//        User user;
-//        List<UserAuthority> authorities = new ArrayList<>();
-//
-//        //유저가 존재하지 않으면 회원가입
-//        if(!optionalUser.isPresent()) {
-//
-//            //새로운 유저 생성
-//            user = User.builder()
-//                    .nickname(userInfo.getNickname())
-//                    .email(userInfo.getEmail())
-//                    .profile_image(userInfo.getPicture())
-//                    .provider(SocialType.KAKAO)
-//                    .activated(true)
-//                    .build();
-//
-//            Authority authority = authorityRepository.findByRoleName(RoleType.ROLE_USER)
-//                    .orElseThrow(() -> new AuthorityExceptionHandler(ErrorStatus.AUTHORITY_NOT_EXISTS));
-//
-//            //USER 권한 추가
-//            user.addAuthority(authority);
-//
-//            userRepository.save(user);
-//                log.info("회원가입 성공 - userId: {}, email: {}, nickname: {}", user.getId(), user.getEmail(), user.getNickname());
-//        }else{
-//            user = optionalUser.get();
-//        }
-//
-//        //해당 유저가 보유하고 있는 서비스 접근 권한 가져오기
-//        authorities = user.getUserAuthorities();
-//
-//        List<String> roles = authorities.stream()
-//                .map(ua -> ua.getAuthority().getRoleName().name()) // RoleType enum → String
-//                .collect(Collectors.toList());
-//
-//        //맛잇다 서비스 토큰 발급
-//        JwtToken jwtToken = jwtTokenProvider.generateToken(user.getId(), roles);
-//
-//        //Redis refresh token 저장
-//        String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(user.getId().toString());
-//        redisUtil.set(redisKey, jwtToken.getRefreshToken(), 7L, TimeUnit.DAYS);
-//
-//        return UserResponseDTO.Authorization.builder()
-//                    .accessToken(jwtToken.getAccessToken())
-//                    .refreshToken(jwtToken.getRefreshToken())
-//                    .accessTokenExpireAt(jwtToken.getAccessTokenExpireAt())
-//                    .refreshTokenExpireAt(jwtToken.getRefreshTokenExpireAt())
-//                    .build();
-//    }
-
     @Transactional
-    public UserResponseDTO.Authorization processUser(UserRequestDTO.AuthenticationStubDTO requestDto) {
+    public UserResponseDTO.Authorization processUser(UserRequestDTO.Authentication requestDto) {
         User user;
 
         // 소셜 타입에 따른 분기 처리
@@ -140,11 +73,10 @@ public class UserService {
                 .build();
     }
 
-    private User processKakaoUser(UserRequestDTO.AuthenticationStubDTO requestDto) {
+    private User processKakaoUser(UserRequestDTO.Authentication requestDto) {
         KakaoUserInfoDTO userInfo = kakaoService.getUserInfo(requestDto.getSocialAccessToken());
         Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
 
-        // 유저가 존재하지 않는 경우 회원가입
         if (!optionalUser.isPresent()) {
             if (userRepository.existsByNickname(requestDto.getNickname())) {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
@@ -167,11 +99,10 @@ public class UserService {
         }
     }
 
-    private User processNaverUser(UserRequestDTO.AuthenticationStubDTO requestDto) {
-        NaverUserInfoDTO userInfo = naverLoginService.getUserInfo(requestDto.getSocialAccessToken()); // 변경된 서비스 호출
+    private User processNaverUser(UserRequestDTO.Authentication requestDto) {
+        NaverUserInfoDTO userInfo = naverLoginService.getUserInfo(requestDto.getSocialAccessToken());
         Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
 
-        // 유저가 존재하지 않는 경우 회원가입
         if (!optionalUser.isPresent()) {
             if (userRepository.existsByNickname(requestDto.getNickname())) {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
@@ -194,22 +125,21 @@ public class UserService {
         }
     }
 
-
-    public void verifyNickname(String nickname){
-        if(userRepository.existsByNickname(nickname)){
+    public void verifyNickname(String nickname) {
+        if (userRepository.existsByNickname(nickname)) {
             throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
         }
     }
 
-    public UserResponseDTO.Search searchUsers(String nickname){
-        if (nickname == null || nickname.trim().isEmpty()) { //nickname이 null이거나 아예 비어있는지 확인
+    public UserResponseDTO.Search searchUsers(String nickname) {
+        if (nickname == null || nickname.trim().isEmpty()) {
             log.info("전달된 nickname 파라미터가 null이거나 비어있음: {}", nickname);
             throw new UserExceptionHandler(ErrorStatus.INVALID_SEARCH_KEYWORD);
         }
 
         List<User> users = userRepository.searchByNickname(nickname);
 
-        if(users.isEmpty()){
+        if (users.isEmpty()) {
             log.info("닉네임 검색 결과 없음: {}", nickname);
             throw new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS);
         }
@@ -225,5 +155,52 @@ public class UserService {
         return UserResponseDTO.Search.builder()
                 .userInfoList(userInfoList)
                 .build();
+    }
+
+    @Transactional
+    public void updateFcmToken(Long userId, String fcmToken) {
+        if (fcmToken == null || fcmToken.isBlank()) {
+            return;
+        }
+
+        // 1. 이미 이 토큰을 가진 다른 유저가 있다면 토큰을 비워줌 (Unique 제약 방지)
+        userRepository.findByFcmToken(fcmToken)
+                .ifPresent(otherUser -> {
+                    if (!otherUser.getId().equals(userId)) {
+                        otherUser.updateFcmToken(null);
+                        log.info("기존 FCM 토큰 소유자({})로부터 토큰 회수 완료", otherUser.getId());
+                    }
+                });
+
+        // 2. 현재 유저의 토큰 업데이트
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        if (!java.util.Objects.equals(fcmToken, user.getFcmToken())) {
+            user.updateFcmToken(fcmToken);
+            log.info("FCM 토큰 업데이트 완료 - userId: {}", userId);
+        }
+    }
+
+    @Transactional
+    public void clearFcmToken(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        if (user.getFcmToken() != null) {
+            user.clearFcmToken();
+            log.info("FCM 토큰 삭제 완료 - userId: {}", userId);
+        }
+    }
+
+    @Transactional
+    public void updateNotificationSetting(Long userId, Boolean enabled) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+        
+        if (enabled != null && !enabled.equals(user.getIsNotificationEnabled())) {
+            user.updateNotificationSetting(enabled);
+            log.info("알림 수신 설정 변경 - userId: {}, enabled: {}", userId, enabled);
+        }
     }
 }
