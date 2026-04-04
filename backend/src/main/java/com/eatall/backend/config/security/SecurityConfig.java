@@ -5,6 +5,7 @@ import com.eatall.backend.config.redis.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -125,5 +126,20 @@ public class SecurityConfig {
                 )
                 .csrf(csrf->csrf.disable())
                 .build();
+    }
+
+    @Profile("test")
+    @Bean
+    @Order(-1) // 가장 먼저 매칭되도록 우선순위 최상위
+    public SecurityFilterChain testActuatorFilterChain(HttpSecurity http) throws Exception {
+
+        http
+                .securityMatcher("/actuator/**")
+                .authorizeHttpRequests(auth -> auth
+                        .anyRequest().permitAll()
+                )
+                .csrf(csrf -> csrf.disable());
+
+        return http.build();
     }
 }

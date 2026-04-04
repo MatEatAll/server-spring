@@ -1,0 +1,180 @@
+package com.eatall.backend.service;
+
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.apiPayload.exception.handler.MapExceptionHandler;
+import com.eatall.backend.apiPayload.exception.handler.MapParticipationExceptionHandler;
+import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
+import com.eatall.backend.domain.entity.Map;
+import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.*;
+import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.repository.MapParticipationRepository;
+import com.eatall.backend.repository.MapRepository;
+import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
+import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.util.Collections;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(MockitoExtension.class)
+class 지도_테스트 {
+
+    @InjectMocks
+    private MapService mapService;
+
+    @Mock
+    private UserRepository userRepository;
+
+    @Mock
+    private MapRepository mapRepository;
+
+    @Mock
+    private MapParticipationRepository mapParticipationRepository;
+
+    private User normalUser;
+
+    @BeforeEach
+    void setUp() {
+        // 테스트용 일반 유저 계정 생성
+        normalUser = User.builder()
+                .id(1L)
+                .nickname("userTest")
+                .email("user@test.com")
+                .roleName(RoleType.ROLE_USER)
+                .build();
+    }
+
+    private void setAuthenticatedUserId(Long userId) {
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        UsernamePasswordAuthenticationToken auth =
+                new UsernamePasswordAuthenticationToken(userId.toString(), null, Collections.emptyList());
+        context.setAuthentication(auth);
+        SecurityContextHolder.setContext(context);
+    }
+
+    @DisplayName("지도 생성")
+    @Test
+    void 지도_생성_테스트() {
+        // given
+        Long userId = 1L;
+        setAuthenticatedUserId(userId);
+
+        MapRequestDTO.Create requestDto = MapRequestDTO.Create.builder()
+                .title("지도 제목")
+                .description("테스트용 지도를 생성했습니다.")
+                .groupCategory(GroupCategory.FAMILY)
+                .placeCategory(PlaceCategory.SCHOOL)
+                .defaultAuthority(MapAuthority.ALL)
+                .build();
+        
+        // Mocking: AuthenticationUtil.getAuthenticatedUserId() 로 유저를 찾을 때 반환
+        given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+
+        // when
+        MapResponseDTO.Create responseDto = mapService.createMap(requestDto);
+
+        // then
+        Assertions.assertEquals("지도 제목", responseDto.getTitle());
+        verify(mapRepository, times(1)).save(any(Map.class));
+    }
+
+    @DisplayName("존재하지 않는 지도를 조회할 때 예외 발생 테스트 (MAP_NOT_EXISTS)")
+    @Test
+    void 존재하지_않는_지도_조회_예외_테스트() {
+        // given
+        Long userId = 1L;
+        setAuthenticatedUserId(userId);
+        Long notExistingMapId = 99999L;
+
+        // Mocking: 해당 지도를 찾지 못함
+        given(mapRepository.findById(notExistingMapId)).willReturn(Optional.empty());
+
+        // when & then
+        MapExceptionHandler exception = Assertions.assertThrows(MapExceptionHandler.class, () -> {
+            mapService.searchMembers(notExistingMapId);
+        });
+
+        Assertions.assertEquals(ErrorStatus.MAP_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
+        verify(mapRepository, times(1)).findById(notExistingMapId);
+    }
+
+    @DisplayName("지도 소유자가 아닌 사용자가 지도를 삭제할 때 예외 발생 테스트 (MAP_NOT_OWNER)")
+    @Test
+    void 지도_삭제_소유자아님_예외_테스트() {
+        // given
+        Long userId = 1L;
+        setAuthenticatedUserId(userId);
+        Long mapId = 100L;
+
+        Map map = Map.builder().title("오너의 지도").build();
+
+        // normalUser는 MEMBER로 참여 중이므로 삭제 권한 없음
+        MapParticipation participation = MapParticipation.builder()
+                .map(map)
+                .user(normalUser)
+                .authority(MapAuthority.ALL)
+                .role(MapRole.MEMBER) // OWNER가 아님
+                .build();
+
+        // Mocking: 지도를 가져올 때 권한이 MEMBER인 Participation 반환
+        given(mapParticipationRepository.findByMapIdAndUserId(mapId, userId)).willReturn(Optional.of(participation));
+
+        // when & then
+        MapParticipationExceptionHandler exception = Assertions.assertThrows(MapParticipationExceptionHandler.class, () -> {
+            mapService.deleteMap(mapId);
+        });
+
+        Assertions.assertEquals(ErrorStatus.MAP_NOT_OWNER.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+
+    @DisplayName("권한 없는 지도의 제목 수정 시 예외 발생 테스트 (MAP_FORBIDDEN_AUTHORITY)")
+    @Test
+    void 지도_제목_수정_권한없음_예외_테스트() {
+        // given
+        Long userId = 1L;
+        setAuthenticatedUserId(userId);
+        Long mapId = 100L;
+
+        Map map = Map.builder().title("다른 사용자의 지도").build();
+
+        MapParticipation participation = MapParticipation.builder()
+                .map(map)
+                .user(normalUser)
+                .authority(MapAuthority.READ) // READ 권한
+                .role(MapRole.MEMBER)
+                .build();
+
+        MapRequestDTO.UpdateTitle requestDto = MapRequestDTO.UpdateTitle.builder()
+                .title("수정 시도")
+                .build();
+
+        // getAuthenticatedUser Mocking
+        given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+        // Mocking: 지도를 가져올 때 권한이 READ인 Participation 반환
+        given(mapParticipationRepository.findByMapIdAndUserId(mapId, userId)).willReturn(Optional.of(participation));
+
+        // when & then
+        MapExceptionHandler exception = Assertions.assertThrows(MapExceptionHandler.class, () -> {
+            mapService.updateTitle(requestDto, mapId);
+        });
+
+        Assertions.assertEquals(ErrorStatus.MAP_FORBIDDEN_AUTHORITY.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+}
