@@ -9,6 +9,7 @@ import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.InvitationStatus;
 import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.domain.enums.MapRole;
+import com.eatall.backend.domain.enums.NotificationType;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.repository.*;
@@ -136,10 +137,13 @@ public class MapService {
 
         mapInvitationRepository.saveAll(invitations);
 
-        // 현재 fcm 테스트 불가로 임시 비활성화
-//        sendInvitations.forEach(invites -> {
-//            fcmService.sendInvitation(invites.getReceiver(), invites.getSender(), invites.getMap());
-//        });
+        invitations.forEach(invitation ->
+                fcmService.sendToUser(
+                        NotificationType.MAP_INVITATION,
+                        invitation.getReceiver(),
+                        invitation.getSender().getNickname(),
+                        invitation.getMap().getTitle()
+                ));
 
         log.debug("[MapService - inviteUsers] 사용자(ID: {})가 지도(ID: {})에 사용자 {}명 초대", sender.getId(), mapId, invitations.size());
         return MapConverter.toInviteDTO(invitations);

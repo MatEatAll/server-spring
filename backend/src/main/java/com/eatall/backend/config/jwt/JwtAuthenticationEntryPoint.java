@@ -1,6 +1,9 @@
 package com.eatall.backend.config.jwt;
 
 
+import com.eatall.backend.apiPayload.ApiResponse;
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.AuthenticationException;
@@ -11,11 +14,29 @@ import java.io.IOException;
 
 @Component
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     @Override
     public void commence(HttpServletRequest request,
                          HttpServletResponse response,
                          AuthenticationException authException) throws IOException {
-        // 유효한 자격증명을 제공하지 않고 접근하려 할때 401
-        response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+        
+        response.setContentType("application/json;charset=UTF-8");
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+
+        ErrorStatus errorStatus = (ErrorStatus) request.getAttribute("exception");
+        
+        // 필터에서 설정한 특정 예외가 없다면 일반적인 인증 에러 사용
+        if (errorStatus == null) {
+            errorStatus = ErrorStatus._UNAUTHORIZED;
+        }
+
+        ApiResponse<Object> apiResponse = ApiResponse.onFailure(
+                errorStatus.getCode(),
+                errorStatus.getMessage(),
+                null
+        );
+
+        response.getWriter().write(objectMapper.writeValueAsString(apiResponse));
     }
 }

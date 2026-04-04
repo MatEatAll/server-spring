@@ -8,7 +8,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 public class AuthenticationUtil {
     public static Long getAuthenticatedUserId(){
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
+        if (authentication == null || !authentication.isAuthenticated() || authentication.getName().equals("anonymousUser")) {
             throw new UserExceptionHandler(ErrorStatus.USER_NOT_AUTHORIZED);
         }
         return Long.parseLong(authentication.getName()); // username을 ID로 처리

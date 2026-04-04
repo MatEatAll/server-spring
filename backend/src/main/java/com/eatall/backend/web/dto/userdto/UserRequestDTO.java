@@ -17,19 +17,32 @@ public class UserRequestDTO {
 //        private String encryptedToken;
 //        private String nickname;
 //        private String sessionId; //RSA 개인키 조회용 id
-//        private SocialType socialType; //카카오 - 1, 네이버 - 2
+//        private SocialType socialType; //KAKAO 또는 NAVER
 //    }
 
     @Getter
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class AuthenticationStubDTO{
+    public static class Authentication {
         private String socialAccessToken;
-
         private String nickname;
-
         private SocialType socialType;
     }
 
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UpdateFcmToken {
+        private String fcmToken;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class UpdateNotificationSetting {
+        private Boolean isNotificationEnabled;
+    }
 }

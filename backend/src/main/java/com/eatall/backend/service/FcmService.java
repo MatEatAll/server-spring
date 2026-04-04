@@ -1,22 +1,31 @@
 package com.eatall.backend.service;
 
-import com.eatall.backend.apiPayload.code.status.ErrorStatus;
-import com.eatall.backend.apiPayload.exception.handler.FcmExceptionHandler;
-import com.eatall.backend.apiPayload.exception.handler.TokenExceptionHandler;
-import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
-import com.google.firebase.messaging.FirebaseMessaging;
-import com.google.firebase.messaging.FirebaseMessagingException;
-import com.google.firebase.messaging.Message;
-import com.google.firebase.messaging.Notification;
+import com.eatall.backend.domain.enums.NotificationType;
+import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.repository.MapParticipationRepository;
+import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.service.notification.NotificationMessage;
+import com.eatall.backend.service.notification.NotificationMessageFactory;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.messaging.*;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class FcmService {
+    private final UserService userService;
+    private final UserRepository userRepository;
+    private final MapParticipationRepository mapParticipationRepository;
+    private final NotificationMessageFactory notificationMessageFactory;
+
     public String sendMessage(String userFcmToken, String title, String body) throws FirebaseMessagingException {
         Notification notification = Notification.builder()
                 .setTitle(title)
@@ -32,24 +41,67 @@ public class FcmService {
     }
 
     @Async
-    public void sendInvitation(User receiver, User sender, Map map){
-        Long receiverId = receiver.getId();
-        String fcmToken = receiver.getFcm_token();
+    public void sendToUser(NotificationType type, User receiver, String actorName, String targetName) {
+        sendToUserInternal(receiver, type, actorName, targetName);
+    }
 
-        if (fcmToken == null || fcmToken.isBlank()) {
-            throw new TokenExceptionHandler(ErrorStatus.FCM_TOKEN_NOT_EXISTS);
+    @Async
+    public void sendToMapMembers(NotificationType type, Long mapId, Long actorUserId, String actorName, String targetName) {
+        List<MapParticipation> participations = mapParticipationRepository.findAllByMapId(mapId);
+
+        participations.stream()
+                .map(MapParticipation::getUser)
+                .filter(user -> !user.getId().equals(actorUserId))
+                .forEach(user -> sendToUserInternal(user, type, actorName, targetName));
+    }
+
+    /*
+    * 공지사항 등록 기능에서 추후 사용 예정
+    * */
+    @Async
+    public void sendToAllUsers(NotificationType type, String actorName, String targetName) {
+        List<User> users = userRepository.findAllByIsNotificationEnabledTrueAndFcmTokenIsNotNull();
+
+        users.forEach(user -> sendToUserInternal(user, type, actorName, targetName));
+    }
+
+    private void sendToUserInternal(User receiver, NotificationType type, String actorName, String targetName) {
+        Long receiverId = receiver.getId();
+
+        if (FirebaseApp.getApps().isEmpty()) {
+            log.warn("FirebaseApp is not initialized. Skipping FCM delivery. receiverId={}, type={}", receiverId, type);
+            return;
         }
+
+        if (receiver.getIsNotificationEnabled() == null || !receiver.getIsNotificationEnabled()) {
+            log.info("유저가 알림 수신을 거부한 상태입니다. receiverId={}", receiverId);
+            return;
+        }
+
+        String fcmToken = receiver.getFcmToken();
+        if (fcmToken == null || fcmToken.isBlank()) {
+            log.info("FCM 토큰이 존재하지 않아 알림을 전송할 수 없습니다. receiverId={}", receiverId);
+            return;
+        }
+
+        NotificationMessage notificationMessage = notificationMessageFactory.create(type, actorName, targetName);
 
         try {
-            String title = sender.getNickname() + "님으로부터의 초대";
-            String body = map.getTitle() + "지도에 참여해보세요!";
-
-            sendMessage(fcmToken, title, body);
-            log.info("FCM 초대 알림 전송 완료 → receiverId={}, mapId={}", receiverId, map.getId());
+            sendMessage(fcmToken, notificationMessage.title(), notificationMessage.body());
+            log.info("FCM 알림 전송 완료 → receiverId={}, type={}", receiverId, type);
         } catch (FirebaseMessagingException e) {
-            log.error("FCM 알림 전송 실패 → receiverId={}, error={}", receiverId, e.getMessage());
-            throw new FcmExceptionHandler(ErrorStatus.FCM_SEND_FAILED);
+            handleFailedDelivery(receiverId, e);
+        } catch (Exception e) {
+            log.error("FCM 알림 전송 중 예외 발생 → receiverId={}, type={}, error={}", receiverId, type, e.getMessage());
         }
+    }
 
+    private void handleFailedDelivery(Long receiverId, FirebaseMessagingException e) {
+        MessagingErrorCode errorCode = e.getMessagingErrorCode();
+        if (errorCode == MessagingErrorCode.UNREGISTERED || errorCode == MessagingErrorCode.INVALID_ARGUMENT) {
+            log.warn("만료되거나 유효하지 않은 FCM 토큰 발견. DB에서 삭제 처리 합니다. receiverId={}, errorCode={}", receiverId, errorCode);
+            userService.clearFcmToken(receiverId);
+        }
+        log.error("FCM 알림 전송 실패 → receiverId={}, error={}", receiverId, e.getMessage());
     }
 }
