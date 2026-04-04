@@ -2,6 +2,7 @@ package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.exception.handler.ReviewExceptionHandler;
 import com.eatall.backend.config.auth.AuthenticationUtil;
+import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.entity.User;
@@ -49,18 +50,25 @@ class 리뷰_테스트 {
     @Mock
     private FileService fileService;
 
+    @Mock
+    private FcmService fcmService;
+
     private MockedStatic<AuthenticationUtil> authenticationUtilMock;
     
     private User testUser;
+    private Map testMap;
     private Marker testMarker;
 
     @BeforeEach
     void setUp() {
         authenticationUtilMock = mockStatic(AuthenticationUtil.class);
         authenticationUtilMock.when(AuthenticationUtil::getAuthenticatedUserId).thenReturn(1L);
-        
+
         testUser = User.builder().id(1L).nickname("testUser").roleName(RoleType.ROLE_USER).build();
-        testMarker = Marker.builder().id(10L).name("테스트 식당").build();
+        Map testMap = Map.builder()
+                .id(1L)
+                .build();
+        testMarker = Marker.builder().id(10L).name("테스트 식당").map(testMap).build();
     }
 
     @AfterEach

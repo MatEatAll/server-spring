@@ -55,6 +55,9 @@ class 마커_테스트 {
         @Mock
         private MapParticipationRepository mapParticipationRepository;
 
+        @Mock
+        private FcmService fcmService;
+
         private User normalUser;
         private Map testMap;
 
