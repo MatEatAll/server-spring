@@ -17,7 +17,7 @@ public class UserRequestDTO {
 //        private String encryptedToken;
 //        private String nickname;
 //        private String sessionId; //RSA 개인키 조회용 id
-//        private SocialType socialType; //카카오 - 1, 네이버 - 2
+//        private SocialType socialType; //KAKAO 또는 NAVER
 //    }
 
     @Getter
