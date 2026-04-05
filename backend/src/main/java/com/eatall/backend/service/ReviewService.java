@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -219,13 +220,47 @@ public class ReviewService {
 
     // Repository에 접근하기 때문에 Converter의 경계를 위반한다고 판단함. 따라서 헬퍼 메서드로 뺌
     private List<ReviewResponseDTO.Info> convertReviewsToInfoDTOs(List<Review> reviews) {
+        List<Long> reviewIds = reviews.stream()
+                .map(Review::getId)
+                .toList();
+
+        List<ReviewCategory> categories =
+                reviewCategoryRepository.findByReviewIdIn(reviewIds);
+
+        List<ReviewPicture> pictures =
+                reviewPictureRepository.findByReviewIdIn(reviewIds);
+// 3. reviewId 기준으로 그룹핑 (핵심)
+        Map<Long, List<ReviewCategory>> categoryMap =
+                categories.stream()
+                        .collect(Collectors.groupingBy(c -> c.getReview().getId()));
+
+        Map<Long, List<ReviewPicture>> pictureMap =
+                pictures.stream()
+                        .collect(Collectors.groupingBy(p -> p.getReview().getId()));
+
+        // 4. DTO 변환
         return reviews.stream()
                 .map(review -> {
-                    List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(review.getId());
-                    List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(review.getId());
-                    return ReviewConverter.toInfoDTO(review, categories, pictures);
+                    List<ReviewCategory> reviewCategories =
+                            categoryMap.getOrDefault(review.getId(), List.of());
+
+                    List<ReviewPicture> reviewPictures =
+                            pictureMap.getOrDefault(review.getId(), List.of());
+
+                    return ReviewConverter.toInfoDTO(
+                            review,
+                            reviewCategories,
+                            reviewPictures
+                    );
                 })
-                .collect(Collectors.toList());
+                .toList();
+        //        return reviews.stream()
+//                .map(review -> {
+//                    List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(review.getId());
+//                    List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(review.getId());
+//                    return ReviewConverter.toInfoDTO(review, categories, pictures);
+//                })
+//                .collect(Collectors.toList());
     }
 
     /**

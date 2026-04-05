@@ -17,6 +17,7 @@ import java.security.Key;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -61,6 +62,7 @@ public class JwtTokenProvider implements InitializingBean {
         String accessToken = Jwts.builder()
                 .setSubject(String.valueOf(userId))
                 .claim("auth", authorities)
+                .setId(UUID.randomUUID().toString())
                 .signWith(key, SignatureAlgorithm.HS512)
                 .setExpiration(accessTokenExpireAt)
                 .compact();
@@ -68,6 +70,7 @@ public class JwtTokenProvider implements InitializingBean {
         // Refresh Token 생성
         String refreshToken = Jwts.builder()
                 .setSubject(String.valueOf(userId))
+                .setId(UUID.randomUUID().toString())
                 .signWith(key, SignatureAlgorithm.HS512) //디코딩한 secret 값을 다시 암호화해서 주입
                 .setExpiration(refreshTokenExpireAt)
                 .compact();

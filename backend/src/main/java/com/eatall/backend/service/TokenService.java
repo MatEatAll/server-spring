@@ -74,10 +74,6 @@ public class TokenService {
         String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(userId.toString());
         String savedRefreshToken = redisUtil.get(redisKey);
 
-        if (savedRefreshToken == null || !savedRefreshToken.equals(refreshToken)) {
-            throw new RuntimeException("유효하지 않은 Refresh Token입니다.");
-        }
-
         if(savedRefreshToken == null){
             throw new TokenExceptionHandler(ErrorStatus.REFRESH_TOKEN_NOT_EXISTS);
         }else if(!savedRefreshToken.equals(refreshToken)){

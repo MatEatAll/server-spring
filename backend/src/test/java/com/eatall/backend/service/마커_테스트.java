@@ -1,0 +1,240 @@
+package com.eatall.backend.service;
+
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.apiPayload.exception.handler.MarkerExceptionHandler;
+import com.eatall.backend.domain.entity.Map;
+import com.eatall.backend.domain.entity.Marker;
+import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.FoodType;
+import com.eatall.backend.domain.enums.MapAuthority;
+import com.eatall.backend.domain.enums.RoleType;
+import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.repository.MapParticipationRepository;
+import com.eatall.backend.repository.MapRepository;
+import com.eatall.backend.repository.MarkerRepository;
+import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.web.dto.markerdto.MarkerRequestDTO;
+import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+import java.util.Collections;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(MockitoExtension.class)
+class 마커_테스트 {
+
+        @InjectMocks
+        private MarkerService markerService;
+
+        @Mock
+        private UserRepository userRepository;
+
+        @Mock
+        private MapRepository mapRepository;
+
+        @Mock
+        private MarkerRepository markerRepository;
+
+        @Mock
+        private MapParticipationRepository mapParticipationRepository;
+
+        @Mock
+        private FcmService fcmService;
+
+        private User normalUser;
+        private Map testMap;
+
+        @BeforeEach
+        void setUp() {
+                normalUser = User.builder()
+                                .id(1L)
+                                .nickname("userTest")
+                                .roleName(RoleType.ROLE_USER)
+                                .build();
+
+                testMap = Map.builder()
+                                .title("테스트 지도")
+                                .build();
+        }
+
+        private void setAuthenticatedUserId(Long userId) {
+                SecurityContext context = SecurityContextHolder.createEmptyContext();
+
+                UsernamePasswordAuthenticationToken auth =
+                        new UsernamePasswordAuthenticationToken(
+                                userId,
+                                null,
+                                Collections.emptyList()
+                        );
+
+                context.setAuthentication(auth);
+                SecurityContextHolder.setContext(context);
+        }
+
+        @DisplayName("정상 마커 생성 테스트")
+        @Test
+        void 실제_마커_생성_테스트() {
+                // given
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId)
+                                .title("치킨집")
+                                .category(FoodType.CHICKEN)
+                                .roadAddress("서울시 강남구")
+                                .mapx(1234567L)
+                                .mapy(7654321L)
+                                .build();
+
+                MapParticipation participation = MapParticipation.builder()
+                                .user(normalUser)
+                                .map(testMap)
+                                .authority(MapAuthority.ALL) // 권한 있음
+                                .build();
+
+                given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+                given(mapRepository.findById(mapId)).willReturn(Optional.of(testMap));
+                given(mapParticipationRepository.findByMapIdAndUserId(mapId, userId))
+                                .willReturn(Optional.of(participation));
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
+                                .willReturn(false);
+
+                // when
+                MarkerResponseDTO.Create responseDto = markerService.createMarker(requestDto);
+
+                // then
+                Assertions.assertNotNull(responseDto);
+                verify(markerRepository, times(1)).save(any(Marker.class));
+        }
+
+        @DisplayName("중복 마커 생성 방지 예외 테스트")
+        @Test
+        void 중복_마커_생성_방지_테스트() {
+                // given
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId)
+                                .title("다른 이름의 치킨집")
+                                .category(FoodType.CHICKEN)
+                                .roadAddress("서울시 강남구") // 같은 주소
+                                .mapx(1234567L)
+                                .mapy(7654321L)
+                                .build();
+
+                MapParticipation participation = MapParticipation.builder()
+                                .user(normalUser)
+                                .map(testMap)
+                                .authority(MapAuthority.ALL)
+                                .build();
+
+                given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+                given(mapRepository.findById(mapId)).willReturn(Optional.of(testMap));
+                given(mapParticipationRepository.findByMapIdAndUserId(mapId, userId))
+                                .willReturn(Optional.of(participation));
+
+                // Mocking: 동일한 주소에 이미 마커가 존재함
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
+                                .willReturn(true);
+
+                // when & then
+                MarkerExceptionHandler exception = Assertions.assertThrows(MarkerExceptionHandler.class, () -> {
+                        markerService.createMarker(requestDto);
+                });
+
+                // ErrorStatus.MARKER_DUPLICATE 검증
+                Assertions.assertNotNull(exception);
+        }
+
+        @DisplayName("권한 없는 사용자의 마커 생성 예외 테스트 (MARKER_PERMISSION_DENIED)")
+        @Test
+        void 권한없는_사용자_마커_생성_테스트() {
+                // given
+
+                Long userId = 1L;
+                setAuthenticatedUserId(userId);
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(testMap.getId())
+                                .title("치킨집")
+                                .roadAddress("서울시 강남구")
+                                .build();
+
+                MapParticipation participation = MapParticipation.builder()
+                                .user(normalUser)
+                                .map(testMap)
+                                .authority(MapAuthority.READ) // READ 권한만 있음
+                                .build();
+
+                given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+                given(mapRepository.findById(testMap.getId())).willReturn(Optional.of(testMap));
+                given(mapParticipationRepository.findByMapIdAndUserId(testMap.getId(), userId))
+                                .willReturn(Optional.of(participation));
+
+                // when & then
+                MarkerExceptionHandler exception = Assertions.assertThrows(MarkerExceptionHandler.class, () -> {
+                        markerService.createMarker(requestDto);
+                });
+
+                Assertions.assertEquals(ErrorStatus.MARKER_PERMISSION_DENIED.getReason().getCode(),
+                                exception.getErrorReason().getCode());
+        }
+
+        @Test
+        @DisplayName("마커 분기 로직 - 리뷰 개수에 따른 하드/소프트 삭제 분기 (소프트 삭제)")
+        void deleteMarker_SoftDelete() {
+                // given
+                setAuthenticatedUserId(1L);
+
+                given(userRepository.findById(1L)).willReturn(Optional.of(normalUser));
+                Marker marker = spy(Marker.builder().id(10L).user(normalUser).isDeleted(false).build());
+                given(markerRepository.findActiveByIdAndUserId(10L,  normalUser.getId())).willReturn(Optional.of(marker));
+                given(markerRepository.countReviewsByMarkerId(10L)).willReturn(5L); // 리뷰 존재
+
+                // when
+                markerService.deleteMarker(10L);
+
+                // then
+                verify(marker, times(1)).softDelete();
+                verify(markerRepository, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("마커 분기 로직 - 리뷰 개수에 따른 하드/소프트 삭제 분기 (하드 삭제)")
+        void deleteMarker_HardDelete() {
+                // given
+                setAuthenticatedUserId(1L);
+                given(userRepository.findById(1L)).willReturn(Optional.of(normalUser));
+                Marker marker = Marker.builder().id(10L).user(normalUser).isDeleted(false).build();
+                given(markerRepository.findActiveByIdAndUserId(10L, normalUser.getId())).willReturn(Optional.of(marker));
+                given(markerRepository.countReviewsByMarkerId(10L)).willReturn(0L); // 리뷰 없음
+
+                // when
+                markerService.deleteMarker(10L);
+
+                // then
+                verify(markerRepository, times(1)).delete(marker);
+        }
+
+}

@@ -25,4 +25,5 @@ public interface ReviewPictureRepository extends JpaRepository<ReviewPicture, Lo
     @Query("DELETE FROM ReviewPicture rp WHERE rp.review.id = :reviewId")
     void deleteByReviewId(@Param("reviewId") Long reviewId);
 
+    List<ReviewPicture> findByReviewIdIn(List<Long> reviewIds);
 }
