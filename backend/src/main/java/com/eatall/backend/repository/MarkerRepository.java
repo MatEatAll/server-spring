@@ -2,6 +2,7 @@ package com.eatall.backend.repository;
 
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.enums.FoodType;
+import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,6 +39,10 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     // 마커 ID로 활성 마커 조회
     @Query("SELECT m FROM Marker m WHERE m.id = :id AND m.isDeleted = false")
     Optional<Marker> findActiveById(@Param("id") Long id);
+
+    // 마커 ID로 활성 마커 및 사용자 권한 동시 조회
+    @Query("SELECT new com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto(m, p) FROM Marker m LEFT JOIN MapParticipation p ON p.map.id = m.map.id AND p.user.id = :userId WHERE m.id = :markerId AND m.isDeleted = false")
+    Optional<MarkerWithParticipationDto> findActiveByIdWithUserParticipation(@Param("markerId") Long markerId, @Param("userId") Long userId);
 
     // 마커 ID와 사용자 ID로 활성 마커 조회 (권한 체크용)
     @Query("SELECT m FROM Marker m WHERE m.id = :markerId AND m.user.id = :userId AND m.isDeleted = false")

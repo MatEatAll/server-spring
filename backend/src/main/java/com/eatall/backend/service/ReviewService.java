@@ -11,11 +11,15 @@ import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.NotificationType;
 import com.eatall.backend.domain.enums.RoleType;
+import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import com.eatall.backend.repository.*;
+import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
+import com.eatall.backend.domain.dto.projection.ReviewWithParticipationDto;
 import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
 import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
+import com.eatall.backend.service.validator.MapValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,6 +42,7 @@ public class ReviewService {
     private final UserRepository userRepository;
     private final FileService fileService;
     private final FcmService fcmService;
+    private final MapValidator mapValidator;
 
     // 리뷰 생성
     @Transactional
@@ -49,9 +54,10 @@ public class ReviewService {
         // 일반 사용자만 리뷰 생성 가능하도록 검증
         validateUserRoleForReviewCreation(currentUser);
 
-        // 마커 조회
-        Marker marker = markerRepository.findById(request.getMarkerId())
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
+        // 마커 및 지도 참여 정보 조회 & 권한 검증
+        MarkerWithParticipationDto markerResult = getMarkerAndValidateParticipation(request.getMarkerId(), currentUser);
+        Marker marker = markerResult.getMarker();
+
         // 리뷰 엔티티 생성 및 저장
         Review review = Review.builder()
                 .marker(marker)
@@ -100,9 +106,11 @@ public class ReviewService {
 
     // 리뷰 상세 조회
     public ReviewResponseDTO.Info getReview(Long reviewId) {
-        // 1. 리뷰 조회
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
+        User currentUser = getCurrentUser();
+        // 1. 리뷰 및 참여 정보 조회 & 검증
+        ReviewWithParticipationDto reviewResult = getReviewAndValidateParticipation(reviewId, currentUser);
+        Review review = reviewResult.getReview();
+
         // 2. 관련 데이터 조회
         List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(reviewId);
         List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(reviewId);
@@ -115,9 +123,11 @@ public class ReviewService {
 
     // 마커별 리뷰 목록 조회
     public ReviewResponseDTO.MarkerReviews getReviewsByMarker(Long markerId) {
-        // 1. 마커 조회
-        Marker marker = markerRepository.findById(markerId)
-                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
+        User currentUser = getCurrentUser();
+        // 1. 마커 및 참여 정보 조회 & 권한 검증
+        MarkerWithParticipationDto markerResult = getMarkerAndValidateParticipation(markerId, currentUser);
+        Marker marker = markerResult.getMarker();
+
         // 2. 마커의 리뷰 목록 조회
         List<Review> reviews = reviewRepository.findByMarkerIdOrderByCreatedAtDesc(markerId);
         Long totalReviews = reviewRepository.countByMarkerId(markerId);
@@ -145,8 +155,13 @@ public class ReviewService {
     public ReviewResponseDTO.Info updateReview(Long reviewId, ReviewRequestDTO.Update request) {
         // 권한 검증 + 원본 로딩
         User currentUser = getCurrentUser();
-        Review original = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
-                .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
+        ReviewWithParticipationDto reviewResult = getReviewAndValidateParticipation(reviewId, currentUser);
+        Review original = reviewResult.getReview();
+
+        // 작성자 검증
+        if (!original.getUser().getId().equals(currentUser.getId())) {
+            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND);
+        }
 
         // 기존 이미지 파일들 삭제 (추가)
         List<ReviewPicture> oldPictures = original.getPictures();
@@ -192,8 +207,12 @@ public class ReviewService {
     public void deleteReview(Long reviewId) {
         // 1. 권한 확인
         User currentUser = getCurrentUser();
-        Review review = reviewRepository.findByIdAndUserId(reviewId, currentUser.getId())
-                .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
+        ReviewWithParticipationDto reviewResult = getReviewAndValidateParticipation(reviewId, currentUser);
+        Review review = reviewResult.getReview();
+
+        if (!review.getUser().getId().equals(currentUser.getId())) {
+            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND);
+        }
 
         // 실제 파일 삭제
         List<ReviewPicture> pictures = review.getPictures();
@@ -216,6 +235,32 @@ public class ReviewService {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+    }
+
+    // 리뷰와 지도 참여 정보 동시 조회
+    private ReviewWithParticipationDto getReviewWithParticipation(Long reviewId, Long userId) {
+        return reviewRepository.findByIdWithUserParticipation(reviewId, userId)
+                .orElseThrow(() -> new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND));
+    }
+
+    // 마커와 지도 참여 정보 동시 조회
+    private MarkerWithParticipationDto getMarkerWithParticipation(Long markerId, Long userId) {
+        return markerRepository.findActiveByIdWithUserParticipation(markerId, userId)
+                .orElseThrow(() -> new MarkerExceptionHandler(ErrorStatus.MARKER_NOT_FOUND));
+    }
+
+    // 리뷰 조회 및 지도 참여 검증 (헬퍼)
+    private ReviewWithParticipationDto getReviewAndValidateParticipation(Long reviewId, User user) {
+        ReviewWithParticipationDto reviewResult = getReviewWithParticipation(reviewId, user.getId());
+        mapValidator.validateMapParticipation(reviewResult.getParticipation());
+        return reviewResult;
+    }
+
+    // 마커 조회 및 지도 참여 검증 (헬퍼)
+    private MarkerWithParticipationDto getMarkerAndValidateParticipation(Long markerId, User user) {
+        MarkerWithParticipationDto markerResult = getMarkerWithParticipation(markerId, user.getId());
+        mapValidator.validateMapParticipation(markerResult.getParticipation());
+        return markerResult;
     }
 
     // Repository에 접근하기 때문에 Converter의 경계를 위반한다고 판단함. 따라서 헬퍼 메서드로 뺌

@@ -58,11 +58,12 @@ public class SecurityConfig {
                                 "/api/token/logout",
                                 "/api/user/authorize",
                                 "/api/user/verification",
-                                "/api/test",
-                                "/index.html"
+                                "/api/test"
                         ).permitAll()
+                        .anyRequest().authenticated()
 
                 )
+                .addFilterBefore(corsFilter, UsernamePasswordAuthenticationFilter.class)
                 .with(new JwtSecurityConfig(jwtTokenProvider, redisUtil), Customizer.withDefaults())
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .accessDeniedHandler(jwtAccessDeniedHandler)
@@ -121,14 +122,16 @@ public class SecurityConfig {
                                 "/swagger-resources/**",
                                 "/webjars/**",
                                 "/error",
-                                "/actuator/**"
+                                "/actuator/**",
+                                "/index.html"
                         ).permitAll()
+                        .anyRequest().denyAll()
                 )
                 .csrf(csrf->csrf.disable())
                 .build();
     }
 
-    @Profile("test")
+    @Profile("loadtest & !prod")
     @Bean
     @Order(-1) // 가장 먼저 매칭되도록 우선순위 최상위
     public SecurityFilterChain testActuatorFilterChain(HttpSecurity http) throws Exception {

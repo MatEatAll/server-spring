@@ -14,7 +14,7 @@ import java.util.List;
 public class ReviewRequestDTO {
     @Builder
     @Getter
-    @Schema(description = "리뷰 생성 요청")
+    @Schema(name = "ReviewRequestDTO_Create", description = "리뷰 생성 요청")
     public static class Create {
         @Schema(description = "마커 ID", example = "1")
         @NotNull(message = "마커 ID는 필수입니다.")
@@ -39,7 +39,7 @@ public class ReviewRequestDTO {
 
     @Getter
     @Setter
-    @Schema(description = "리뷰 수정 요청")
+    @Schema(name = "ReviewRequestDTO_Update", description = "리뷰 수정 요청")
     public static class Update {
 
         @Schema(description = "리뷰 내용", example = "수정된 리뷰 내용입니다.")
