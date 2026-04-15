@@ -1,6 +1,7 @@
 package com.eatall.backend.web.dto.userdto;
 
 import com.eatall.backend.domain.enums.SocialType;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
 public class UserRequestDTO {
@@ -24,6 +25,7 @@ public class UserRequestDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @Schema(name = "UserRequestDTO_Authentication")
     public static class Authentication {
         private String socialAccessToken;
         private String nickname;
@@ -34,6 +36,7 @@ public class UserRequestDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @Schema(name = "UserRequestDTO_UpdateFcmToken")
     public static class UpdateFcmToken {
         private String fcmToken;
     }
@@ -42,6 +45,7 @@ public class UserRequestDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
+    @Schema(name = "UserRequestDTO_UpdateNotificationSetting")
     public static class UpdateNotificationSetting {
         private Boolean isNotificationEnabled;
     }
