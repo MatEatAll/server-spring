@@ -1,6 +1,7 @@
 package com.eatall.backend.repository;
 
 import com.eatall.backend.domain.entity.Review;
+import com.eatall.backend.domain.dto.projection.ReviewWithParticipationDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -34,6 +35,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
      */
     @Query("SELECT r FROM Review r WHERE r.id = :reviewId AND r.user.id = :userId")
     Optional<Review> findByIdAndUserId(@Param("reviewId") Long reviewId, @Param("userId") Long userId);
+
+    /**
+     * 리뷰 ID로 리뷰 본체와 MapParticipation 동시 조회
+     */
+    @Query("SELECT new com.eatall.backend.domain.dto.projection.ReviewWithParticipationDto(r, p) FROM Review r LEFT JOIN MapParticipation p ON p.map.id = r.marker.map.id AND p.user.id = :userId WHERE r.id = :reviewId")
+    Optional<ReviewWithParticipationDto> findByIdWithUserParticipation(@Param("reviewId") Long reviewId, @Param("userId") Long userId);
 
     /**
      * 특정 마커의 좋아요 개수 조회

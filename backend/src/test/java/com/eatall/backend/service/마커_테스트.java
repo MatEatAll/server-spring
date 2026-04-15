@@ -13,6 +13,9 @@ import com.eatall.backend.repository.MapParticipationRepository;
 import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.MarkerRepository;
 import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.domain.dto.projection.MapWithParticipationDto;
+import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
+import com.eatall.backend.service.validator.MapValidator;
 import com.eatall.backend.web.dto.markerdto.MarkerRequestDTO;
 import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
 import org.junit.jupiter.api.Assertions;
@@ -54,6 +57,9 @@ class 마커_테스트 {
 
         @Mock
         private MapParticipationRepository mapParticipationRepository;
+
+        @Mock
+        private MapValidator mapValidator;
 
         @Mock
         private FcmService fcmService;
@@ -112,9 +118,8 @@ class 마커_테스트 {
                                 .build();
 
                 given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
-                given(mapRepository.findById(mapId)).willReturn(Optional.of(testMap));
-                given(mapParticipationRepository.findByMapIdAndUserId(mapId, userId))
-                                .willReturn(Optional.of(participation));
+                given(mapRepository.findByIdWithUserParticipation(mapId, userId))
+                                .willReturn(Optional.of(new MapWithParticipationDto(testMap, participation)));
                 given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
                                 .willReturn(false);
 
@@ -150,9 +155,8 @@ class 마커_테스트 {
                                 .build();
 
                 given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
-                given(mapRepository.findById(mapId)).willReturn(Optional.of(testMap));
-                given(mapParticipationRepository.findByMapIdAndUserId(mapId, userId))
-                                .willReturn(Optional.of(participation));
+                given(mapRepository.findByIdWithUserParticipation(mapId, userId))
+                                .willReturn(Optional.of(new MapWithParticipationDto(testMap, participation)));
 
                 // Mocking: 동일한 주소에 이미 마커가 존재함
                 given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
@@ -167,9 +171,9 @@ class 마커_테스트 {
                 Assertions.assertNotNull(exception);
         }
 
-        @DisplayName("권한 없는 사용자의 마커 생성 예외 테스트 (MARKER_PERMISSION_DENIED)")
+        @DisplayName("지도에 소속되지 않은 사용자의 마커 생성 예외 테스트")
         @Test
-        void 권한없는_사용자_마커_생성_테스트() {
+        void 참여하지않은_사용자_마커_생성_테스트() {
                 // given
 
                 Long userId = 1L;
@@ -181,23 +185,18 @@ class 마커_테스트 {
                                 .roadAddress("서울시 강남구")
                                 .build();
 
-                MapParticipation participation = MapParticipation.builder()
-                                .user(normalUser)
-                                .map(testMap)
-                                .authority(MapAuthority.READ) // READ 권한만 있음
-                                .build();
-
                 given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
-                given(mapRepository.findById(testMap.getId())).willReturn(Optional.of(testMap));
-                given(mapParticipationRepository.findByMapIdAndUserId(testMap.getId(), userId))
-                                .willReturn(Optional.of(participation));
+                given(mapRepository.findByIdWithUserParticipation(testMap.getId(), userId))
+                                .willReturn(Optional.of(new MapWithParticipationDto(testMap, null)));
+                org.mockito.Mockito.doThrow(new com.eatall.backend.apiPayload.exception.handler.MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_NOT_FOUND))
+                        .when(mapValidator).validateMapParticipation(null);
 
                 // when & then
-                MarkerExceptionHandler exception = Assertions.assertThrows(MarkerExceptionHandler.class, () -> {
+                com.eatall.backend.apiPayload.exception.handler.MapParticipationExceptionHandler exception = Assertions.assertThrows(com.eatall.backend.apiPayload.exception.handler.MapParticipationExceptionHandler.class, () -> {
                         markerService.createMarker(requestDto);
                 });
 
-                Assertions.assertEquals(ErrorStatus.MARKER_PERMISSION_DENIED.getReason().getCode(),
+                Assertions.assertEquals(ErrorStatus.MAP_PARTICIPATION_NOT_FOUND.getReason().getCode(),
                                 exception.getErrorReason().getCode());
         }
 
@@ -208,8 +207,9 @@ class 마커_테스트 {
                 setAuthenticatedUserId(1L);
 
                 given(userRepository.findById(1L)).willReturn(Optional.of(normalUser));
-                Marker marker = spy(Marker.builder().id(10L).user(normalUser).isDeleted(false).build());
-                given(markerRepository.findActiveByIdAndUserId(10L,  normalUser.getId())).willReturn(Optional.of(marker));
+                Marker marker = spy(Marker.builder().id(10L).map(testMap).user(normalUser).isDeleted(false).build());
+                MapParticipation participation = MapParticipation.builder().authority(MapAuthority.ALL).build();
+                given(markerRepository.findActiveByIdWithUserParticipation(10L, 1L)).willReturn(Optional.of(new MarkerWithParticipationDto(marker, participation)));
                 given(markerRepository.countReviewsByMarkerId(10L)).willReturn(5L); // 리뷰 존재
 
                 // when
@@ -226,8 +226,9 @@ class 마커_테스트 {
                 // given
                 setAuthenticatedUserId(1L);
                 given(userRepository.findById(1L)).willReturn(Optional.of(normalUser));
-                Marker marker = Marker.builder().id(10L).user(normalUser).isDeleted(false).build();
-                given(markerRepository.findActiveByIdAndUserId(10L, normalUser.getId())).willReturn(Optional.of(marker));
+                Marker marker = Marker.builder().id(10L).map(testMap).user(normalUser).isDeleted(false).build();
+                MapParticipation participation = MapParticipation.builder().authority(MapAuthority.ALL).build();
+                given(markerRepository.findActiveByIdWithUserParticipation(10L, 1L)).willReturn(Optional.of(new MarkerWithParticipationDto(marker, participation)));
                 given(markerRepository.countReviewsByMarkerId(10L)).willReturn(0L); // 리뷰 없음
 
                 // when

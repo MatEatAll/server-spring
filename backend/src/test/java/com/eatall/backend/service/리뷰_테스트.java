@@ -9,6 +9,8 @@ import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import com.eatall.backend.repository.*;
+import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
+import com.eatall.backend.domain.dto.projection.ReviewWithParticipationDto;
 import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
 import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
 import org.junit.jupiter.api.AfterEach;
@@ -53,6 +55,9 @@ class 리뷰_테스트 {
     @Mock
     private FcmService fcmService;
 
+    @Mock
+    private com.eatall.backend.service.validator.MapValidator mapValidator;
+
     private MockedStatic<AuthenticationUtil> authenticationUtilMock;
     
     private User testUser;
@@ -88,7 +93,8 @@ class 리뷰_테스트 {
         given(request.getImageUrls()).willReturn(List.of("http://test.com/img1.jpg"));
 
         given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
-        given(markerRepository.findById(10L)).willReturn(Optional.of(testMarker));
+        com.eatall.backend.domain.mapping.MapParticipation participation = com.eatall.backend.domain.mapping.MapParticipation.builder().build();
+        given(markerRepository.findActiveByIdWithUserParticipation(10L, 1L)).willReturn(Optional.of(new MarkerWithParticipationDto(testMarker, participation)));
         
         Review review = spy(Review.builder().id(100L).marker(testMarker).user(testUser).pictures(new ArrayList<>()).categories(new ArrayList<>()).build());
         given(reviewRepository.save(any(Review.class))).willReturn(review);
@@ -136,7 +142,8 @@ class 리뷰_테스트 {
         ReviewPicture oldPic = ReviewPicture.builder().picture("http://old.com/old.jpg").build();
         originalReview.addPicture(oldPic);
 
-        given(reviewRepository.findByIdAndUserId(100L, 1L)).willReturn(Optional.of(originalReview));
+        com.eatall.backend.domain.mapping.MapParticipation participation = com.eatall.backend.domain.mapping.MapParticipation.builder().build();
+        given(reviewRepository.findByIdWithUserParticipation(100L, 1L)).willReturn(Optional.of(new ReviewWithParticipationDto(originalReview, participation)));
 
         // when
         ReviewResponseDTO.Info result = reviewService.updateReview(100L, request);
@@ -165,7 +172,8 @@ class 리뷰_테스트 {
         ReviewPicture pic = ReviewPicture.builder().picture("http://test.com/test.jpg").build();
         review.addPicture(pic);
 
-        given(reviewRepository.findByIdAndUserId(100L, 1L)).willReturn(Optional.of(review));
+        com.eatall.backend.domain.mapping.MapParticipation participation = com.eatall.backend.domain.mapping.MapParticipation.builder().build();
+        given(reviewRepository.findByIdWithUserParticipation(100L, 1L)).willReturn(Optional.of(new ReviewWithParticipationDto(review, participation)));
 
         // when
         reviewService.deleteReview(100L);
