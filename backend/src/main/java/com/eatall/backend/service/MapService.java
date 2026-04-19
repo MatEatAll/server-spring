@@ -142,7 +142,8 @@ public class MapService {
                         NotificationType.MAP_INVITATION,
                         invitation.getReceiver(),
                         invitation.getSender().getNickname(),
-                        invitation.getMap().getTitle()
+                        invitation.getMap().getTitle(),
+                        invitation.getId()
                 ));
 
         log.debug("[MapService - inviteUsers] 사용자(ID: {})가 지도(ID: {})에 사용자 {}명 초대", sender.getId(), mapId, invitations.size());

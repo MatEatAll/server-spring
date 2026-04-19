@@ -90,7 +90,8 @@ public class ReviewService {
                 marker.getMap().getId(),
                 currentUser.getId(),
                 currentUser.getNickname(),
-                marker.getName()
+                marker.getName(),
+                savedReview.getId()
         );
 
         // pictures는 savedReview.getPictures() 에 이미 들어있음

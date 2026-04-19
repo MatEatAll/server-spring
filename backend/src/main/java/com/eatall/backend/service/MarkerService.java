@@ -72,7 +72,8 @@ public class MarkerService {
                 map.getId(),
                 user.getId(),
                 user.getNickname(),
-                map.getTitle()
+                map.getTitle(),
+                marker.getId()
         );
 
         return MarkerConverter.toCreateDTO(marker);
