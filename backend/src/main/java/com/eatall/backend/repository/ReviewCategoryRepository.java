@@ -23,4 +23,6 @@ public interface ReviewCategoryRepository extends JpaRepository<ReviewCategory, 
     @Modifying
     @Query("DELETE FROM ReviewCategory rc WHERE rc.review.id = :reviewId")
     void deleteByReviewId(@Param("reviewId") Long reviewId);
+
+    List<ReviewCategory> findByReviewIdIn(List<Long> reviewIds);
 }

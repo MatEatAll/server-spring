@@ -8,6 +8,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 public class MapResponseDTO {
 
@@ -16,6 +17,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_Create")
     public static class Create{
         private Long mapId;
         private String title;
@@ -29,6 +31,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_UpdateTitle")
     public static class UpdateTitle {
         private Long mapId;
         private String title;
@@ -39,6 +42,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_UpdateDescription")
     public static class UpdateDescription {
         private Long mapId;
         private String description;
@@ -49,6 +53,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_InviteUser")
     public static class InviteUser {
         private Long mapInvitationId;
         private Long mapId;
@@ -62,6 +67,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_InviteUsers")
     public static class InviteUsers {
         private List<InviteUser> invitations;
     }
@@ -71,6 +77,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_SearchMembers")
     public static class SearchMembers{
         private Long mapId;
         private List<SearchMember> members;
@@ -81,6 +88,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_SearchMember")
     public static class SearchMember{
         private Long userId;
         private String nickname;
@@ -92,6 +100,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_RemoveMember")
     public static class RemoveMember{
         private Long userId;
         private String nickname;
@@ -105,6 +114,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_RemoveMembers")
     public static class RemoveMembers{
         private Long mapId;
         private List<RemoveMember> members;
@@ -118,6 +128,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_SearchOwner")
     public static class SearchOwner{
         private Long userId;
         private String nickname;
@@ -131,6 +142,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_SearchOwners")
     public static class SearchOwners{
         private List<SearchOwner> owners;
     }
@@ -143,6 +155,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_SearchMap")
     public static class SearchMap {
         private Long mapId;
         private String title;
@@ -164,6 +177,7 @@ public class MapResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapResponseDTO_SearchMaps")
     public static class SearchMaps{
         private List<SearchMap> maps;
     }

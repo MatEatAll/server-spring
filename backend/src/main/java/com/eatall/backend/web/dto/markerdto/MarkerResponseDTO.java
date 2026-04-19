@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 public class MarkerResponseDTO {
 
@@ -12,6 +13,7 @@ public class MarkerResponseDTO {
     @Builder
     @NoArgsConstructor(access = AccessLevel.PROTECTED)
     @AllArgsConstructor
+    @Schema(name = "MarkerResponseDTO_Create")
     public static class Create { // 생성 확인
 
         private Long markerId;
@@ -29,6 +31,7 @@ public class MarkerResponseDTO {
     @Builder
     @NoArgsConstructor(access = AccessLevel.PROTECTED)
     @AllArgsConstructor
+    @Schema(name = "MarkerResponseDTO_Info")
     public static class Info { // 상세
 
         private Long markerId;
@@ -54,6 +57,7 @@ public class MarkerResponseDTO {
     @Builder
     @NoArgsConstructor(access = AccessLevel.PROTECTED)
     @AllArgsConstructor
+    @Schema(name = "MarkerResponseDTO_Delete")
     public static class Delete {
         private Long markerId;
         private String deletionType; // SOFT_DELETE, HARD_DELETE
@@ -66,6 +70,7 @@ public class MarkerResponseDTO {
     @Builder
     @NoArgsConstructor(access = AccessLevel.PROTECTED)
     @AllArgsConstructor
+    @Schema(name = "MarkerResponseDTO_Restore")
     public static class Restore {
         private Long markerId;
         private String markerName;
@@ -77,6 +82,7 @@ public class MarkerResponseDTO {
     @Builder
     @NoArgsConstructor(access = AccessLevel.PROTECTED)
     @AllArgsConstructor
+    @Schema(name = "MarkerResponseDTO_DeletedInfo")
     public static class DeletedInfo {
         private Long markerId;
         private String markerName;

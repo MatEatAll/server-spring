@@ -13,6 +13,7 @@ public class MarkerRequestDTO {
     @Builder
     @NoArgsConstructor(access = AccessLevel.PROTECTED)
     @AllArgsConstructor
+    @Schema(name = "MarkerRequestDTO_Create")
     public static class Create {
 
         @NotNull(message = "지도 ID는 필수입니다.")

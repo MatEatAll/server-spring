@@ -3,6 +3,7 @@ package com.eatall.backend.web.dto.mapdto;
 import com.eatall.backend.domain.enums.GroupCategory;
 import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.domain.enums.PlaceCategory;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -19,6 +20,7 @@ public class MapRequestDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapRequestDTO_Create", description = "지도 생성 요청")
     public static class Create{
         private String title;
         private String description;
@@ -34,6 +36,7 @@ public class MapRequestDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapRequestDTO_UpdateTitle")
     public static class UpdateTitle {
         private String title;
     }
@@ -45,6 +48,7 @@ public class MapRequestDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapRequestDTO_UpdateDescription")
     public static class UpdateDescription {
         private String description;
     }
@@ -56,6 +60,7 @@ public class MapRequestDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapRequestDTO_Invite")
     public static class Invite {
         private List<Long> userIds;
     }
@@ -67,6 +72,7 @@ public class MapRequestDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapRequestDTO_UpdateAuthority")
     public static class UpdateAuthority{
         private List<Long> userIds;
         private MapAuthority mapAuthority;
@@ -79,6 +85,7 @@ public class MapRequestDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "MapRequestDTO_RemoveMembers")
     public static class RemoveMembers{
         private List<Long> userIds;
     }

@@ -1,10 +1,5 @@
 package com.eatall.backend.domain.enums;
 
-import com.fasterxml.jackson.annotation.JsonCreator;
-import lombok.AllArgsConstructor;
-
-import java.util.Arrays;
-
 public enum SocialType {
     NAVER,
     KAKAO
