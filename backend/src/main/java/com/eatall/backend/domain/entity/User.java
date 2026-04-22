@@ -66,6 +66,11 @@ public class User extends BaseEntity {
         this.isNotificationEnabled = enabled;
     }
 
+    public void updateProfileImage(String profileImage, ImageType customImageType) {
+        this.profileImage = profileImage;
+        this.customImageType = customImageType;
+    }
+
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapParticipation> participations = new ArrayList<>();

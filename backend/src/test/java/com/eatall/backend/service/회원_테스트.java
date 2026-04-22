@@ -3,9 +3,13 @@ package com.eatall.backend.service;
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.ImageType;
+import com.eatall.backend.domain.enums.ProfileImageSource;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.web.dto.userdto.UserRequestDTO;
+import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,10 +17,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.Collections;
+import java.util.Optional;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -28,6 +35,9 @@ class 회원_테스트 {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private FileService fileService;
 
     @DisplayName("닉네임 중복 검증 시 예외 발생 처리 테스트")
     @Test
@@ -84,5 +94,131 @@ class 회원_테스트 {
 
         Assertions.assertEquals(ErrorStatus.USER_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
         verify(userRepository, times(1)).searchByNickname(notExistingNickname);
+    }
+
+    @DisplayName("회원 프로필 사진을 실제 이미지로 변경하면 커스텀 이미지 타입을 비운다")
+    @Test
+    void 회원_프로필_사진을_실제_이미지로_변경한다() {
+        // given
+        Long userId = 1L;
+        User user = User.builder()
+                .nickname("oldNickname")
+                .email("user@example.com")
+                .provider(SocialType.KAKAO)
+                .roleName(RoleType.ROLE_USER)
+                .build();
+        user.updateProfileImage(null, ImageType.CAT);
+
+        UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
+                .imageSource(ProfileImageSource.UPLOADED)
+                .build();
+        MockMultipartFile image = new MockMultipartFile(
+                "image",
+                "profile.png",
+                "image/png",
+                "image".getBytes()
+        );
+
+        given(userRepository.findById(userId)).willReturn(Optional.of(user));
+        given(fileService.saveProfileImage(image)).willReturn("/api/user/profile-images/profile.png");
+
+        // when
+        UserResponseDTO.ProfileImage response = userService.updateProfileImage(userId, request, image);
+
+        // then
+        Assertions.assertEquals("/api/user/profile-images/profile.png", response.getProfileImageUrl());
+        Assertions.assertNull(response.getCustomImageType());
+        Assertions.assertEquals("/api/user/profile-images/profile.png", user.getProfileImage());
+        Assertions.assertNull(user.getCustomImageType());
+    }
+
+    @DisplayName("회원 프로필 사진을 커스텀 이미지로 변경하면 실제 이미지를 비운다")
+    @Test
+    void 회원_프로필_사진을_커스텀_이미지로_변경한다() {
+        // given
+        Long userId = 1L;
+        User user = User.builder()
+                .nickname("oldNickname")
+                .email("user@example.com")
+                .provider(SocialType.KAKAO)
+                .roleName(RoleType.ROLE_USER)
+                .build();
+        user.updateProfileImage("https://example.com/profile.png", null);
+
+        UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
+                .imageSource(ProfileImageSource.CUSTOM)
+                .customImageType(ImageType.CAT)
+                .build();
+
+        given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+        // when
+        UserResponseDTO.ProfileImage response = userService.updateProfileImage(userId, request, null);
+
+        // then
+        Assertions.assertNull(response.getProfileImageUrl());
+        Assertions.assertEquals(ImageType.CAT, response.getCustomImageType());
+        Assertions.assertNull(user.getProfileImage());
+        Assertions.assertEquals(ImageType.CAT, user.getCustomImageType());
+        verify(fileService, never()).saveProfileImage(org.mockito.ArgumentMatchers.any());
+    }
+
+    @DisplayName("회원 프로필 사진 변경 시 실제 이미지와 커스텀 이미지를 동시에 요청하면 예외 처리 테스트")
+    @Test
+    void 회원_프로필_사진_변경_중복_요청_예외_테스트() {
+        // given
+        Long userId = 1L;
+        User user = User.builder()
+                .nickname("oldNickname")
+                .email("user@example.com")
+                .provider(SocialType.KAKAO)
+                .roleName(RoleType.ROLE_USER)
+                .build();
+
+        UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
+                .imageSource(ProfileImageSource.CUSTOM)
+                .customImageType(ImageType.CAT)
+                .build();
+        MockMultipartFile image = new MockMultipartFile(
+                "image",
+                "profile.png",
+                "image/png",
+                "image".getBytes()
+        );
+
+        given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+        // when & then
+        UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class, () -> {
+            userService.updateProfileImage(userId, request, image);
+        });
+
+        Assertions.assertEquals(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+
+    @DisplayName("회원 프로필 사진 변경 시 실제 이미지와 커스텀 이미지가 모두 없으면 예외 처리 테스트")
+    @Test
+    void 회원_프로필_사진_변경_빈_요청_예외_테스트() {
+        // given
+        Long userId = 1L;
+        User user = User.builder()
+                .nickname("oldNickname")
+                .email("user@example.com")
+                .provider(SocialType.KAKAO)
+                .roleName(RoleType.ROLE_USER)
+                .build();
+
+        UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
+                .imageSource(ProfileImageSource.UPLOADED)
+                .build();
+
+        given(userRepository.findById(userId)).willReturn(Optional.of(user));
+
+        // when & then
+        UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class, () -> {
+            userService.updateProfileImage(userId, request, null);
+        });
+
+        Assertions.assertEquals(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST.getReason().getCode(), exception.getErrorReason().getCode());
     }
 }

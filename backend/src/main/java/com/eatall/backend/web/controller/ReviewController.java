@@ -17,7 +17,6 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -43,12 +42,11 @@ public class ReviewController {
         log.debug("[ReviewController - getReviewImage] - 리뷰 이미지 조회 요청: {}", filename);
 
         Resource resource = fileService.getImageResource(filename);
-        MediaType mediaType = getMediaTypeForImage(filename);
 
         log.debug("[ReviewController - getReviewImage] - 이미지 조회 성공: {}", filename);
 
         return ResponseEntity.ok()
-                .contentType(mediaType)
+                .contentType(fileService.getMediaType(filename))
                 .header(HttpHeaders.CACHE_CONTROL, "max-age=31536000") // 1년 캐시
                 .body(resource);
     }
@@ -161,21 +159,6 @@ public class ReviewController {
     }
 
     // 유틸리티 메서드 //
-
-    /**
-     * 파일 확장자에 따른 MediaType 반환
-     */
-    private MediaType getMediaTypeForImage(String filename) {
-        String extension = filename.substring(filename.lastIndexOf(".") + 1).toLowerCase();
-
-        return switch (extension) {
-            case "jpg", "jpeg" -> MediaType.IMAGE_JPEG;
-            case "png" -> MediaType.IMAGE_PNG;
-            case "gif" -> MediaType.IMAGE_GIF;
-            case "webp" -> MediaType.parseMediaType("image/webp");
-            default -> MediaType.APPLICATION_OCTET_STREAM;
-        };
-    }
 
     /**
      * String 태그를 ReviewTag enum으로 변환

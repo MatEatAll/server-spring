@@ -1,5 +1,7 @@
 package com.eatall.backend.web.dto.userdto;
 
+import com.eatall.backend.domain.enums.ImageType;
+import com.eatall.backend.domain.enums.ProfileImageSource;
 import com.eatall.backend.domain.enums.SocialType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
@@ -48,5 +50,15 @@ public class UserRequestDTO {
     @Schema(name = "UserRequestDTO_UpdateNotificationSetting")
     public static class UpdateNotificationSetting {
         private Boolean isNotificationEnabled;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(name = "UserRequestDTO_UpdateProfileImage")
+    public static class UpdateProfileImage {
+        private ProfileImageSource imageSource;
+        private ImageType customImageType;
     }
 }
