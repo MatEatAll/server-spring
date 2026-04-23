@@ -47,7 +47,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/reviews/**",
-                                "/api/user/search"
+                                "/api/user/search",
+                                "/api/user/fcm-token"
                         ).hasAnyRole("USER", "ADMIN")
 
                         .requestMatchers(
