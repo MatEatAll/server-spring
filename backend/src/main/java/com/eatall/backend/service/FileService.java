@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -31,6 +32,12 @@ public class FileService {
     @Value("${file.upload.base-url}")
     private String baseUrl;
 
+    @Value("${file.profile-upload.path}")
+    private String profileUploadPath;
+
+    @Value("${file.profile-upload.base-url}")
+    private String profileBaseUrl;
+
     @Value("${file.upload.allowed-extensions}")
     private String allowedExtensions;
 
@@ -48,36 +55,47 @@ public class FileService {
                 .collect(Collectors.toList());
 
         // 업로드 폴더 생성
-        createUploadDirectory();
+        createUploadDirectory(uploadPath);
+        createUploadDirectory(profileUploadPath);
 
-        log.info("[FileService - init] - FileService 초기화 완료 - 업로드 경로: {}, 허용 확장자: {}", uploadPath, allowedExtensionList);
+        log.info("[FileService - init] - FileService 초기화 완료 - 리뷰 업로드 경로: {}, 프로필 업로드 경로: {}, 허용 확장자: {}",
+                uploadPath, profileUploadPath, allowedExtensionList);
 
     }
 
     // 업로드 폴더 생성
-    private void createUploadDirectory() {
+    private void createUploadDirectory(String targetPath) {
         try {
-            Path uploadDir = Paths.get(uploadPath);
+            Path uploadDir = Paths.get(targetPath);
             if (!Files.exists(uploadDir)) {
                 Files.createDirectories(uploadDir);
-                log.info("[FileService - createUploadDirectory] - 업로드 폴더 생성: {}", uploadPath);
+                log.info("[FileService - createUploadDirectory] - 업로드 폴더 생성: {}", targetPath);
             }
         } catch (IOException e) {
-            log.error("[FileService - createUploadDirectory] - 업로드 폴더 생성 실패: {}", uploadPath, e);
+            log.error("[FileService - createUploadDirectory] - 업로드 폴더 생성 실패: {}", targetPath, e);
             throw new FileExceptionHandler(ErrorStatus.UPLOAD_FOLDER_CREATE_FAILED);
         }
     }
 
     // 단일 이미지 파일 저장
     public String saveImage(MultipartFile file) {
+        return saveImage(file, uploadPath, baseUrl);
+    }
+
+    // 단일 프로필 이미지 파일 저장
+    public String saveProfileImage(MultipartFile file) {
+        return saveImage(file, profileUploadPath, profileBaseUrl);
+    }
+
+    private String saveImage(MultipartFile file, String targetPath, String targetBaseUrl) {
         validateFile(file);
 
         String fileName = generateFileName(file.getOriginalFilename());
-        String filePath = uploadPath + File.separator + fileName;
+        String filePath = targetPath + File.separator + fileName;
 
         try {
             file.transferTo(new File(filePath));
-            String webUrl = baseUrl + "/" + fileName;
+            String webUrl = targetBaseUrl + "/" + fileName;
 
             log.debug("[FileService - saveImage] - 파일 저장 완료 - 원본명: {}, 저장명: {}, URL: {}",
                     file.getOriginalFilename(), filePath, webUrl);
@@ -135,9 +153,26 @@ public class FileService {
 
     // 파일 삭제
     public boolean deleteFile(String fileUrl) {
+        return deleteFile(fileUrl, uploadPath);
+    }
+
+    public boolean deleteProfileImage(String fileUrl) {
+        if (fileUrl == null || !fileUrl.startsWith(profileBaseUrl + "/")) {
+            return false;
+        }
+        return deleteFile(fileUrl, profileUploadPath);
+    }
+
+    private boolean deleteFile(String fileUrl, String targetPath) {
         try {
             String fileName = fileUrl.substring(fileUrl.lastIndexOf("/") + 1);
-            Path filePath = Paths.get(uploadPath, fileName);
+            Path uploadDir = Paths.get(targetPath).toAbsolutePath().normalize();
+            Path filePath = uploadDir.resolve(fileName).normalize();
+
+            if (!filePath.startsWith(uploadDir)) {
+                log.warn("[FileService - deleteFile] - 허용되지 않은 파일 경로: {}", fileUrl);
+                return false;
+            }
 
             boolean deleted = Files.deleteIfExists(filePath);
 
@@ -162,8 +197,35 @@ public class FileService {
      * 이미지 파일 조회 (Resource 반환)
      */
     public Resource getImageResource(String filename) {
+        return getImageResource(filename, uploadPath);
+    }
+
+    public Resource getProfileImageResource(String filename) {
+        return getImageResource(filename, profileUploadPath);
+    }
+
+    public MediaType getMediaType(String filename) {
+        String extension = getFileExtension(filename).toLowerCase();
+
+        return switch (extension) {
+            case "jpg", "jpeg" -> MediaType.IMAGE_JPEG;
+            case "png" -> MediaType.IMAGE_PNG;
+            case "gif" -> MediaType.IMAGE_GIF;
+            case "webp" -> MediaType.parseMediaType("image/webp");
+            default -> MediaType.APPLICATION_OCTET_STREAM;
+        };
+    }
+
+    private Resource getImageResource(String filename, String targetPath) {
         try {
-            Path filePath = Paths.get(uploadPath).resolve(filename).normalize();
+            Path uploadDir = Paths.get(targetPath).toAbsolutePath().normalize();
+            Path filePath = uploadDir.resolve(filename).normalize();
+
+            if (!filePath.startsWith(uploadDir)) {
+                log.warn("[FileService - getImageResource] - 허용되지 않은 파일 경로: {}", filename);
+                throw new FileExceptionHandler(ErrorStatus.INVALID_FILE_NAME);
+            }
+
             Resource resource = new UrlResource(filePath.toUri());
 
             if (resource.exists() && resource.isReadable()) {

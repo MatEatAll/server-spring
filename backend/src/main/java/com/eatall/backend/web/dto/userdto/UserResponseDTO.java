@@ -1,5 +1,6 @@
 package com.eatall.backend.web.dto.userdto;
 
+import com.eatall.backend.domain.enums.ImageType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -54,5 +55,16 @@ public class UserResponseDTO {
             private String profileImage;
 
         }
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(name = "UserResponseDTO_ProfileImage")
+    public static class ProfileImage {
+        private Long id;
+        private String profileImageUrl;
+        private ImageType customImageType;
     }
 }

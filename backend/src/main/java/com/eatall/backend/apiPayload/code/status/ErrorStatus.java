@@ -50,6 +50,7 @@ public enum ErrorStatus implements BaseErrorCode {
     NICKNAME_ALREADY_EXISTS(HttpStatus.CONFLICT,"USER400-2","이미 존재하는 유저 닉네임입니다."),
     INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "USER400-3", "검색어가 null이거나 비어있습니다."),
     USER_NOT_AUTHORIZED(HttpStatus.NOT_ACCEPTABLE, "USER400-4", "인증되지 않은 유저입니다."),
+    INVALID_PROFILE_IMAGE_REQUEST(HttpStatus.BAD_REQUEST, "USER400-5", "프로필 이미지는 커스텀 이미지 또는 실제 이미지 중 하나만 선택해야 합니다."),
 
     // 마커 관련 에러
     MAP_NOT_FOUND(HttpStatus.NOT_FOUND, "MAP404-1", "지도를 찾을 수 없습니다."),
