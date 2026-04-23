@@ -15,7 +15,7 @@ public class ReviewResponseDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    @Schema(description = "리뷰 생성 응답")
+    @Schema(name = "ReviewResponseDTO_Create", description = "리뷰 생성 응답")
     public static class Create {
 
         @Schema(description = "생성된 리뷰 ID", example = "1")
@@ -47,7 +47,7 @@ public class ReviewResponseDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    @Schema(description = "리뷰 상세 정보")
+    @Schema(name = "ReviewResponseDTO_Info", description = "리뷰 상세 정보")
     public static class Info {
 
         @Schema(description = "리뷰 ID", example = "1")
@@ -91,7 +91,7 @@ public class ReviewResponseDTO {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    @Schema(description = "마커별 리뷰 목록 조회")
+    @Schema(name = "ReviewResponseDTO_MarkerReviews", description = "마커별 리뷰 목록 조회")
     public static class MarkerReviews {
 
         @Schema(description = "마커 ID", example = "1")

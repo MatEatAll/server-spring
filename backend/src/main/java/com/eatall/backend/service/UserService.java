@@ -8,6 +8,7 @@ import com.eatall.backend.config.redis.RedisKeyPrefix;
 import com.eatall.backend.config.redis.RedisTtlProperties;
 import com.eatall.backend.config.redis.RedisUtil;
 import com.eatall.backend.config.crypto.RSAKeyManager;
+import com.eatall.backend.converter.UserConverter;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +35,7 @@ public class UserService {
     private final KakaoService kakaoService;
     private final NaverLoginService naverLoginService;
     private final UserRepository userRepository;
+    private final FileService fileService;
 
     private final RedisUtil redisUtil;
     private final RSAKeyManager rsaKeyManager;
@@ -128,6 +131,53 @@ public class UserService {
     public void verifyNickname(String nickname) {
         if (userRepository.existsByNickname(nickname)) {
             throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
+        }
+    }
+
+    @Transactional
+    public UserResponseDTO.ProfileImage updateProfileImage(
+            Long userId,
+            UserRequestDTO.UpdateProfileImage requestDto,
+            MultipartFile image) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        validateProfileImageRequest(requestDto, image);
+
+        switch (requestDto.getImageSource()) {
+            case CUSTOM -> {
+                fileService.deleteProfileImage(user.getProfileImage());
+                user.updateProfileImage(null, requestDto.getCustomImageType());
+            }
+            case UPLOADED -> {
+                String profileImageUrl = fileService.saveProfileImage(image);
+                fileService.deleteProfileImage(user.getProfileImage());
+                user.updateProfileImage(profileImageUrl, null);
+            }
+        }
+        log.info("프로필 사진 변경 완료 - userId: {}", userId);
+
+        return UserConverter.toProfileImage(user);
+    }
+
+    private void validateProfileImageRequest(UserRequestDTO.UpdateProfileImage requestDto, MultipartFile image) {
+        if (requestDto.getImageSource() == null) {
+            throw new UserExceptionHandler(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST);
+        }
+
+        boolean hasImage = image != null && !image.isEmpty();
+
+        switch (requestDto.getImageSource()) {
+            case CUSTOM -> {
+                if (requestDto.getCustomImageType() == null || hasImage) {
+                    throw new UserExceptionHandler(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST);
+                }
+            }
+            case UPLOADED -> {
+                if (!hasImage || requestDto.getCustomImageType() != null) {
+                    throw new UserExceptionHandler(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST);
+                }
+            }
         }
     }
 

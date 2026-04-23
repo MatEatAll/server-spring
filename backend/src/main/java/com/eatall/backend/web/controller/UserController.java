@@ -3,6 +3,7 @@ package com.eatall.backend.web.controller;
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.SuccessStatus;
 import com.eatall.backend.config.auth.AuthenticationUtil;
+import com.eatall.backend.service.FileService;
 import com.eatall.backend.service.UserService;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -10,7 +11,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "User", description = "유저 관련 API")
 @Slf4j
@@ -19,6 +24,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class UserController {
     private final UserService userService;
+    private final FileService fileService;
 
     @Operation(summary = "인증처리", description = "이미 등록된 유저라면 로그인 처리, 등록되지 않은 유저라면 회원가입 처리를 합니다")
     @PostMapping("/authorize")
@@ -39,6 +45,26 @@ public class UserController {
     @GetMapping("/search")
     public ApiResponse<?> searchUsers(@RequestParam String nickname){
         return ApiResponse.onSuccess(userService.searchUsers(nickname));
+    }
+
+    @Operation(summary = "프로필 이미지 조회", description = "업로드된 프로필 이미지 파일을 조회합니다.")
+    @GetMapping("/profile-images/{filename}")
+    public ResponseEntity<Resource> getProfileImage(@PathVariable String filename) {
+        Resource resource = fileService.getProfileImageResource(filename);
+
+        return ResponseEntity.ok()
+                .contentType(fileService.getMediaType(filename))
+                .header(HttpHeaders.CACHE_CONTROL, "max-age=31536000")
+                .body(resource);
+    }
+
+    @Operation(summary = "프로필 사진 변경", description = "사용자의 업로드 프로필 이미지 또는 커스텀 이미지 타입을 변경합니다.")
+    @PatchMapping("/profile-image")
+    public ApiResponse<?> updateProfileImage(
+            @ModelAttribute UserRequestDTO.UpdateProfileImage requestDto,
+            @RequestPart(value = "image", required = false) MultipartFile image){
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        return ApiResponse.onSuccess(userService.updateProfileImage(userId, requestDto, image));
     }
 
     @Operation(summary = "FCM 토큰 업데이트", description = "사용자의 기기 FCM 토큰을 등록하거나 갱신합니다.")
@@ -66,4 +92,4 @@ public class UserController {
             userService.updateNotificationSetting(userId, requestDto.getIsNotificationEnabled());
             return ApiResponse.onSuccess(SuccessStatus._OK);
         }
-    }
+}

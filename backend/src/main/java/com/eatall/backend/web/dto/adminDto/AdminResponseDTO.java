@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.Date;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 public class AdminResponseDTO {
 
@@ -14,6 +15,7 @@ public class AdminResponseDTO {
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
+    @Schema(name = "AdminResponseDTO_Login")
     public static class Login{
         private String accessToken;
         private String refreshToken;

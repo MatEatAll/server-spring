@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.Date;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 public class TokenResponseDTO {
 
@@ -13,6 +14,7 @@ public class TokenResponseDTO {
     @Builder
     @AllArgsConstructor
     @NoArgsConstructor
+    @Schema(name = "TokenResponseDTO_PublicKeyResponseDTO")
     public static class PublicKeyResponseDTO {
         private String sessionId;
         private String publicKey;
@@ -22,6 +24,7 @@ public class TokenResponseDTO {
     @Builder
     @AllArgsConstructor
     @NoArgsConstructor
+    @Schema(name = "TokenResponseDTO_Reissue")
     public static class Reissue{
         private String accessToken;
         private String refreshToken;

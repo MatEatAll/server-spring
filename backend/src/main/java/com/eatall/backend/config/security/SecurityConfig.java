@@ -5,6 +5,7 @@ import com.eatall.backend.config.redis.RedisUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -46,7 +47,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/reviews/**",
-                                "/api/user/search"
+                                "/api/user/search",
+                                "/api/user/fcm-token"
                         ).hasAnyRole("USER", "ADMIN")
 
                         .requestMatchers(
@@ -57,11 +59,12 @@ public class SecurityConfig {
                                 "/api/token/logout",
                                 "/api/user/authorize",
                                 "/api/user/verification",
-                                "/api/test",
-                                "/index.html"
+                                "/api/test"
                         ).permitAll()
+                        .anyRequest().authenticated()
 
                 )
+                .addFilterBefore(corsFilter, UsernamePasswordAuthenticationFilter.class)
                 .with(new JwtSecurityConfig(jwtTokenProvider, redisUtil), Customizer.withDefaults())
                 .exceptionHandling(exceptionHandling -> exceptionHandling
                         .accessDeniedHandler(jwtAccessDeniedHandler)
@@ -120,10 +123,27 @@ public class SecurityConfig {
                                 "/swagger-resources/**",
                                 "/webjars/**",
                                 "/error",
-                                "/actuator/**"
+                                "/actuator/**",
+                                "/index.html"
                         ).permitAll()
+                        .anyRequest().denyAll()
                 )
                 .csrf(csrf->csrf.disable())
                 .build();
+    }
+
+    @Profile("loadtest & !prod")
+    @Bean
+    @Order(-1) // 가장 먼저 매칭되도록 우선순위 최상위
+    public SecurityFilterChain testActuatorFilterChain(HttpSecurity http) throws Exception {
+
+        http
+                .securityMatcher("/actuator/**")
+                .authorizeHttpRequests(auth -> auth
+                        .anyRequest().permitAll()
+                )
+                .csrf(csrf -> csrf.disable());
+
+        return http.build();
     }
 }
