@@ -26,10 +26,10 @@ import java.util.stream.Collectors;
 @Service
 public class FileService {
 
-    @Value("${file.review-upload.path")
+    @Value("${file.review-upload.path}")
     private String uploadPath;
 
-    @Value("${file.review-upload.base-url")
+    @Value("${file.review-upload.base-url}")
     private String baseUrl;
 
     @Value("${file.profile-upload.path}")
@@ -38,10 +38,10 @@ public class FileService {
     @Value("${file.profile-upload.base-url}")
     private String profileBaseUrl;
 
-    @Value("${file.review-upload.allowed-extensions")
+    @Value("${file.review-upload.allowed-extensions}")
     private String allowedExtensions;
 
-    @Value("${file.review-upload.max-file-size")
+    @Value("${file.review-upload.max-file-size}")
     private long maxFileSize;
 
     private List<String> allowedExtensionList;
