@@ -49,7 +49,8 @@ public class SwaggerConfig {
         log.info("activeProfile: {}", activeProfile);
 
         //배포 환경에서 serverUrl -> '/api'로 설정
-        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
+//        String serverUrl = ("dev".equals(activeProfile) || "release".equals(activeProfile)) ? "/api" : "";
+        String serverUrl = "";
 //        String serverUrl = "/api"; // 로컬 테스트 시 비활성화
 //        String serverUrl = ""; // 레포 push 시 비활성화
 
