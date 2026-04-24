@@ -52,6 +52,11 @@ public class SecurityConfig {
                         ).hasAnyRole("USER", "ADMIN")
 
                         .requestMatchers(
+                                "/api/swagger-ui/**",
+                                "/api/swagger-ui.html",
+                                "/api/v3/api-docs/**",
+                                "/api/swagger-resources/**",
+                                "/api/webjars/**",
                                 "/api/map/**",
                                 "/api/markers/**",
                                 "/api/token/public-key",
