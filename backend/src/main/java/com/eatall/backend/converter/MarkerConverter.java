@@ -3,6 +3,7 @@ package com.eatall.backend.converter;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.enums.FoodType;
+import com.eatall.backend.domain.constant.UserConstant;
 import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
 
 import java.time.LocalDateTime;
@@ -49,7 +50,7 @@ public class MarkerConverter {
                 .mapX(marker.getMapX())
                 .mapY(marker.getMapY())
                 .createUserId(marker.getUser() != null ? marker.getUser().getId() : null)
-                .createUserName(marker.getUser() != null ? marker.getUser().getNickname() : "존재하지 않는 회원입니다")
+                .createUserName(marker.getUser() != null ? marker.getUser().getNickname() : UserConstant.WITHDRAWN_USER_NICKNAME)
                 .reviewCount(reviewCount)
                 .totalLikeCount(totalLikeCount)
                 .totalDislikeCount(totalDislikeCount)

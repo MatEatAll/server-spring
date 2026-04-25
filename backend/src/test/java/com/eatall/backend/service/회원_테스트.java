@@ -270,10 +270,11 @@ class 회원_테스트 {
         given(userRepository.findById(userId)).willReturn(Optional.empty());
 
         // when & then
-        Assertions.assertThrows(RuntimeException.class, () -> {
+        UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class, () -> {
             userService.withdraw(userId);
         });
 
+        Assertions.assertEquals(ErrorStatus.USER_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
         verify(userRepository, never()).delete(any());
     }
 }

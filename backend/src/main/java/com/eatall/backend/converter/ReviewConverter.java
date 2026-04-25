@@ -4,6 +4,7 @@ import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.enums.ReviewTag;
 import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
+import com.eatall.backend.domain.constant.UserConstant;
 import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
 
 import java.util.List;
@@ -34,7 +35,7 @@ public class ReviewConverter {
                 .markerId(review.getMarker().getId())
                 .markerName(review.getMarker().getName())
                 .userId(review.getUser() != null ? review.getUser().getId() : null)
-                .userNickname(review.getUser() != null ? review.getUser().getNickname() : "존재하지 않는 회원입니다")
+                .userNickname(review.getUser() != null ? review.getUser().getNickname() : UserConstant.WITHDRAWN_USER_NICKNAME)
                 .content(review.getContent())
                 .liked(review.getLiked())
                 .disliked(review.getDisliked())
