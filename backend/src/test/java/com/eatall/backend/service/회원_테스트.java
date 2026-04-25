@@ -2,6 +2,7 @@ package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
+import com.eatall.backend.config.redis.RedisUtil;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.ImageType;
 import com.eatall.backend.domain.enums.ProfileImageSource;
@@ -11,6 +12,7 @@ import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +24,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import java.util.Collections;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -37,7 +40,23 @@ class 회원_테스트 {
     private UserRepository userRepository;
 
     @Mock
+    private RedisUtil redisUtil;
+
+    @Mock
     private FileService fileService;
+
+    private User testUser;
+
+    @BeforeEach
+    void setUp() {
+        testUser = User.builder()
+                .id(1L)
+                .nickname("withdrawUser")
+                .email("test@example.com")
+                .roleName(RoleType.ROLE_USER)
+                .profileImage("custom_profile.png")
+                .build();
+    }
 
     @DisplayName("닉네임 중복 검증 시 예외 발생 처리 테스트")
     @Test
@@ -220,5 +239,42 @@ class 회원_테스트 {
         });
 
         Assertions.assertEquals(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+
+    @Test
+    @DisplayName("회원 탈퇴 성공 테스트 - 유저 삭제 및 관련 리소스 정리")
+    void withdrawSuccess() {
+        // given
+        Long userId = 1L;
+        given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
+
+        // when
+        userService.withdraw(userId);
+
+        // then
+        // 1. 유저 삭제 호출 확인
+        verify(userRepository, times(1)).delete(testUser);
+
+        // 2. 리프레시 토큰 삭제 확인
+        verify(redisUtil, times(1)).delete(any(String.class));
+
+        // 3. 프로필 이미지 삭제 호출 확인 (UPLOADED 타입인 경우로 가정)
+        verify(fileService, times(1)).deleteProfileImage(any(String.class));
+    }
+
+    @Test
+    @DisplayName("회원 탈퇴 실패 테스트 - 존재하지 않는 유저")
+    void withdrawFailUserNotFound() {
+        // given
+        Long userId = 999L;
+        given(userRepository.findById(userId)).willReturn(Optional.empty());
+
+        // when & then
+        UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class, () -> {
+            userService.withdraw(userId);
+        });
+
+        Assertions.assertEquals(ErrorStatus.USER_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
+        verify(userRepository, never()).delete(any());
     }
 }
