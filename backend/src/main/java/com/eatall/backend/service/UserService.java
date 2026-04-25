@@ -253,4 +253,28 @@ public class UserService {
             log.info("알림 수신 설정 변경 - userId: {}, enabled: {}", userId, enabled);
         }
     }
+
+    @Transactional
+    public void withdraw(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        // 프로필 이미지 파일 삭제 (UPLOADED 타입인 경우)
+        if (user.getProfileImage() != null && !user.getProfileImage().startsWith("http")) {
+            try {
+                fileService.deleteProfileImage(user.getProfileImage());
+            } catch (Exception e) {
+                log.warn("사용자({}) 탈퇴 중 프로필 이미지 삭제 실패: {}", userId, e.getMessage());
+            }
+        }
+
+        // Redis 리프레시 토큰 삭제
+        String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(userId.toString());
+        redisUtil.delete(redisKey);
+
+        // 사용자 삭제 (JPA Cascade에 의해 MapParticipation, MapInvitation, Notification 자동 삭제)
+        // Marker와 Review는 Cascade가 없으므로 DB의 ON DELETE SET NULL에 의해 보존됨
+        userRepository.delete(user);
+        log.info("회원 탈퇴 완료 - userId: {}", userId);
+    }
 }

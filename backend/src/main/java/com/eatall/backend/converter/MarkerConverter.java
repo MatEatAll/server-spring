@@ -22,7 +22,7 @@ public class MarkerConverter {
                 .roadAddress(marker.getRoadAddress())
                 .mapX(marker.getMapX())
                 .mapY(marker.getMapY())
-                .createUserId(marker.getUser().getId())
+                .createUserId(marker.getUser() != null ? marker.getUser().getId() : null)
                 .createdAt(marker.getCreatedAt())
                 .build();
     }
@@ -48,8 +48,8 @@ public class MarkerConverter {
                 .roadAddress(marker.getRoadAddress())
                 .mapX(marker.getMapX())
                 .mapY(marker.getMapY())
-                .createUserId(marker.getUser().getId())
-                .createUserName(marker.getUser().getNickname())
+                .createUserId(marker.getUser() != null ? marker.getUser().getId() : null)
+                .createUserName(marker.getUser() != null ? marker.getUser().getNickname() : "존재하지 않는 회원입니다")
                 .reviewCount(reviewCount)
                 .totalLikeCount(totalLikeCount)
                 .totalDislikeCount(totalDislikeCount)

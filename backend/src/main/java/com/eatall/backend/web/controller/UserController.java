@@ -92,4 +92,12 @@ public class UserController {
             userService.updateNotificationSetting(userId, requestDto.getIsNotificationEnabled());
             return ApiResponse.onSuccess(SuccessStatus._OK);
         }
+
+    @Operation(summary = "회원 탈퇴", description = "계정을 영구 삭제하고 탈퇴 처리를 합니다.")
+    @DeleteMapping("/withdraw")
+    public ApiResponse<?> withdraw() {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        userService.withdraw(userId);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
+    }
 }
