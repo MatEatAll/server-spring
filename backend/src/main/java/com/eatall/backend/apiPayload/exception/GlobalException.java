@@ -3,12 +3,10 @@ package com.eatall.backend.apiPayload.exception;
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.*;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalException {
@@ -80,24 +78,34 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
-    // @Valid 검증 실패 처리 추가
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ApiResponse<List<String>> handleValidationException(MethodArgumentNotValidException ex) {
-        // 모든 검증 에러 메시지 수집
-        List<String> errorMessages = ex.getBindingResult()
-                .getFieldErrors()
-                .stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .collect(Collectors.toList());
-
-        // 첫 번째 메시지를 대표 메시지로, 전체 리스트를 result에
-        String mainMessage = errorMessages.get(0);
-
-        return ApiResponse.onFailure("VALIDATION_FAILED", "입력값 검증에 실패했습니다.", errorMessages);
-    }
-
     @ExceptionHandler(AdminExceptionHandler.class)
     public ApiResponse<ErrorStatus> handleAdminException(AdminExceptionHandler handler) {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    // @Valid 검증 실패
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ApiResponse<ErrorStatus> handleValidationException(MethodArgumentNotValidException ex) {
+        FieldError fieldError = ex.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .orElse(null);
+
+        ErrorStatus errorStatus = ErrorStatus.VALIDATION_FAILED;
+
+        if (fieldError != null && fieldError.getCode() != null) {
+            errorStatus = switch (fieldError.getCode()) {
+                case "NotNull" -> ErrorStatus.VALIDATION_NOT_NULL;
+                case "NotBlank" -> ErrorStatus.VALIDATION_NOT_BLANK;
+                case "NotEmpty" -> ErrorStatus.VALIDATION_NOT_EMPTY;
+                case "Size" -> ErrorStatus.VALIDATION_SIZE;
+                default -> ErrorStatus.VALIDATION_FAILED;
+            };
+        }
+
+        String message = fieldError != null && fieldError.getDefaultMessage() != null
+                ? fieldError.getDefaultMessage()
+                : errorStatus.getMessage();
+
+        return ApiResponse.onFailure(errorStatus.getCode(), message, null);
     }
 }
