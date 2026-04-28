@@ -3,6 +3,7 @@ package com.eatall.backend.converter;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.enums.FoodType;
+import com.eatall.backend.domain.constant.UserConstant;
 import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
 
 import java.time.LocalDateTime;
@@ -22,7 +23,7 @@ public class MarkerConverter {
                 .roadAddress(marker.getRoadAddress())
                 .mapX(marker.getMapX())
                 .mapY(marker.getMapY())
-                .createUserId(marker.getUser().getId())
+                .createUserId(marker.getUser() != null ? marker.getUser().getId() : null)
                 .createdAt(marker.getCreatedAt())
                 .build();
     }
@@ -48,8 +49,8 @@ public class MarkerConverter {
                 .roadAddress(marker.getRoadAddress())
                 .mapX(marker.getMapX())
                 .mapY(marker.getMapY())
-                .createUserId(marker.getUser().getId())
-                .createUserName(marker.getUser().getNickname())
+                .createUserId(marker.getUser() != null ? marker.getUser().getId() : null)
+                .createUserName(marker.getUser() != null ? marker.getUser().getNickname() : UserConstant.WITHDRAWN_USER_NICKNAME)
                 .reviewCount(reviewCount)
                 .totalLikeCount(totalLikeCount)
                 .totalDislikeCount(totalDislikeCount)

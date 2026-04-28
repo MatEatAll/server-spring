@@ -1,6 +1,7 @@
 package com.eatall.backend.web.dto.mapdto;
 
 import com.eatall.backend.domain.enums.*;
+import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -92,7 +93,9 @@ public class MapResponseDTO {
     public static class SearchMember{
         private Long userId;
         private String nickname;
-        private String profileImage;
+
+        @Schema(description = "사용자 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        private UserResponseDTO.ProfileImageInfo profileImage;
     }
 
     /** 지도에서 제거된 단일 사용자 정보 DTO */
@@ -104,7 +107,9 @@ public class MapResponseDTO {
     public static class RemoveMember{
         private Long userId;
         private String nickname;
-        private String profileImage;
+
+        @Schema(description = "사용자 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        private UserResponseDTO.ProfileImageInfo profileImage;
         private MapAuthority authority;
     }
 
@@ -132,7 +137,9 @@ public class MapResponseDTO {
     public static class SearchOwner{
         private Long userId;
         private String nickname;
-        private String profileImage;
+
+        @Schema(description = "사용자 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        private UserResponseDTO.ProfileImageInfo profileImage;
     }
 
     /**
@@ -161,7 +168,9 @@ public class MapResponseDTO {
         private String title;
         private String description;
         private String nickname;
-        private String profileImage;
+
+        @Schema(description = "지도 사용자 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        private UserResponseDTO.ProfileImageInfo profileImage;
         private Long markerCount;
         private Long participantCount;
         private GroupCategory groupCategory;

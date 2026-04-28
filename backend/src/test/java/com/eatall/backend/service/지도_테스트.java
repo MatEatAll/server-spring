@@ -13,6 +13,9 @@ import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +30,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -35,6 +39,8 @@ import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class 지도_테스트 {
+
+    private static final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     @InjectMocks
     private MapService mapService;
@@ -93,6 +99,40 @@ class 지도_테스트 {
         // then
         Assertions.assertEquals("지도 제목", responseDto.getTitle());
         verify(mapRepository, times(1)).save(any(Map.class));
+    }
+
+    @DisplayName("지도 생성 요청은 카테고리를 비워도 검증에 성공한다")
+    @Test
+    void 지도_생성_카테고리_미선택_허용_테스트() {
+        MapRequestDTO.Create requestDto = MapRequestDTO.Create.builder()
+                .title("지도 제목")
+                .description("테스트용 지도를 생성했습니다.")
+                .groupCategory(null)
+                .placeCategory(null)
+                .defaultAuthority(MapAuthority.READ)
+                .build();
+
+        Set<ConstraintViolation<MapRequestDTO.Create>> violations = validator.validate(requestDto);
+
+        Assertions.assertTrue(violations.isEmpty());
+    }
+
+    @DisplayName("지도 생성 요청에서 기본 멤버 권한은 필수다")
+    @Test
+    void 지도_생성_기본권한_필수_검증_테스트() {
+        MapRequestDTO.Create requestDto = MapRequestDTO.Create.builder()
+                .title("지도 제목")
+                .description("테스트용 지도를 생성했습니다.")
+                .groupCategory(null)
+                .placeCategory(null)
+                .defaultAuthority(null)
+                .build();
+
+        Set<ConstraintViolation<MapRequestDTO.Create>> violations = validator.validate(requestDto);
+
+        Assertions.assertFalse(violations.isEmpty());
+        Assertions.assertTrue(violations.stream()
+                .anyMatch(v -> "defaultAuthority".equals(v.getPropertyPath().toString())));
     }
 
     @DisplayName("존재하지 않는 지도를 조회할 때 예외 발생 테스트 (MAP_NOT_EXISTS)")

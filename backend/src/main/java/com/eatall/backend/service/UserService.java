@@ -10,6 +10,7 @@ import com.eatall.backend.config.redis.RedisUtil;
 import com.eatall.backend.config.crypto.RSAKeyManager;
 import com.eatall.backend.converter.UserConverter;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.ImageType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.repository.UserRepository;
@@ -21,6 +22,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -85,10 +88,15 @@ public class UserService {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
             }
 
+            // 기본 카카오 프로필 여부에 따라 교차해서 null 지정
+            String profileImageUrl = userInfo.isDefaultProfileImage() ? null : userInfo.getProfileImageUrl();
+            ImageType customImageType = userInfo.isDefaultProfileImage() ? ImageType.CAT : null;
+
             User newUser = User.builder()
                     .nickname(requestDto.getNickname())
                     .email(userInfo.getEmail())
-                    .profileImage(userInfo.getPicture())
+                    .profileImage(profileImageUrl)
+                    .customImageType(customImageType)
                     .provider(SocialType.KAKAO)
                     .roleName(RoleType.ROLE_USER)
                     .build();
@@ -168,12 +176,12 @@ public class UserService {
         boolean hasImage = image != null && !image.isEmpty();
 
         switch (requestDto.getImageSource()) {
-            case CUSTOM -> {
+            case CUSTOM -> { // 커스텀 타입이 null이거나 업로드 이미지가 있는 경우 에러
                 if (requestDto.getCustomImageType() == null || hasImage) {
                     throw new UserExceptionHandler(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST);
                 }
             }
-            case UPLOADED -> {
+            case UPLOADED -> { // 업로드 이미지가 없거나 커스텀 타입이 존재하는 경우 에러
                 if (!hasImage || requestDto.getCustomImageType() != null) {
                     throw new UserExceptionHandler(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST);
                 }
@@ -198,7 +206,7 @@ public class UserService {
                 .map(user -> UserResponseDTO.Search.SearchUserInfo.builder()
                         .id(user.getId())
                         .nickname(user.getNickname())
-                        .profileImage(user.getProfileImage())
+                        .profileImage(UserConverter.toProfileImageInfo(user))
                         .build())
                 .collect(Collectors.toList());
 
@@ -252,5 +260,39 @@ public class UserService {
             user.updateNotificationSetting(enabled);
             log.info("알림 수신 설정 변경 - userId: {}, enabled: {}", userId, enabled);
         }
+    }
+
+    @Transactional
+    public void withdraw(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        // 삭제할 이미지 경로 저장 (로컬 파일인 경우만)
+        String profileImage = user.getProfileImage();
+        boolean isLocalFile = profileImage != null && !profileImage.startsWith("http");
+
+        // Redis 리프레시 토큰 삭제
+        String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(userId.toString());
+        redisUtil.delete(redisKey);
+
+        // 사용자 삭제 (JPA Cascade에 의해 MapParticipation, MapInvitation, Notification 자동 삭제)
+        userRepository.delete(user);
+
+        // 트랜잭션이 성공적으로 커밋된 후에 물리 파일 삭제 수행
+        if (isLocalFile) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        fileService.deleteProfileImage(profileImage);
+                        log.info("회원 탈퇴 후 프로필 이미지 물리 삭제 완료 - userId: {}, file: {}", userId, profileImage);
+                    } catch (Exception e) {
+                        log.warn("회원 탈퇴 후 프로필 이미지 물리 삭제 실패 - userId: {}, error: {}", userId, e.getMessage());
+                    }
+                }
+            });
+        }
+        
+        log.info("회원 탈퇴 처리 완료 (DB 삭제) - userId: {}", userId);
     }
 }

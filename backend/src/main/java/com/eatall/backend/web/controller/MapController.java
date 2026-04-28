@@ -7,6 +7,7 @@ import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
@@ -24,7 +25,7 @@ public class MapController {
             description = "지도 제목, 설명, 카테고리 및 기본 권한으로 새로운 지도를 생성합니다."
     )
     @PostMapping
-    public ApiResponse<MapResponseDTO.Create> createMap(@RequestBody MapRequestDTO.Create requestDto) {
+    public ApiResponse<MapResponseDTO.Create> createMap(@Valid @RequestBody MapRequestDTO.Create requestDto) {
         return ApiResponse.onSuccess(mapService.createMap(requestDto));
     }
 

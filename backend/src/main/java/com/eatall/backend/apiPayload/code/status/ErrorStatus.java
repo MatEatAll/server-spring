@@ -15,6 +15,13 @@ public enum ErrorStatus implements BaseErrorCode {
     _UNAUTHORIZED(HttpStatus.UNAUTHORIZED,"COMMON401","인증이 필요합니다."),
     _FORBIDDEN(HttpStatus.FORBIDDEN, "COMMON403", "금지된 요청입니다."),
 
+    //입력값 검증 관련
+    VALIDATION_NOT_NULL(HttpStatus.BAD_REQUEST, "VALIDATION400-1", "필수 입력값이 누락되었습니다."),
+    VALIDATION_NOT_BLANK(HttpStatus.BAD_REQUEST, "VALIDATION400-2", "공백이 아닌 값을 입력해야 합니다."),
+    VALIDATION_NOT_EMPTY(HttpStatus.BAD_REQUEST, "VALIDATION400-3", "비어 있지 않은 값을 입력해야 합니다."),
+    VALIDATION_SIZE(HttpStatus.BAD_REQUEST, "VALIDATION400-4", "입력값 길이가 올바르지 않습니다."),
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "VALIDATION400-5", "입력값 검증에 실패했습니다."),
+
     //Redis
     REDIS_KEY_NOT_FOUND(HttpStatus.NOT_FOUND,"REDIS400-1","Redis에서 해당 키를 찾을 수 없습니다."),
     REDIS_KEY_NOT_MATCH(HttpStatus.INTERNAL_SERVER_ERROR, "REDIS400-2","요청한 Refresh Token이 Redis에 저장된 토큰과 일치하지 않습니다."),

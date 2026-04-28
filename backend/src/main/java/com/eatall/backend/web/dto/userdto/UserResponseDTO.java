@@ -1,6 +1,7 @@
 package com.eatall.backend.web.dto.userdto;
 
 import com.eatall.backend.domain.enums.ImageType;
+import com.eatall.backend.domain.enums.ProfileImageType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -52,9 +53,25 @@ public class UserResponseDTO {
             private String nickname;
 
             //유저 프로필 사진
-            private String profileImage;
+            private ProfileImageInfo profileImage;
 
         }
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(name = "UserResponseDTO_ProfileImageInfo")
+    public static class ProfileImageInfo {
+        @Schema(description = "프로필 이미지 종류. CUSTOM은 사전 정의 Enum 이미지, UPLOADED는 업로드 파일 또는 외부 URL 이미지를 의미합니다.")
+        private ProfileImageType imageSource;
+
+        @Schema(description = "imageSource가 UPLOADED일 때 사용하는 실제 프로필 이미지 URL")
+        private String profileImageUrl;
+
+        @Schema(description = "imageSource가 CUSTOM일 때 사용하는 커스텀 프로필 이미지 Enum")
+        private ImageType customImageType;
     }
 
     @Getter
@@ -64,7 +81,14 @@ public class UserResponseDTO {
     @Schema(name = "UserResponseDTO_ProfileImage")
     public static class ProfileImage {
         private Long id;
+
+        @Schema(description = "프로필 이미지 종류. CUSTOM은 사전 정의 Enum 이미지, UPLOADED는 업로드 파일 또는 외부 URL 이미지를 의미합니다.")
+        private ProfileImageType imageSource;
+
+        @Schema(description = "imageSource가 UPLOADED일 때 사용하는 실제 프로필 이미지 URL")
         private String profileImageUrl;
+
+        @Schema(description = "imageSource가 CUSTOM일 때 사용하는 커스텀 프로필 이미지 Enum")
         private ImageType customImageType;
     }
 }

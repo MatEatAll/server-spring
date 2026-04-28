@@ -4,6 +4,7 @@ import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.*;
 import com.eatall.backend.config.auth.AuthenticationUtil;
 import com.eatall.backend.converter.MapConverter;
+import com.eatall.backend.converter.UserConverter;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.InvitationStatus;
@@ -309,7 +310,7 @@ public class MapService {
                     return MapConverter.toMapListDTO(
                             map,
                             user.getNickname(),
-                            user.getProfileImage(),
+                            UserConverter.toProfileImageInfo(user),
                             isHost,
                             markerCount,
                             participantCount
