@@ -2,13 +2,17 @@ package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
+import com.eatall.backend.config.jwt.JwtToken;
+import com.eatall.backend.config.jwt.JwtTokenProvider;
 import com.eatall.backend.config.redis.RedisUtil;
+import com.eatall.backend.config.redis.RedisTtlProperties;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.ImageType;
-import com.eatall.backend.domain.enums.ProfileImageSource;
+import com.eatall.backend.domain.enums.ProfileImageType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.web.dto.socialdto.response.KakaoUserInfoDTO;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import org.junit.jupiter.api.Assertions;
@@ -40,7 +44,19 @@ class 회원_테스트 {
     private UserRepository userRepository;
 
     @Mock
+    private KakaoService kakaoService;
+
+    @Mock
+    private NaverLoginService naverLoginService;
+
+    @Mock
     private RedisUtil redisUtil;
+
+    @Mock
+    private JwtTokenProvider jwtTokenProvider;
+
+    @Mock
+    private RedisTtlProperties redisTtlProperties;
 
     @Mock
     private FileService fileService;
@@ -115,6 +131,45 @@ class 회원_테스트 {
         verify(userRepository, times(1)).searchByNickname(notExistingNickname);
     }
 
+    @DisplayName("카카오 기본 프로필인 경우 회원가입 시 CAT 커스텀 이미지로 저장한다")
+    @Test
+    void 카카오_기본_프로필은_CAT으로_저장한다() {
+        // given
+        UserRequestDTO.Authentication request = UserRequestDTO.Authentication.builder()
+                .socialAccessToken("kakao-token")
+                .nickname("kakaoUser")
+                .socialType(SocialType.KAKAO)
+                .build();
+
+        KakaoUserInfoDTO userInfo = KakaoUserInfoDTO.builder()
+                .email("kakao@example.com")
+                .profileImageUrl(null)
+                .defaultProfileImage(true)
+                .build();
+
+        JwtToken jwtToken = JwtToken.builder()
+                .accessToken("access")
+                .refreshToken("refresh")
+                .build();
+
+        given(kakaoService.getUserInfo("kakao-token")).willReturn(userInfo);
+        given(userRepository.findByEmail("kakao@example.com")).willReturn(Optional.empty());
+        given(userRepository.existsByNickname("kakaoUser")).willReturn(false);
+        given(jwtTokenProvider.generateToken(any(Long.class), any())).willReturn(jwtToken);
+        given(redisTtlProperties.getRefreshTokenDays()).willReturn(7L);
+
+        // when
+        userService.processUser(request);
+
+        // then
+        verify(userRepository).save(any(User.class));
+        verify(userRepository).save(org.mockito.ArgumentMatchers.argThat(savedUser ->
+                savedUser.getProfileImage() == null &&
+                        savedUser.getCustomImageType() == ImageType.CAT &&
+                        "kakao@example.com".equals(savedUser.getEmail())
+        ));
+    }
+
     @DisplayName("회원 프로필 사진을 실제 이미지로 변경하면 커스텀 이미지 타입을 비운다")
     @Test
     void 회원_프로필_사진을_실제_이미지로_변경한다() {
@@ -129,7 +184,7 @@ class 회원_테스트 {
         user.updateProfileImage(null, ImageType.CAT);
 
         UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
-                .imageSource(ProfileImageSource.UPLOADED)
+                .imageSource(ProfileImageType.UPLOADED)
                 .build();
         MockMultipartFile image = new MockMultipartFile(
                 "image",
@@ -145,6 +200,7 @@ class 회원_테스트 {
         UserResponseDTO.ProfileImage response = userService.updateProfileImage(userId, request, image);
 
         // then
+        Assertions.assertEquals(ProfileImageType.UPLOADED, response.getImageSource());
         Assertions.assertEquals("/api/user/profile-images/profile.png", response.getProfileImageUrl());
         Assertions.assertNull(response.getCustomImageType());
         Assertions.assertEquals("/api/user/profile-images/profile.png", user.getProfileImage());
@@ -165,7 +221,7 @@ class 회원_테스트 {
         user.updateProfileImage("https://example.com/profile.png", null);
 
         UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
-                .imageSource(ProfileImageSource.CUSTOM)
+                .imageSource(ProfileImageType.CUSTOM)
                 .customImageType(ImageType.CAT)
                 .build();
 
@@ -175,6 +231,7 @@ class 회원_테스트 {
         UserResponseDTO.ProfileImage response = userService.updateProfileImage(userId, request, null);
 
         // then
+        Assertions.assertEquals(ProfileImageType.CUSTOM, response.getImageSource());
         Assertions.assertNull(response.getProfileImageUrl());
         Assertions.assertEquals(ImageType.CAT, response.getCustomImageType());
         Assertions.assertNull(user.getProfileImage());
@@ -195,7 +252,7 @@ class 회원_테스트 {
                 .build();
 
         UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
-                .imageSource(ProfileImageSource.CUSTOM)
+                .imageSource(ProfileImageType.CUSTOM)
                 .customImageType(ImageType.CAT)
                 .build();
         MockMultipartFile image = new MockMultipartFile(
@@ -228,7 +285,7 @@ class 회원_테스트 {
                 .build();
 
         UserRequestDTO.UpdateProfileImage request = UserRequestDTO.UpdateProfileImage.builder()
-                .imageSource(ProfileImageSource.UPLOADED)
+                .imageSource(ProfileImageType.UPLOADED)
                 .build();
 
         given(userRepository.findById(userId)).willReturn(Optional.of(user));

@@ -10,9 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class KakaoUserInfoDTO {
-    private String sub;
-    private String nickname;
-    private String picture;
     private String email;
-    private boolean email_verified;
+    private String profileImageUrl;
+    private boolean defaultProfileImage;
 }

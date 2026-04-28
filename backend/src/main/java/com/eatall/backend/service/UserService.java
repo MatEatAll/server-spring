@@ -10,6 +10,7 @@ import com.eatall.backend.config.redis.RedisUtil;
 import com.eatall.backend.config.crypto.RSAKeyManager;
 import com.eatall.backend.converter.UserConverter;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.ImageType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.repository.UserRepository;
@@ -87,10 +88,15 @@ public class UserService {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
             }
 
+            // 기본 카카오 프로필 여부에 따라 교차해서 null 지정
+            String profileImageUrl = userInfo.isDefaultProfileImage() ? null : userInfo.getProfileImageUrl();
+            ImageType customImageType = userInfo.isDefaultProfileImage() ? ImageType.CAT : null;
+
             User newUser = User.builder()
                     .nickname(requestDto.getNickname())
                     .email(userInfo.getEmail())
-                    .profileImage(userInfo.getPicture())
+                    .profileImage(profileImageUrl)
+                    .customImageType(customImageType)
                     .provider(SocialType.KAKAO)
                     .roleName(RoleType.ROLE_USER)
                     .build();
@@ -170,12 +176,12 @@ public class UserService {
         boolean hasImage = image != null && !image.isEmpty();
 
         switch (requestDto.getImageSource()) {
-            case CUSTOM -> {
+            case CUSTOM -> { // 커스텀 타입이 null이거나 업로드 이미지가 있는 경우 에러
                 if (requestDto.getCustomImageType() == null || hasImage) {
                     throw new UserExceptionHandler(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST);
                 }
             }
-            case UPLOADED -> {
+            case UPLOADED -> { // 업로드 이미지가 없거나 커스텀 타입이 존재하는 경우 에러
                 if (!hasImage || requestDto.getCustomImageType() != null) {
                     throw new UserExceptionHandler(ErrorStatus.INVALID_PROFILE_IMAGE_REQUEST);
                 }
@@ -200,7 +206,7 @@ public class UserService {
                 .map(user -> UserResponseDTO.Search.SearchUserInfo.builder()
                         .id(user.getId())
                         .nickname(user.getNickname())
-                        .profileImage(user.getProfileImage())
+                        .profileImage(UserConverter.toProfileImageInfo(user))
                         .build())
                 .collect(Collectors.toList());
 

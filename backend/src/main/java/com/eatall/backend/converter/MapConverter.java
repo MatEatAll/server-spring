@@ -5,21 +5,13 @@ import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
+import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
-/**
- * @packageName    : com.eatall.backend.converter
- * @fileName       : MapConverter.java
- * @author         : Hun Shim
- * @date           : 2025.10.08
- * @description    : Map entity를 다양한 응답 DTO로 변환하는 유틸리티 클래스.
- */
 public class MapConverter {
-
-
     /**
      * 지도 생성 응답 DTO 변환
      */
@@ -81,7 +73,7 @@ public class MapConverter {
         return MapResponseDTO.SearchMember.builder()
                 .userId(user.getId())
                 .nickname(user.getNickname())
-                .profileImage(user.getProfileImage())
+                .profileImage(UserConverter.toProfileImageInfo(user))
                 .build();
     }
 
@@ -106,7 +98,7 @@ public class MapConverter {
         return MapResponseDTO.RemoveMember.builder()
                 .userId(mapParticipation.getUser().getId())
                 .nickname(mapParticipation.getUser().getNickname())
-                .profileImage(mapParticipation.getUser().getProfileImage())
+                .profileImage(UserConverter.toProfileImageInfo(mapParticipation.getUser()))
                 .authority(mapParticipation.getAuthority())
                 .build();
     }
@@ -132,7 +124,7 @@ public class MapConverter {
         return MapResponseDTO.SearchOwner.builder()
                 .userId(user.getId())
                 .nickname(user.getNickname())
-                .profileImage(user.getProfileImage())
+                .profileImage(UserConverter.toProfileImageInfo(user))
                 .build();
     }
 
@@ -142,7 +134,7 @@ public class MapConverter {
     public static MapResponseDTO.SearchMap toMapListDTO(
             Map map,
             String nickname,
-            String profileImage,
+            UserResponseDTO.ProfileImageInfo profileImage,
             boolean isHost,
             long markerCount,
             long participantCount

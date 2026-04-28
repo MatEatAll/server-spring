@@ -1,28 +1,12 @@
 package com.eatall.backend.web.dto.userdto;
 
 import com.eatall.backend.domain.enums.ImageType;
-import com.eatall.backend.domain.enums.ProfileImageSource;
+import com.eatall.backend.domain.enums.ProfileImageType;
 import com.eatall.backend.domain.enums.SocialType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
 public class UserRequestDTO {
-
-    /*
-    * 인증 처리 요청 DTO
-    * */
-//    @Getter
-//    @Builder
-//    @NoArgsConstructor
-//    @AllArgsConstructor
-//    public static class Authorization{
-//        private String encryptedAes;
-//        private String encryptedToken;
-//        private String nickname;
-//        private String sessionId; //RSA 개인키 조회용 id
-//        private SocialType socialType; //KAKAO 또는 NAVER
-//    }
-
     @Getter
     @Builder
     @NoArgsConstructor
@@ -58,7 +42,10 @@ public class UserRequestDTO {
     @AllArgsConstructor
     @Schema(name = "UserRequestDTO_UpdateProfileImage")
     public static class UpdateProfileImage {
-        private ProfileImageSource imageSource;
+        @Schema(description = "프로필 이미지 종류. CUSTOM은 사전 정의 Enum 이미지, UPLOADED는 업로드 파일 또는 외부 URL 이미지를 의미합니다.")
+        private ProfileImageType imageSource;
+
+        @Schema(description = "imageSource가 CUSTOM일 때 사용할 커스텀 프로필 이미지 Enum")
         private ImageType customImageType;
     }
 }
