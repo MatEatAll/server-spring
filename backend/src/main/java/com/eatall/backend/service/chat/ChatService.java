@@ -15,11 +15,14 @@ import com.eatall.backend.web.dto.chatdto.ChatMessageRequest;
 import com.eatall.backend.web.dto.chatdto.ChatMessageResponse;
 import com.eatall.backend.web.dto.chatdto.ChatRoomResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
@@ -51,17 +54,15 @@ public class ChatService {
     }
 
     @Transactional(readOnly = true)
-    public List<ChatRoomResponse> findRoomsForCurrentUser() {
+    public Page<ChatRoomResponse> findRoomsForCurrentUser(Pageable pageable) {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         User user = getUser(userId);
-        List<ChatRoom> rooms = isAdmin(user)
-                ? chatRoomRepository.findAllByOrderByUpdatedAtDesc()
-                : chatRoomRepository.findAllByCustomerIdOrderByUpdatedAtDesc(userId);
 
-        return rooms
-                .stream()
-                .map(ChatRoomResponse::from)
-                .toList();
+        Page<ChatRoom> rooms = isAdmin(user)
+                ? chatRoomRepository.findAllByOrderByUpdatedAtDesc(pageable)
+                : chatRoomRepository.findAllByCustomerIdOrderByUpdatedAtDesc(userId, pageable);
+
+        return rooms.map(ChatRoomResponse::from);
     }
 
     public ChatMessageResponse handleMessage(Long senderId, ChatMessageRequest request) {
@@ -90,11 +91,16 @@ public class ChatService {
         validateAccess(room, userId);
 
         int limit = Math.max(1, Math.min(size, 100));
-        return chatMessageRepository
+
+        List<ChatMessageResponse> messages = new java.util.ArrayList<>(chatMessageRepository
                 .findByRoomIdOrderByCreatedAtDesc(roomId, PageRequest.of(0, limit))
                 .stream()
                 .map(ChatMessageResponse::from)
-                .toList();
+                .toList());
+
+        Collections.reverse(messages);
+
+        return messages;
     }
 
     @Transactional(readOnly = true)

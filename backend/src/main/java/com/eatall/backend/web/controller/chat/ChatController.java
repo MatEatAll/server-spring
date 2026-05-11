@@ -6,6 +6,8 @@ import com.eatall.backend.service.chat.ChatService;
 import com.eatall.backend.web.dto.chatdto.ChatMessageResponse;
 import com.eatall.backend.web.dto.chatdto.ChatRoomResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,8 +24,10 @@ public class ChatController {
     }
 
     @GetMapping("/rooms")
-    public ApiResponse<List<ChatRoomResponse>> findRooms() {
-        return ApiResponse.onSuccess(chatService.findRoomsForCurrentUser());
+    public ApiResponse<?> getRooms(
+            @PageableDefault(size = 20) Pageable pageable) {
+
+        return ApiResponse.onSuccess(chatService.findRoomsForCurrentUser(pageable));
     }
 
     @GetMapping("/rooms/{roomId}/messages")
