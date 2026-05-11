@@ -83,6 +83,16 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
+    @ExceptionHandler(ChatExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleChatException(ChatExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    @ExceptionHandler(WebSocketExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleWebSocketException(WebSocketExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
     // @Valid 검증 실패
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ApiResponse<ErrorStatus> handleValidationException(MethodArgumentNotValidException ex) {

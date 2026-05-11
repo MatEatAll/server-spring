@@ -127,6 +127,8 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/swagger-resources/**",
                                 "/webjars/**",
+                                "/ws/chat",
+                                "/ws/chat/**",
                                 "/error",
                                 "/actuator/**",
                                 "/index.html"
