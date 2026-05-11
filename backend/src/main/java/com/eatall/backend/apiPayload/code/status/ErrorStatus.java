@@ -113,7 +113,19 @@ public enum ErrorStatus implements BaseErrorCode {
 
     //리뷰 관련
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다."),
-    REVIEW_CREATE_FORBIDDEN(HttpStatus.FORBIDDEN, "REVIEW403-1", "일반 사용자만 리뷰를 생성할 수 있습니다.")
+    REVIEW_CREATE_FORBIDDEN(HttpStatus.FORBIDDEN, "REVIEW403-1", "일반 사용자만 리뷰를 생성할 수 있습니다."),
+
+    //채팅 관련
+    CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "CHAT404-1", "채팅방을 찾을 수 없습니다."),
+    CHAT_ACCESS_DENIED(HttpStatus.FORBIDDEN, "CHAT403-1", "채팅방 참여자가 아닙니다."),
+    CHAT_USER_NOT_FOUND(HttpStatus.NOT_FOUND, "CHAT404-2", "채팅 사용자를 찾을 수 없습니다."),
+    CHAT_MESSAGE_EMPTY(HttpStatus.BAD_REQUEST, "CHAT400-1", "메시지 내용은 비어 있을 수 없습니다."),
+    CHAT_ROOM_CLOSED(HttpStatus.BAD_REQUEST, "CHAT400-2", "종료된 채팅방에는 메시지를 보낼 수 없습니다."),
+
+    //WebSocket 관련
+    WEBSOCKET_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "WEBSOCKET401-1", "유효한 WebSocket 인증 토큰이 없습니다."),
+    WEBSOCKET_AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "WEBSOCKET401-2", "WebSocket 인증 정보가 없습니다."),
+    WEBSOCKET_INVALID_DESTINATION(HttpStatus.BAD_REQUEST, "WEBSOCKET400-1", "올바르지 않은 WebSocket 구독 경로입니다.")
     ;
 
     private final HttpStatus httpStatus;
