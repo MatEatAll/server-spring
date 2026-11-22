@@ -72,6 +72,7 @@ jobs:
           fi
 
       - name: Generate OpenAPI spec (head)
+        id: headspec
         if: steps.base.outputs.skip != 'true'
         run: bash .github/scripts/gen-openapi-spec.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/head.json"
 
@@ -125,6 +126,22 @@ jobs:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
         run: |
           python3 .github/scripts/api_change_notify.py slack \
+            --changelog "$RUNNER_TEMP/changelog.json" \
+            --base-sha "${{ steps.base.outputs.sha }}" \
+            ${{ steps.basespec.outputs.ok != 'true' && '--spec-unavailable' || '' }}
+
+      # 이슈 알림 워크플로와 같은 Discord 봇을 씁니다.
+      # 채널/멘션을 따로 두려면 DISCORD_API_CHANNEL_ID / DISCORD_API_MENTION_USER_ID 변수를 등록하세요.
+      # Slack 전송이 실패해도 Discord는 보냅니다.
+      - name: Notify Discord
+        if: "!cancelled() && github.event_name == 'push' && steps.headspec.outcome == 'success'"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_API_CHANNEL_ID || vars.DISCORD_CHANNEL_ID }}
+          DISCORD_MENTION_USER_ID: ${{ vars.DISCORD_API_MENTION_USER_ID }}
+        run: |
+          python3 .github/scripts/api_change_notify.py discord \
             --changelog "$RUNNER_TEMP/changelog.json" \
             --base-sha "${{ steps.base.outputs.sha }}" \
             ${{ steps.basespec.outputs.ok != 'true' && '--spec-unavailable' || '' }}

@@ -5,8 +5,9 @@ API 변경을 모바일 개발자용 알림으로 바꿉니다.
   - oasdiff changelog(JSON): API 스펙이 어떻게 바뀌었는지
   - git diff: API 관련 파일(Controller, DTO 등) 중 무엇이 바뀌었는지 + diff 링크
 
-  pr    : PR에 변경 요약 코멘트를 남깁니다. 같은 코멘트를 계속 갱신합니다.
-  slack : main에 머지된 뒤 Slack Incoming Webhook으로 알림을 보냅니다.
+  pr      : PR에 변경 요약 코멘트를 남깁니다. 같은 코멘트를 계속 갱신합니다.
+  slack   : develop에 머지된 뒤 Slack Incoming Webhook으로 알림을 보냅니다.
+  discord : develop에 머지된 뒤 Discord 봇으로 채널에 알림을 보냅니다.
 
 표준 라이브러리만 사용하므로 별도 설치가 필요 없습니다.
 로컬 확인: --dry-run 을 붙이면 전송하지 않고 출력만 합니다.
@@ -346,7 +347,7 @@ def cmd_pr(args) -> int:
         if files:
             lines.append("API 관련 파일이 바뀌었으니, 응답 값이나 동작이 바뀌지 않았는지 확인해 주세요.")
     else:
-        lines.append(f"{summary_line(groups)} — 머지되면 이 내용이 Slack으로 모바일 팀에 공유됩니다.")
+        lines.append(f"{summary_line(groups)} — 머지되면 이 내용이 Slack·Discord로 모바일 팀에 공유됩니다.")
         if has_breaking:
             lines += ["", "> [!WARNING]",
                       "> 호환성이 깨지는 변경이 있습니다. 이미 배포된 앱 버전이 영향을 받을 수 있으니 "
@@ -355,7 +356,7 @@ def cmd_pr(args) -> int:
     if files:
         lines += ["", render_files_markdown(files, page_url)]
     if spec_changed or files:
-        lines += ["", "<sub>PR 본문의 **📱 모바일 영향** 섹션도 Slack 알림에 함께 포함됩니다.</sub>"]
+        lines += ["", "<sub>PR 본문의 **📱 모바일 영향** 섹션도 머지 후 알림에 함께 포함됩니다.</sub>"]
     body = "\n".join(lines)
 
     if args.dry_run:
@@ -422,7 +423,111 @@ def build_slack_payload(groups: dict, files: list[dict], page_url: str, pr: dict
     return {"text": fallback, "blocks": blocks}
 
 
-def cmd_slack(args) -> int:
+# ---------------------------------------------------------------- Discord
+
+DISCORD_DESC_LIMIT = 3800    # embed description 한도 4096자
+DISCORD_TOTAL_LIMIT = 5800   # 메시지 안 embed 전체 합계 한도 6000자
+
+
+def discord_escape(text: str) -> str:
+    # 필드명의 _ 나 * 가 서식으로 해석되지 않도록 이스케이프합니다.
+    return re.sub(r"([\\*_~|`>])", r"\\\1", text)
+
+
+def discord_code(text: str) -> str:
+    return "`" + text.replace("`", "'") + "`"
+
+
+def render_discord_sections(groups: dict) -> str:
+    lines = []
+    for key, title in CATEGORIES:
+        if not groups[key]:
+            continue
+        lines.append(f"\n**{title}** ({count(groups, key)})")
+        for endpoint, texts in groups[key].items():
+            lines.append(f"• {discord_code(endpoint)}")
+            lines.extend(f"　◦ {discord_escape(t)}" for t in texts)
+    return "\n".join(lines)
+
+
+def render_files_discord(files: list[dict], page_url: str, limit: int) -> str:
+    # 링크가 중간에 잘리지 않도록 줄 단위로 한도까지만 담습니다.
+    lines = [f"[전체 diff 보기]({page_url})"]
+    shown = 0
+    for f in files[:MAX_FILES]:
+        line = (f"• {f['status']} [{discord_escape(file_label(f))}]"
+                f"({file_diff_url(page_url, f['path'])})")
+        if len("\n".join(lines + [line])) > limit - 20:
+            break
+        lines.append(line)
+        shown += 1
+    if len(files) > shown:
+        lines.append(f"• … 외 {len(files) - shown}개")
+    return "\n".join(lines)
+
+
+def build_discord_payload(groups: dict, files: list[dict], page_url: str, pr: dict | None,
+                          repo: str, sha: str, server: str, spec_unavailable: bool,
+                          mention_ids: str = "") -> dict:
+    has_breaking = bool(groups["breaking"])
+    spec_changed = has_spec_changes(groups)
+    title = "📱 백엔드 API 변경 알림" + (" — 🚨 호환성 깨짐 포함" if has_breaking else "")
+
+    if pr:
+        url = pr["html_url"]
+        context = (f"[#{pr['number']} {discord_escape(pr.get('title', ''))}]({url})"
+                   f" · by {discord_escape(pr.get('user', {}).get('login', ''))}")
+    else:
+        url = f"{server}/{repo}/commit/{sha}"
+        context = f"[{sha[:7]}]({url})"
+
+    if spec_unavailable:
+        summary = f"⚠️ {SPEC_UNAVAILABLE_NOTE}"
+        color = 0xF59E0B
+    elif spec_changed:
+        summary = summary_line(groups)
+        color = 0xEF4444 if has_breaking else 0x3B82F6
+    else:
+        summary = "API 스펙 변경은 없지만, API 관련 코드가 바뀌었습니다. 동작 변경이 있는지 확인해 주세요."
+        color = 0x6B7280
+
+    parts = [context, "", f"**{summary}**"]
+    impact = extract_mobile_impact(pr.get("body") if pr else None)
+    if impact:
+        parts += ["", "**📝 작성자 코멘트 (모바일 영향)**", truncate(impact, 1000)]
+    sections = render_discord_sections(groups)
+    if sections:
+        parts.append(sections)
+
+    embeds = [{
+        "title": title[:256],
+        "url": url,
+        "description": truncate("\n".join(parts), DISCORD_DESC_LIMIT),
+        "color": color,
+        "footer": {"text": repo.split("/")[-1]},
+    }]
+    if files:
+        used = sum(len(e["title"]) + len(e["description"]) + len(e["footer"]["text"])
+                   for e in embeds)
+        files_title = f"📂 관련 변경 파일 ({len(files)})"
+        budget = min(4000, DISCORD_TOTAL_LIMIT - used - len(files_title))
+        embeds.append({
+            "title": files_title,
+            "description": render_files_discord(files, page_url, budget),
+            "color": color,
+        })
+
+    user_ids = [i.strip() for i in mention_ids.split(",") if i.strip().isdigit()]
+    return {
+        "content": " ".join(f"<@{i}>" for i in user_ids),
+        # PR 본문의 @everyone 등은 무시하고 지정한 사용자만 멘션합니다.
+        "allowed_mentions": {"parse": [], "users": user_ids},
+        "embeds": embeds,
+    }
+
+
+def prepare_notification(args):
+    """머지 후 알림(Slack/Discord) 공통 준비. 알릴 내용이 없으면 None."""
     groups = group_changes(load_changes(args.changelog))
     repo, head, server = github_context()
     files = changed_api_files(args.base_sha, head)
@@ -430,8 +535,7 @@ def cmd_slack(args) -> int:
     spec_changed = has_spec_changes(groups)
     should_notify = spec_changed or (files and (NOTIFY_ON_FILE_CHANGES or args.spec_unavailable))
     if not should_notify:
-        print("알릴 API 변경 없음 — Slack 알림 생략")
-        return 0
+        return None
 
     pr = None
     if args.pr_json:
@@ -442,22 +546,61 @@ def cmd_slack(args) -> int:
 
     # 머지된 PR이 있으면 PR의 Files 탭, 없으면 compare 화면으로 연결합니다.
     page_url = diff_page_url(server, repo, args.base_sha, head, pr["number"] if pr else None)
-    payload = build_slack_payload(groups, files, page_url, pr, repo, head, server,
-                                  args.spec_unavailable)
+    return groups, files, page_url, pr, repo, head, server
+
+
+def post_json(url: str, payload: dict, headers: dict | None = None) -> int:
+    request = urllib.request.Request(
+        url, data=json.dumps(payload).encode("utf-8"), method="POST",
+        headers={"Content-Type": "application/json", "User-Agent": "api-change-notifier",
+                 **(headers or {})})
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        detail = error.read().decode("utf-8", "replace")[:500]
+        raise SystemExit(f"::error::전송 실패: {error.code} {detail}")
+
+
+def cmd_slack(args) -> int:
+    webhook = os.environ.get("SLACK_WEBHOOK_URL")
+    if not webhook and not args.dry_run:
+        print("::notice::SLACK_WEBHOOK_URL 시크릿이 없어 Slack 알림을 건너뜁니다.")
+        return 0
+
+    prepared = prepare_notification(args)
+    if prepared is None:
+        print("알릴 API 변경 없음 — Slack 알림 생략")
+        return 0
+    payload = build_slack_payload(*prepared, args.spec_unavailable)
 
     if args.dry_run:
         print(json.dumps(payload, ensure_ascii=False, indent=2))
         return 0
+    print(f"Slack 알림 전송: {post_json(webhook, payload)}")
+    return 0
 
-    webhook = os.environ.get("SLACK_WEBHOOK_URL")
-    if not webhook:
-        print("::error::SLACK_WEBHOOK_URL 시크릿이 설정되지 않았습니다.")
-        return 1
-    request = urllib.request.Request(
-        webhook, data=json.dumps(payload).encode("utf-8"), method="POST",
-        headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=15) as response:
-        print(f"Slack 알림 전송: {response.status}")
+
+def cmd_discord(args) -> int:
+    token = os.environ.get("DISCORD_BOT_TOKEN")
+    channel = os.environ.get("DISCORD_CHANNEL_ID")
+    if not (token and channel) and not args.dry_run:
+        print("::notice::DISCORD_BOT_TOKEN 또는 Discord 채널 ID가 없어 Discord 알림을 건너뜁니다.")
+        return 0
+
+    prepared = prepare_notification(args)
+    if prepared is None:
+        print("알릴 API 변경 없음 — Discord 알림 생략")
+        return 0
+    payload = build_discord_payload(*prepared, args.spec_unavailable,
+                                    os.environ.get("DISCORD_MENTION_USER_ID", ""))
+
+    if args.dry_run:
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
+    status = post_json(f"https://discord.com/api/v10/channels/{channel}/messages", payload,
+                       {"Authorization": f"Bot {token}"})
+    print(f"Discord 알림 전송: {status}")
     return 0
 
 
@@ -477,14 +620,15 @@ def main() -> int:
     common(pr)
     pr.add_argument("--pr-number")
 
-    slack = sub.add_parser("slack", help="Slack 알림 전송")
-    common(slack)
-    slack.add_argument("--pr-json", help="(테스트용) PR 정보 JSON 파일")
+    for name, help_text in (("slack", "Slack 알림 전송"), ("discord", "Discord 알림 전송")):
+        notify = sub.add_parser(name, help=help_text)
+        common(notify)
+        notify.add_argument("--pr-json", help="(테스트용) PR 정보 JSON 파일")
 
     args = parser.parse_args()
     if args.command == "pr" and not args.dry_run and not args.pr_number:
         parser.error("--pr-number가 필요합니다.")
-    return cmd_pr(args) if args.command == "pr" else cmd_slack(args)
+    return {"pr": cmd_pr, "slack": cmd_slack, "discord": cmd_discord}[args.command](args)
 
 
 if __name__ == "__main__":
