@@ -378,6 +378,16 @@ def cmd_pr(args) -> int:
     return 0
 
 
+def show_file_list(groups: dict) -> bool:
+    """머지 후 알림에 파일 목록을 넣을지.
+
+    스펙 변경이 있으면 엔드포인트별 변경 내용으로 충분하므로 링크만 남깁니다.
+    스펙 비교를 못 했거나 파일만 바뀐 경우에는 파일 목록이 유일한 정보라 넣습니다.
+    (PR 코멘트에는 항상 파일 목록을 넣습니다.)
+    """
+    return not has_spec_changes(groups)
+
+
 def build_slack_payload(groups: dict, files: list[dict], page_url: str, pr: dict | None,
                         repo: str, sha: str, server: str, spec_unavailable: bool) -> dict:
     has_breaking = bool(groups["breaking"])
@@ -414,10 +424,13 @@ def build_slack_payload(groups: dict, files: list[dict], page_url: str, pr: dict
         blocks.append({"type": "divider"})
         blocks.append({"type": "section", "text": {"type": "mrkdwn", "text": section}})
 
-    if files:
+    if show_file_list(groups) and files:
         blocks.append({"type": "divider"})
         blocks.append({"type": "section",
                        "text": {"type": "mrkdwn", "text": render_files_slack(files, page_url)}})
+    else:
+        blocks.append({"type": "context", "elements": [
+            {"type": "mrkdwn", "text": f"🔍 <{page_url}|전체 변경 보기>"}]})
 
     fallback = f"{header}: {summary}"
     return {"text": fallback, "blocks": blocks}
@@ -499,14 +512,19 @@ def build_discord_payload(groups: dict, files: list[dict], page_url: str, pr: di
     if sections:
         parts.append(sections)
 
+    show_files = show_file_list(groups) and bool(files)
+    description = truncate("\n".join(parts), DISCORD_DESC_LIMIT - 200)
+    if not show_files:
+        description += f"\n\n🔍 [전체 변경 보기]({page_url})"
+
     embeds = [{
         "title": title[:256],
         "url": url,
-        "description": truncate("\n".join(parts), DISCORD_DESC_LIMIT),
+        "description": description,
         "color": color,
         "footer": {"text": repo.split("/")[-1]},
     }]
-    if files:
+    if show_files:
         used = sum(len(e["title"]) + len(e["description"]) + len(e["footer"]["text"])
                    for e in embeds)
         files_title = f"📂 관련 변경 파일 ({len(files)})"
