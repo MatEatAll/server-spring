@@ -1,0 +1,147 @@
+name: API Change Notifier
+
+# 백엔드 API 변경을 감지해 모바일 팀에 알립니다.
+# - PR(→ develop, release): 변경된 API와 관련 파일을 PR 코멘트로 요약 (머지 전 리뷰용)
+# - develop 머지: 변경된 API를 Slack으로 알림
+# - secrets.SLACK_WEBHOOK_URL: Slack Incoming Webhook URL
+#
+# 동작: 변경 전/후 커밋에서 각각 OpenApiSpecExportTest를 실행해 스펙(JSON)을 만들고
+#       oasdiff로 비교합니다. 서버를 띄우지 않고 테스트 프로필(H2, 내장 Redis)로 컨텍스트만 로드합니다.
+on:
+  pull_request:
+    branches: [develop, release]
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: api-change-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "21"
+  # Gradle 프로젝트 위치 (저장소 루트 기준)
+  PROJECT_DIR: backend
+  GRADLE_TEST_TASK: "test"
+  # OpenApiSpecExportTest의 위치 (저장소 루트 기준)
+  SPEC_TEST_PATH: backend/src/test/java/com/eatall/backend/OpenApiSpecExportTest.java
+  SPEC_TEST_CLASS: OpenApiSpecExportTest
+  # 번역 템플릿(oasdiff_ko.py)과 문구가 어긋나지 않도록 버전을 고정합니다.
+  OASDIFF_IMAGE: tufin/oasdiff@sha256:ef503dbab547844aaf3090aa1a81e28f45bd7ea8a6adeba7fe85c70bdfa10c64
+  # true로 바꾸면 호환성이 깨지는 변경이 있을 때 PR 체크가 실패합니다.
+  FAIL_ON_BREAKING: "false"
+  # 변경 설명 언어: ko(한국어) 또는 en(oasdiff 원문)
+  NOTIFY_LANG: "ko"
+  # "관련 변경 파일"로 보여줄 경로 (정규식)
+  # web(controller, dto), apiPayload(응답 코드·에러), domain/enums·domain/dto, config/security(인증 경로)
+  API_FILE_PATTERN: '/backend/(web|apiPayload|domain/enums|domain/dto|config/security)/.*\.java$|(Controller|Request|Response|Dto|DTO)[A-Za-z0-9]*\.java$'
+  # true면 스펙 변경이 없어도 API 관련 파일이 바뀌면 Slack 알림 (기본은 PR 코멘트에만 표시)
+  NOTIFY_ON_FILE_CHANGES: "false"
+
+jobs:
+  api-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: Resolve base commit
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            sha="${{ github.event.pull_request.base.sha }}"
+          else
+            sha="${{ github.event.before }}"
+          fi
+          if [ -z "$sha" ] || [ "$sha" = "0000000000000000000000000000000000000000" ]; then
+            echo "비교할 base 커밋이 없어 건너뜁니다."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Generate OpenAPI spec (head)
+        id: headspec
+        if: steps.base.outputs.skip != 'true'
+        run: bash .github/scripts/gen-openapi-spec.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/head.json"
+
+      - name: Generate OpenAPI spec (base)
+        id: basespec
+        if: steps.base.outputs.skip != 'true'
+        run: |
+          base_dir="$RUNNER_TEMP/base"
+          git worktree add "$base_dir" "${{ steps.base.outputs.sha }}"
+          # 도입 직후에는 base 커밋에 export 테스트가 없으므로 head 쪽 파일을 복사합니다.
+          if [ ! -f "$base_dir/$SPEC_TEST_PATH" ]; then
+            mkdir -p "$(dirname "$base_dir/$SPEC_TEST_PATH")"
+            cp "$SPEC_TEST_PATH" "$base_dir/$SPEC_TEST_PATH"
+          fi
+          if bash .github/scripts/gen-openapi-spec.sh "$base_dir" "$RUNNER_TEMP/base.json"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::base 커밋의 스펙 생성에 실패해 비교를 건너뜁니다."
+          fi
+
+      - name: Diff specs (oasdiff)
+        if: steps.basespec.outputs.ok == 'true'
+        run: |
+          docker run --rm -v "$RUNNER_TEMP:/w" "$OASDIFF_IMAGE" \
+            changelog /w/base.json /w/head.json -f json > "$RUNNER_TEMP/changelog.json"
+          echo "변경 항목 수: $(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])) or []; print(len(d))' "$RUNNER_TEMP/changelog.json" 2>/dev/null || echo 0)"
+
+      # base 스펙 생성에 실패해도 변경 파일 목록은 알립니다.
+      - name: Comment on PR
+        id: report
+        if: github.event_name == 'pull_request' && steps.base.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/api_change_notify.py pr \
+            --changelog "$RUNNER_TEMP/changelog.json" \
+            --base-sha "${{ steps.base.outputs.sha }}" \
+            --pr-number "${{ github.event.pull_request.number }}" \
+            ${{ steps.basespec.outputs.ok != 'true' && '--spec-unavailable' || '' }}
+
+      - name: Fail on breaking changes
+        if: env.FAIL_ON_BREAKING == 'true' && steps.report.outputs.has_breaking == 'true'
+        run: |
+          echo "::error::호환성이 깨지는 API 변경이 있습니다. PR 코멘트를 확인하세요."
+          exit 1
+
+      - name: Notify Slack
+        if: github.event_name == 'push' && steps.base.outputs.skip != 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        run: |
+          python3 .github/scripts/api_change_notify.py slack \
+            --changelog "$RUNNER_TEMP/changelog.json" \
+            --base-sha "${{ steps.base.outputs.sha }}" \
+            ${{ steps.basespec.outputs.ok != 'true' && '--spec-unavailable' || '' }}
+
+      # 이슈 알림 워크플로와 같은 Discord 봇을 씁니다.
+      # 채널/멘션을 따로 두려면 DISCORD_API_CHANNEL_ID / DISCORD_API_MENTION_USER_ID 변수를 등록하세요.
+      # Slack 전송이 실패해도 Discord는 보냅니다.
+      - name: Notify Discord
+        if: "!cancelled() && github.event_name == 'push' && steps.headspec.outcome == 'success'"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_API_CHANNEL_ID || vars.DISCORD_CHANNEL_ID }}
+          DISCORD_MENTION_USER_ID: ${{ vars.DISCORD_API_MENTION_USER_ID }}
+        run: |
+          python3 .github/scripts/api_change_notify.py discord \
+            --changelog "$RUNNER_TEMP/changelog.json" \
+            --base-sha "${{ steps.base.outputs.sha }}" \
+            ${{ steps.basespec.outputs.ok != 'true' && '--spec-unavailable' || '' }}
