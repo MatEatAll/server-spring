@@ -63,8 +63,6 @@ public class TokenService {
             throw new TokenExceptionHandler(ErrorStatus.REFRESH_TOKEN_EXPIRED);
         }
 
-        log.debug("refresh 토큰은 {}입니다",refreshToken);
-
         // RefreshToken에서 userId 추출
         Long userId = jwtTokenProvider.extractUserIdFromRefreshToken(refreshToken);
 
@@ -126,6 +124,6 @@ public class TokenService {
         redisUtil.set(blacklistKey, "logout", expiration, TimeUnit.MILLISECONDS);
         userService.clearFcmToken(userId);
 
-        log.info("[TokenService - logout] 로그아웃 성공: userId={}, accessToken={}", userId, accessToken);
+        log.info("[TokenService - logout] 로그아웃 성공: userId={}", userId);
     }
 }

@@ -25,7 +25,7 @@ public class KakaoService {
 
     @Transactional
     public KakaoUserInfoDTO getUserInfo(String accessToken) {
-        log.info("카카오 API 호출 - AccessToken: {}", accessToken);
+        log.info("카카오 API 호출");
         try {
             String responseBody = webClient.get()
                     .uri("/v2/user/me")
