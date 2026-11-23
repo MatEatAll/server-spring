@@ -98,6 +98,7 @@ public class SecurityConfig {
 
                         .requestMatchers("/admin/login"
                         ).permitAll()
+                        .requestMatchers("/admin/test-token").hasRole("ADMIN")
                 )
                 .addFilterBefore(corsFilter, UsernamePasswordAuthenticationFilter.class)
                 .with(new JwtSecurityConfig(jwtTokenProvider, redisUtil), Customizer.withDefaults())
