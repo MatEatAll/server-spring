@@ -37,7 +37,11 @@ public class JwtAuthenticationFilter extends GenericFilterBean {
         String requestURI = httpRequest.getRequestURI();
 
         //validateToken으로 토큰 유효성 검사
-        if (StringUtils.hasText(jwt) && jwtTokenProvider.validateToken(jwt)) {
+        ErrorStatus tokenError = StringUtils.hasText(jwt) ? jwtTokenProvider.getTokenError(jwt) : null;
+        if (tokenError != null) {
+            // 보호된 API면 JwtAuthenticationEntryPoint가 이 사유로 401 응답
+            request.setAttribute("exception", tokenError);
+        } else if (StringUtils.hasText(jwt)) {
             // Redis 에 해당 accessToken 이 블랙리스트로 등록되어 있는지 확인
             String isLogout = redisUtil.get(RedisKeyPrefix.LOGOUT.with(jwt));
 
