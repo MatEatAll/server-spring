@@ -1,0 +1,71 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 50MB
+      enabled: true
+  application:
+    name: backend
+  output:
+    ansi:
+      enabled: ALWAYS
+  datasource:
+    # 3. K8s 서비스 이름(mysql)을 기준으로 주입 (기본값 설정)
+    url: ${DB_URL:jdbc:mysql://mysql:3306/mateatall?useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD} # Secret 주입
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: ${JPA_SHOW_SQL:true}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000
+
+file:
+  review-upload:
+    # 1. 업로드 경로 환경변수 분리
+    path: ${REVIEW_UPLOAD_PATH}
+    base-url: ${REVIEW_IMAGE_BASE_URL:/api/reviews/images}
+    allowed-extensions: jpg, jpeg, png, gif, webp
+    max-file-size: 10485760
+  profile-upload:
+    # 1. 업로드 경로 환경변수 분리
+    path: ${PROFILE_UPLOAD_PATH}
+    base-url: ${PROFILE_IMAGE_BASE_URL:/api/user/profile-images}
+
+jwt:
+  access-token-expire-time: 2592000
+  refresh-token-expire-time: 5184000
+  secret: ${JWT_SECRET}
+
+social:
+  naver:
+    client-id: ${NAVER_CLIENT_ID}
+    client-secret: ${NAVER_CLIENT_SECRET}
+
+springdoc:
+  use-x-forwarded-prefix: false
+  use-fqn: true
+
+fcm:
+  # 2. Secret Volume 마운트 경로 고려 (컨테이너 내부 마운트 경로 지정)
+  account-file: ${FCM_ACCOUNT_FILE:file:/secrets/fcm/fcm.json}
+  topic: ${FCM_TOPIC:test}
+  project-id: ${FCM_PROJECT_ID:mateatall}
+
+redis:
+  ttl:
+    refresh-token-days: 60
+    public-key-mins: 2
+
+logging:
+  level:
+    org.springframework.security: ${LOG_LEVEL_SPRING:DEBUG}
+    com.eatall.backend: ${LOG_LEVEL_APP:DEBUG}
