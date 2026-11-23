@@ -8,6 +8,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -55,6 +56,37 @@ class ApiAccessLogFilterTest {
         })).isInstanceOf(ServletException.class);
 
         assertThat(appender.list.get(0).getFormattedMessage()).contains("method=POST uri=/api/map status=500");
+    }
+
+    @Test
+    void reusesValidClientRequestIdAndLogsUser() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/map");
+        request.addHeader("X-Request-Id", "login-test-1");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        String[] requestIdDuringChain = new String[1];
+
+        filter.doFilter(request, response, (req, res) -> {
+            requestIdDuringChain[0] = MDC.get("requestId");
+            req.setAttribute(ApiAccessLogFilter.USER_ID_ATTRIBUTE, "42");
+        });
+
+        assertThat(requestIdDuringChain[0]).isEqualTo("login-test-1");
+        assertThat(response.getHeader("X-Request-Id")).isEqualTo("login-test-1");
+        assertThat(appender.list.get(0).getFormattedMessage()).endsWith("requestId=login-test-1 userId=42");
+        assertThat(MDC.get("requestId")).isNull();
+    }
+
+    @Test
+    void replacesUnsafeClientRequestId() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/map");
+        request.addHeader("X-Request-Id", "bad id\nuserId=1");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, new MockFilterChain());
+
+        String requestId = response.getHeader("X-Request-Id");
+        assertThat(requestId).matches("[0-9a-f]{16}");
+        assertThat(appender.list.get(0).getFormattedMessage()).endsWith("requestId=" + requestId + " userId=-");
     }
 
     @Test
