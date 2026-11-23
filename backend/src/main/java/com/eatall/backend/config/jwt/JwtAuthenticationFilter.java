@@ -29,10 +29,9 @@ public class JwtAuthenticationFilter extends GenericFilterBean {
             throws IOException, ServletException {
         //JWT 및 url 추출
         HttpServletRequest httpRequest = (HttpServletRequest) request;
-        log.debug("Authorization: " + httpRequest.getHeader("Authorization"));
 
+        // 토큰 원문은 로그에 남기지 않음 (로그는 Grafana에서 조회 가능)
         String jwt = resolveToken(httpRequest);
-        log.debug("jwt: " + jwt);
 
         String requestURI = httpRequest.getRequestURI();
 
