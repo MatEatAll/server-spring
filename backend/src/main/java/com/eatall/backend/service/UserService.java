@@ -102,8 +102,7 @@ public class UserService {
                     .build();
 
             userRepository.save(newUser);
-            log.info("카카오 회원가입 성공 - userId: {}, email: {}, nickname: {}",
-                    newUser.getId(), newUser.getEmail(), newUser.getNickname());
+            log.info("카카오 회원가입 성공 - userId: {}", newUser.getId());
             return newUser;
         } else {
             return optionalUser.get();
@@ -128,8 +127,7 @@ public class UserService {
                     .build();
 
             userRepository.save(newUser);
-            log.info("네이버 회원가입 성공 - userId: {}, email: {}, nickname: {}",
-                    newUser.getId(), newUser.getEmail(), newUser.getNickname());
+            log.info("네이버 회원가입 성공 - userId: {}", newUser.getId());
             return newUser;
         } else {
             return optionalUser.get();

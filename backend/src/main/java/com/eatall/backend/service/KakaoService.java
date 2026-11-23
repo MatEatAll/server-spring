@@ -32,7 +32,8 @@ public class KakaoService {
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                     .retrieve()
                     .bodyToMono(String.class)
-                    .doOnSuccess(result -> log.info("카카오 API 호출 성공 - 응답: {}", result))
+                    // 응답에 이메일, 프로필 등 개인정보가 있어 본문은 로그에 남기지 않음
+                    .doOnSuccess(result -> log.info("카카오 사용자 정보 조회 성공"))
                     .block();
 
             return parseUserInfo(responseBody);
