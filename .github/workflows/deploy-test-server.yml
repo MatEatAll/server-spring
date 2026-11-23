@@ -1,0 +1,150 @@
+name: Deploy Test Server
+
+# develop에 머지되면 테스트 서버(mateatall.com)에 자동 배포합니다.
+#   1. bootJar 빌드
+#   2. 이미지를 shimhun/mateatall-backend-server:git-<커밋7자리> 로 빌드·푸시 (linux/amd64)
+#   3. server-k8s의 backend-deployment.yaml image를 "태그@digest"로 바꿔 main에 커밋
+#   4. Argo CD(mateatall 앱, 자동 Sync)가 바뀐 매니페스트를 클러스터에 반영
+#
+# 필요한 secrets
+#   DOCKERHUB_USERNAME   Docker Hub 사용자 이름 (shimhun)
+#   DOCKERHUB_TOKEN      Docker Hub Access Token (Read & Write)
+#   SERVER_K8S_DEPLOY_KEY  server-k8s 레포의 쓰기 권한 Deploy key (SSH 개인키)
+#
+# 수동 실행: Actions 탭 → Deploy Test Server → Run workflow (develop 최신 커밋으로 다시 배포)
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 배포는 한 번에 하나씩. 진행 중인 배포는 취소하지 않고 끝난 뒤 다음 것을 실행합니다.
+concurrency:
+  group: deploy-test-server
+  cancel-in-progress: false
+
+env:
+  JAVA_VERSION: "21"
+  PROJECT_DIR: backend
+  IMAGE: shimhun/mateatall-backend-server
+  K8S_REPO: MatEatAll/server-k8s
+  DEPLOY_FILE: apps/mateatall/backend/backend-deployment.yaml
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve image tag
+        id: meta
+        run: |
+          sha="$(git rev-parse --short=7 HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=git-$sha" >> "$GITHUB_OUTPUT"
+
+      # Dockerfile은 server-k8s/docker/backend/Dockerfile 하나만 씁니다 (로컬 scripts/build-push.sh와 같은 이미지)
+      - name: Checkout server-k8s
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ env.K8S_REPO }}
+          ref: main
+          path: server-k8s
+          ssh-key: ${{ secrets.SERVER_K8S_DEPLOY_KEY }}
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # 같은 태그는 덮어쓰지 않습니다. 이미 있으면(재실행 등) 빌드를 건너뛰고 기존 이미지의 digest를 씁니다.
+      - name: Check existing image
+        id: existing
+        run: |
+          if digest="$(docker buildx imagetools inspect "$IMAGE:${{ steps.meta.outputs.tag }}" --format '{{json .Manifest.Digest}}' 2>/dev/null | tr -d '"')" && [ -n "$digest" ]; then
+            echo "이미 푸시된 이미지가 있어 빌드를 건너뜁니다: $digest"
+            echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v5
+        if: steps.existing.outputs.digest == ''
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: Build bootJar
+        if: steps.existing.outputs.digest == ''
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew clean bootJar -x test
+
+      # 빌드 컨텍스트에는 bootJar와 Dockerfile만 둡니다 (Dockerfile은 컨텍스트 루트의 *SNAPSHOT.jar를 복사)
+      - name: Prepare build context
+        if: steps.existing.outputs.digest == ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/ctx"
+          jar="$(ls "$PROJECT_DIR"/build/libs/*SNAPSHOT.jar | grep -v -- '-plain.jar' | head -1)"
+          test -n "$jar" || { echo "::error::bootJar를 찾지 못했습니다."; exit 1; }
+          cp "$jar" "$RUNNER_TEMP/ctx/"
+          cp server-k8s/docker/backend/Dockerfile "$RUNNER_TEMP/ctx/Dockerfile"
+          ls -la "$RUNNER_TEMP/ctx"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.existing.outputs.digest == ''
+
+      - name: Build and push image
+        id: build
+        if: steps.existing.outputs.digest == ''
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ runner.temp }}/ctx
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Update server-k8s manifest
+        working-directory: server-k8s
+        env:
+          DIGEST: ${{ steps.build.outputs.digest || steps.existing.outputs.digest }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          test -n "$DIGEST" || { echo "::error::이미지 digest가 없습니다."; exit 1; }
+          export REF="$IMAGE:$TAG@$DIGEST"
+          perl -i -pe 's#^(\s*image:\s*)\Q$ENV{IMAGE}\E\S*#$1$ENV{REF}#' "$DEPLOY_FILE"
+          grep -nE '^\s*image:' "$DEPLOY_FILE"
+
+          if git diff --quiet; then
+            echo "매니페스트가 이미 $REF 입니다. 커밋할 내용이 없습니다."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore: backend 이미지 $TAG
+
+          server-spring ${{ github.sha }}
+          ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}"
+
+          # 그 사이 main에 다른 커밋이 들어왔으면 rebase 후 다시 푸시
+          for i in 1 2 3; do
+            git pull --rebase --quiet origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          echo "::error::server-k8s main 푸시에 실패했습니다."
+          exit 1
+
+      - name: Summary
+        run: |
+          {
+            echo "### 테스트 서버 배포"
+            echo "- 이미지: \`$IMAGE:${{ steps.meta.outputs.tag }}\`"
+            echo "- digest: \`${{ steps.build.outputs.digest || steps.existing.outputs.digest }}\`"
+            echo "- Argo CD가 server-k8s main을 감지해 자동으로 반영합니다 (보통 3분 이내)."
+          } >> "$GITHUB_STEP_SUMMARY"
