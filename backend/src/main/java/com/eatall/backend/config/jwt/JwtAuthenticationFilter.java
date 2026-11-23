@@ -2,6 +2,7 @@ package com.eatall.backend.config.jwt;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.config.redis.RedisKeyPrefix;
+import com.eatall.backend.config.logging.ApiAccessLogFilter;
 import com.eatall.backend.config.redis.RedisUtil;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -44,6 +45,7 @@ public class JwtAuthenticationFilter extends GenericFilterBean {
                 // 토큰에서 권한 추출하고, SecurityContext에 저장
                 Authentication authentication = jwtTokenProvider.getAuthentication(jwt);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
+                request.setAttribute(ApiAccessLogFilter.USER_ID_ATTRIBUTE, authentication.getName());
                 log.debug("Security Context에 '{}' 인증 정보를 저장했습니다, uri: {}", authentication.getName(), requestURI);
             } else {
                 log.debug("이미 로그아웃된 토큰입니다, uri: {}", requestURI);
