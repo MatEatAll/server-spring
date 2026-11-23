@@ -22,7 +22,7 @@ jobs:
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request == null
     steps:
       - name: Send Discord message
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
