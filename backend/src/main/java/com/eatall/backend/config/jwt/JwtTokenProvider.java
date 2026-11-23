@@ -1,5 +1,6 @@
 package com.eatall.backend.config.jwt;
 
+import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -101,24 +102,23 @@ public class JwtTokenProvider implements InitializingBean {
     // 토큰 정보를 검증하는 메서드
 
     public boolean validateToken(String token) {
+        return getTokenError(token) == null;
+    }
+
+    // Returns null for a valid token, otherwise the 401 reason to send back.
+    public ErrorStatus getTokenError(String token) {
         try {
             Jwts.parserBuilder()
                     .setSigningKey(key)
                     .build()
                     .parseClaimsJws(token);
-            return true;
-        } catch (SecurityException | MalformedJwtException e) {
-            log.info("잘못된 JWT 서명입니다.");
-            throw new RuntimeException("error", e);
+            return null;
         } catch (ExpiredJwtException e) {
             log.info("만료된 JWT 토큰입니다.");
-            throw new RuntimeException("error", e);
-        } catch (UnsupportedJwtException e) {
-            log.info("지원되지 않는 JWT 토큰입니다.");
-            throw new RuntimeException("error", e);
-        } catch (IllegalArgumentException e) {
-            log.info("JWT 토큰이 잘못되었습니다.");
-            throw new RuntimeException("error", e);
+            return ErrorStatus.TOKEN_EXPIRED;
+        } catch (JwtException | IllegalArgumentException e) {
+            log.info("유효하지 않은 JWT 토큰입니다: {}", e.getClass().getSimpleName());
+            return ErrorStatus.INVALID_TOKEN;
         }
     }
 
