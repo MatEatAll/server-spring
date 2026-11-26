@@ -3,6 +3,7 @@ package com.eatall.backend.config.jwt;
 
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
+import com.eatall.backend.config.metrics.ApiResultAttributes;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -36,6 +37,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
                 errorStatus.getMessage(),
                 null
         );
+        ApiResultAttributes.record(request, apiResponse.getCode(), apiResponse.getIsSuccess(), apiResponse.getMessage());
 
         response.getWriter().write(objectMapper.writeValueAsString(apiResponse));
     }
