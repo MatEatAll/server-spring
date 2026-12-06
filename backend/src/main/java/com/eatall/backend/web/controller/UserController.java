@@ -26,7 +26,7 @@ public class UserController {
     private final UserService userService;
     private final FileService fileService;
 
-    @Operation(summary = "인증처리", description = "이미 등록된 유저라면 로그인 처리, 등록되지 않은 유저라면 회원가입 처리를 합니다")
+    @Operation(summary = "인증처리", description = "이미 등록된 유저라면 로그인 처리, 등록되지 않은 유저라면 회원가입 처리를 합니다. 등록되지 않은 유저가 닉네임 없이 요청하면 USER404-1(가입되지 않은 회원)을 반환하며, 앱은 이 코드로 닉네임 입력 화면에 이동합니다.")
     @PostMapping("/authorize")
     public ApiResponse<?> processUser(
             @Valid @RequestBody UserRequestDTO.Authentication requestDto){

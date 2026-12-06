@@ -84,6 +84,9 @@ public class UserService {
         Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
 
         if (!optionalUser.isPresent()) {
+            // 신규 회원인데 닉네임이 없으면 가입을 시도하지 않고 정해진 코드로 알린다 (#151)
+            validateNicknameForSignUp(requestDto.getNickname());
+
             if (userRepository.existsByNickname(requestDto.getNickname())) {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
             }
@@ -114,6 +117,9 @@ public class UserService {
         Optional<User> optionalUser = userRepository.findByEmail(userInfo.getEmail());
 
         if (!optionalUser.isPresent()) {
+            // 신규 회원인데 닉네임이 없으면 가입을 시도하지 않고 정해진 코드로 알린다 (#151)
+            validateNicknameForSignUp(requestDto.getNickname());
+
             if (userRepository.existsByNickname(requestDto.getNickname())) {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
             }
@@ -131,6 +137,16 @@ public class UserService {
             return newUser;
         } else {
             return optionalUser.get();
+        }
+    }
+
+    /**
+     * 가입되지 않은 소셜 계정은 닉네임이 있어야 회원가입할 수 있다.
+     * 앱은 USER404-1을 받으면 닉네임 입력(회원가입) 화면으로 이동한다.
+     */
+    private void validateNicknameForSignUp(String nickname) {
+        if (nickname == null || nickname.isBlank()) {
+            throw new UserExceptionHandler(ErrorStatus.USER_NOT_REGISTERED);
         }
     }
 

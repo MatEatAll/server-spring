@@ -13,6 +13,7 @@ import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.socialdto.response.KakaoUserInfoDTO;
+import com.eatall.backend.web.dto.socialdto.response.NaverUserInfoDTO;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import org.junit.jupiter.api.Assertions;
@@ -333,5 +334,64 @@ class 회원_테스트 {
 
         Assertions.assertEquals(ErrorStatus.USER_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
         verify(userRepository, never()).delete(any());
+    }
+
+    // ===== #151 가입되지 않은 회원이 닉네임 없이 로그인하면 USER404-1 =====
+
+    @DisplayName("가입되지 않은 카카오 계정이 닉네임 없이 로그인하면 저장하지 않고 USER404-1을 반환한다")
+    @Test
+    void 카카오_미가입_닉네임없음_USER404_1() {
+        UserRequestDTO.Authentication request = UserRequestDTO.Authentication.builder()
+                .socialAccessToken("kakao-token")
+                .socialType(SocialType.KAKAO)
+                .build();
+        given(kakaoService.getUserInfo("kakao-token"))
+                .willReturn(KakaoUserInfoDTO.builder().email("new@example.com").defaultProfileImage(true).build());
+        given(userRepository.findByEmail("new@example.com")).willReturn(Optional.empty());
+
+        UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class,
+                () -> userService.processUser(request));
+
+        Assertions.assertEquals(ErrorStatus.USER_NOT_REGISTERED.getReason().getCode(), exception.getErrorReason().getCode());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @DisplayName("가입되지 않은 네이버 계정이 빈 닉네임으로 로그인하면 USER404-1을 반환한다")
+    @Test
+    void 네이버_미가입_닉네임없음_USER404_1() {
+        UserRequestDTO.Authentication request = UserRequestDTO.Authentication.builder()
+                .socialAccessToken("naver-token")
+                .nickname("  ")
+                .socialType(SocialType.NAVER)
+                .build();
+        given(naverLoginService.getUserInfo("naver-token"))
+                .willReturn(NaverUserInfoDTO.builder().email("new@example.com").build());
+        given(userRepository.findByEmail("new@example.com")).willReturn(Optional.empty());
+
+        UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class,
+                () -> userService.processUser(request));
+
+        Assertions.assertEquals(ErrorStatus.USER_NOT_REGISTERED.getReason().getCode(), exception.getErrorReason().getCode());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @DisplayName("이미 가입한 회원은 닉네임 없이도 그대로 로그인된다")
+    @Test
+    void 기존_회원_닉네임없이_로그인() {
+        UserRequestDTO.Authentication request = UserRequestDTO.Authentication.builder()
+                .socialAccessToken("kakao-token")
+                .socialType(SocialType.KAKAO)
+                .build();
+        given(kakaoService.getUserInfo("kakao-token"))
+                .willReturn(KakaoUserInfoDTO.builder().email("test@example.com").build());
+        given(userRepository.findByEmail("test@example.com")).willReturn(Optional.of(testUser));
+        given(jwtTokenProvider.generateToken(any(Long.class), any()))
+                .willReturn(JwtToken.builder().accessToken("access").refreshToken("refresh").build());
+        given(redisTtlProperties.getRefreshTokenDays()).willReturn(7L);
+
+        UserResponseDTO.Authorization response = userService.processUser(request);
+
+        Assertions.assertEquals("access", response.getAccessToken());
+        verify(userRepository, never()).save(any(User.class));
     }
 }
