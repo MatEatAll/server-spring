@@ -22,6 +22,13 @@ import java.io.IOException;
 @Slf4j
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends GenericFilterBean {
+    /**
+     * 헤더의 토큰을 쓸 수 없을 때(형식 오류·서명 불일치·만료·로그아웃) 그 사유(ErrorStatus)를 담는 요청 속성.
+     * JwtAuthenticationEntryPoint가 이 값으로 401 본문 code를 정하고,
+     * SecurityConfig는 이 값이 있으면 permitAll 경로 일부도 401로 막는다(#132).
+     */
+    public static final String TOKEN_ERROR_ATTRIBUTE = "exception";
+
     private final JwtTokenProvider jwtTokenProvider;
     private final RedisUtil redisUtil;
 
@@ -40,7 +47,7 @@ public class JwtAuthenticationFilter extends GenericFilterBean {
         ErrorStatus tokenError = StringUtils.hasText(jwt) ? jwtTokenProvider.getTokenError(jwt) : null;
         if (tokenError != null) {
             // 보호된 API면 JwtAuthenticationEntryPoint가 이 사유로 401 응답
-            request.setAttribute("exception", tokenError);
+            request.setAttribute(TOKEN_ERROR_ATTRIBUTE, tokenError);
         } else if (StringUtils.hasText(jwt)) {
             // Redis 에 해당 accessToken 이 블랙리스트로 등록되어 있는지 확인
             String isLogout = redisUtil.get(RedisKeyPrefix.LOGOUT.with(jwt));
@@ -53,7 +60,7 @@ public class JwtAuthenticationFilter extends GenericFilterBean {
                 log.debug("Security Context에 '{}' 인증 정보를 저장했습니다, uri: {}", authentication.getName(), requestURI);
             } else {
                 log.debug("이미 로그아웃된 토큰입니다, uri: {}", requestURI);
-                request.setAttribute("exception", ErrorStatus.ALREADY_LOGGED_OUT);
+                request.setAttribute(TOKEN_ERROR_ATTRIBUTE, ErrorStatus.ALREADY_LOGGED_OUT);
             }
         }else{
             log.debug("유효한 JWT 토큰이 없습니다, uri: {}", requestURI);

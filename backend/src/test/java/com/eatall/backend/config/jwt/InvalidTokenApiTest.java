@@ -99,6 +99,101 @@ class InvalidTokenApiTest {
                 .andExpect(jsonPath("$.code").value("TOKEN400-1"));
     }
 
+    // ---- #132: 토큰 없이 허용된 경로(/api/map/**, /api/markers/**)와 로그인 필요 API의 401 ----
+
+    private static final String MAP_LIST_API = "/api/map";                       // 로그인 필요(토큰 없으면 USER400-4)
+    private static final String PUBLIC_MARKER_API = "/api/markers/map/999999/duplicate-check"; // 로그인 없이 쓰는 조회
+
+    @Test
+    @DisplayName("#132 토큰 없이 허용된 경로도 형식이 잘못된 토큰이면 401 TOKEN401-3")
+    void permitAllPathRejectsMalformedToken() throws Exception {
+        mockMvc.perform(get(MAP_LIST_API).header("Authorization", "Bearer invalid.token.value"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("TOKEN401-3"))
+                .andExpect(jsonPath("$.message").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("#132 토큰 없이 허용된 경로도 다른 키로 서명된 토큰이면 401 TOKEN401-3")
+    void permitAllPathRejectsForgedToken() throws Exception {
+        String forged = Jwts.builder()
+                .setSubject("1")
+                .claim("auth", "ROLE_USER")
+                .setExpiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.secretKeyFor(SignatureAlgorithm.HS512), SignatureAlgorithm.HS512)
+                .compact();
+
+        mockMvc.perform(get(PUBLIC_MARKER_API).param("roadAddress", "서울시 어딘가")
+                        .header("Authorization", "Bearer " + forged))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("TOKEN401-3"));
+    }
+
+    @Test
+    @DisplayName("#132 토큰 없이 허용된 경로도 만료된 토큰이면 401 TOKEN401-2")
+    void permitAllPathRejectsExpiredToken() throws Exception {
+        mockMvc.perform(get(MAP_LIST_API).header("Authorization", "Bearer " + buildExpiredToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("TOKEN401-2"));
+
+        mockMvc.perform(get(PUBLIC_MARKER_API).param("roadAddress", "서울시 어딘가")
+                        .header("Authorization", "Bearer " + buildExpiredToken()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("TOKEN401-2"));
+    }
+
+    @Test
+    @DisplayName("#132 로그인이 필요한 API에 토큰 없이 요청하면 401, 본문 code는 USER400-4 그대로")
+    void loginRequiredApiWithoutTokenIs401WithSameCode() throws Exception {
+        mockMvc.perform(get(MAP_LIST_API))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("USER400-4"))
+                .andExpect(jsonPath("$.message").value("인증되지 않은 유저입니다."));
+    }
+
+    @Test
+    @DisplayName("#132 로그인 없이 쓰는 조회 API는 토큰이 없으면 지금처럼 200")
+    void publicApiWithoutTokenUnchanged() throws Exception {
+        mockMvc.perform(get(PUBLIC_MARKER_API).param("roadAddress", "서울시 어딘가"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.result").value(false));
+    }
+
+    @Test
+    @DisplayName("#132 토큰 없이 허용된 경로도 유효한 토큰이면 인증을 통과한다")
+    void permitAllPathAcceptsValidToken() throws Exception {
+        String token = jwtTokenProvider.generateToken(1L, List.of("ROLE_USER")).getAccessToken();
+        int code = mockMvc.perform(get(MAP_LIST_API).header("Authorization", "Bearer " + token))
+                .andReturn().getResponse().getStatus();
+        org.assertj.core.api.Assertions.assertThat(code).isNotIn(401, 403, 500);
+    }
+
+    @Test
+    @DisplayName("#132 만료된 액세스 토큰이 헤더에 있어도 토큰 재발급은 막히지 않는다")
+    void refreshNotBlockedByExpiredAccessTokenHeader() throws Exception {
+        mockMvc.perform(post("/api/token/refresh")
+                        .header("Authorization", "Bearer " + buildExpiredToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"" + buildExpiredToken() + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(false))
+                .andExpect(jsonPath("$.code").value("TOKEN400-1"));
+    }
+
+    @Test
+    @DisplayName("#132 만료된 토큰이 헤더에 있어도 닉네임 중복 확인(회원가입)은 그대로 동작한다")
+    void signupPathNotBlockedByExpiredToken() throws Exception {
+        mockMvc.perform(get("/api/user/verification").param("nickname", "issue132-unused-nickname")
+                        .header("Authorization", "Bearer " + buildExpiredToken()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true));
+    }
+
     private String buildExpiredToken() {
         return Jwts.builder()
                 .setSubject("1")

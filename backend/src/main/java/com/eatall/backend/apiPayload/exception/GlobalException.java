@@ -3,6 +3,7 @@ package com.eatall.backend.apiPayload.exception;
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.*;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,8 +32,13 @@ public class GlobalException {
     }
 
     @ExceptionHandler(UserExceptionHandler.class)
-    public ApiResponse<ErrorStatus> handleUserException(UserExceptionHandler handler) {
-        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    public ApiResponse<ErrorStatus> handleUserException(UserExceptionHandler handler, HttpServletResponse response) {
+        String code = handler.getErrorReason().getCode();
+        // 로그인이 필요한 API에 인증 없이 들어온 경우: 본문 code(USER400-4)는 그대로 두고 HTTP 상태만 401 (#132)
+        if (ErrorStatus.USER_NOT_AUTHORIZED.getCode().equals(code)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        }
+        return ApiResponse.onFailure(code, handler.getMessage(), null);
     }
 
     @ExceptionHandler(AuthorityExceptionHandler.class)

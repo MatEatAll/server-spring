@@ -11,10 +11,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -41,16 +43,20 @@ class ApiResultMetricsApiTest {
     @Test
     @DisplayName("HTTP 200으로 나간 비즈니스 실패도 api_success=false로 남는다")
     void businessFailureWithHttp200() throws Exception {
-        mockMvc.perform(get("/api/map")
+        // #132 이후 토큰 없는 GET /api/map(USER400-4)은 HTTP 401이므로,
+        // HTTP 200 비즈니스 실패 예로 잘못된 refresh token 재발급(TOKEN400-1)을 쓴다
+        mockMvc.perform(post("/api/token/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"refreshToken\":\"abc.def.ghi\"}")
                         .header("X-Platform", "Android")
                         .header("X-App-Version", "2.0.1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value("USER400-4"));
+                .andExpect(jsonPath("$.code").value("TOKEN400-1"));
 
         Timer timer = meterRegistry.find("http.server.requests")
-                .tag("uri", "/api/map")
+                .tag("uri", "/api/token/refresh")
                 .tag("status", "200")
-                .tag("api_code", "USER400-4")
+                .tag("api_code", "TOKEN400-1")
                 .tag("api_success", "false")
                 .tag("platform", "android")
                 .tag("app_version", "2.0.1")
