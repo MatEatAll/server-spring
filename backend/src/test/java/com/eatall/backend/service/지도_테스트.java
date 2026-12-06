@@ -2,12 +2,15 @@ package com.eatall.backend.service;
 
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.MapExceptionHandler;
+import com.eatall.backend.apiPayload.exception.handler.MapInvitationExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.MapParticipationExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.*;
+import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.repository.MapInvitationRepository;
 import com.eatall.backend.repository.MapParticipationRepository;
 import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.UserRepository;
@@ -21,6 +24,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,6 +39,7 @@ import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -55,6 +60,9 @@ class 지도_테스트 {
 
     @Mock
     private MapParticipationRepository mapParticipationRepository;
+
+    @Mock
+    private MapInvitationRepository mapInvitationRepository;
 
     private User normalUser;
 
@@ -327,5 +335,125 @@ class 지도_테스트 {
                 () -> mapService.updateMembersAuthority(mapId, requestDto));
 
         Assertions.assertEquals(ErrorStatus.MAP_NOT_OWNER.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+
+    // ===== #166 참여 요청·초대 수락 =====
+
+    private static final Long INVITATION_ID = 10L;
+    private static final Long MAP_ID = 100L;
+
+    private User userOf(Long id, String nickname) {
+        return User.builder().id(id).nickname(nickname).email(nickname + "@test.com").roleName(RoleType.ROLE_USER).build();
+    }
+
+    private Map mapWithDefaultAuthority(MapAuthority defaultAuthority) {
+        return Map.builder().id(MAP_ID).title("지도").description("설명").default_authority(defaultAuthority).build();
+    }
+
+    private MapInvitation pendingInvitation(Map map, User sender, User receiver) {
+        return MapInvitation.builder()
+                .id(INVITATION_ID)
+                .map(map)
+                .sender(sender)
+                .receiver(receiver)
+                .status(InvitationStatus.PENDING)
+                .build();
+    }
+
+    private MapParticipation ownerParticipation(Map map, User owner) {
+        return MapParticipation.builder().map(map).user(owner).authority(MapAuthority.ALL).role(MapRole.OWNER).build();
+    }
+
+    @DisplayName("소유자가 참여 요청을 수락하면 요청을 보낸 사용자가 지도 기본 권한의 MEMBER로 추가된다")
+    @Test
+    void 참여요청_소유자_수락_요청자_참여_테스트() {
+        User owner = userOf(1L, "owner");
+        User requester = userOf(2L, "requester");
+        Map map = mapWithDefaultAuthority(MapAuthority.EDIT);
+        // POST /api/map/{mapId}/share 가 만드는 행: 보낸 사람=요청자, 받는 사람=소유자
+        MapInvitation joinRequest = pendingInvitation(map, requester, owner);
+        setAuthenticatedUserId(owner.getId());
+
+        given(userRepository.findById(owner.getId())).willReturn(Optional.of(owner));
+        given(mapInvitationRepository.findByIdAndReceiverId(INVITATION_ID, owner.getId())).willReturn(Optional.of(joinRequest));
+        given(mapParticipationRepository.findByMapIdAndRole(MAP_ID, MapRole.OWNER)).willReturn(Optional.of(ownerParticipation(map, owner)));
+        given(mapParticipationRepository.existsByMapIdAndUserId(MAP_ID, requester.getId())).willReturn(false);
+        // 실제 DB 상태: 소유자는 이미 참여자다 (수정 전 코드는 이 값을 보고 MAP_PARTICIPATION_ALREADY_EXISTS로 실패)
+        lenient().when(mapParticipationRepository.existsByMapIdAndUserId(MAP_ID, owner.getId())).thenReturn(true);
+
+        mapService.acceptInvitation(INVITATION_ID);
+
+        ArgumentCaptor<MapParticipation> captor = ArgumentCaptor.forClass(MapParticipation.class);
+        verify(mapParticipationRepository, times(1)).save(captor.capture());
+        MapParticipation saved = captor.getValue();
+        Assertions.assertEquals(requester.getId(), saved.getUser().getId());
+        Assertions.assertEquals(MapAuthority.EDIT, saved.getAuthority());
+        Assertions.assertEquals(MapRole.MEMBER, saved.getRole());
+        Assertions.assertEquals(InvitationStatus.ACCEPTED, joinRequest.getStatus());
+    }
+
+    @DisplayName("초대받은 사람이 초대를 수락하면 본인이 지도 기본 권한의 MEMBER로 추가된다")
+    @Test
+    void 초대_초대받은사람_수락_참여_테스트() {
+        User owner = userOf(1L, "owner");
+        User invitee = userOf(2L, "invitee");
+        Map map = mapWithDefaultAuthority(MapAuthority.READ);
+        // POST /api/map/{mapId}/invitation 이 만드는 행: 보낸 사람=소유자, 받는 사람=초대받은 사람
+        MapInvitation invitation = pendingInvitation(map, owner, invitee);
+        setAuthenticatedUserId(invitee.getId());
+
+        given(userRepository.findById(invitee.getId())).willReturn(Optional.of(invitee));
+        given(mapInvitationRepository.findByIdAndReceiverId(INVITATION_ID, invitee.getId())).willReturn(Optional.of(invitation));
+        given(mapParticipationRepository.findByMapIdAndRole(MAP_ID, MapRole.OWNER)).willReturn(Optional.of(ownerParticipation(map, owner)));
+        given(mapParticipationRepository.existsByMapIdAndUserId(MAP_ID, invitee.getId())).willReturn(false);
+
+        mapService.acceptInvitation(INVITATION_ID);
+
+        ArgumentCaptor<MapParticipation> captor = ArgumentCaptor.forClass(MapParticipation.class);
+        verify(mapParticipationRepository, times(1)).save(captor.capture());
+        MapParticipation saved = captor.getValue();
+        Assertions.assertEquals(invitee.getId(), saved.getUser().getId());
+        // 수정 전 코드는 authority를 넣지 않아 null (NOT NULL 컬럼이라 실제 DB에서는 저장 실패)
+        Assertions.assertEquals(MapAuthority.READ, saved.getAuthority());
+        Assertions.assertEquals(MapRole.MEMBER, saved.getRole());
+        Assertions.assertEquals(InvitationStatus.ACCEPTED, invitation.getStatus());
+    }
+
+    @DisplayName("받는 사람이 아닌 사용자는 남의 참여 요청을 수락할 수 없다 (MAP_INVITATION_NOT_EXISTS)")
+    @Test
+    void 참여요청_제3자_수락_거절_테스트() {
+        User stranger = userOf(3L, "stranger");
+        setAuthenticatedUserId(stranger.getId());
+
+        given(userRepository.findById(stranger.getId())).willReturn(Optional.of(stranger));
+        given(mapInvitationRepository.findByIdAndReceiverId(INVITATION_ID, stranger.getId())).willReturn(Optional.empty());
+
+        MapInvitationExceptionHandler exception = Assertions.assertThrows(MapInvitationExceptionHandler.class,
+                () -> mapService.acceptInvitation(INVITATION_ID));
+
+        Assertions.assertEquals(ErrorStatus.MAP_INVITATION_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
+        verify(mapParticipationRepository, never()).save(any());
+    }
+
+    @DisplayName("요청자가 이미 지도에 참여 중이면 참여 요청 수락은 MAP_PARTICIPATION_ALREADY_EXISTS로 거절되고 요청은 대기 상태로 남는다")
+    @Test
+    void 참여요청_요청자_이미참여_예외_테스트() {
+        User owner = userOf(1L, "owner");
+        User requester = userOf(2L, "requester");
+        Map map = mapWithDefaultAuthority(MapAuthority.EDIT);
+        MapInvitation joinRequest = pendingInvitation(map, requester, owner);
+        setAuthenticatedUserId(owner.getId());
+
+        given(userRepository.findById(owner.getId())).willReturn(Optional.of(owner));
+        given(mapInvitationRepository.findByIdAndReceiverId(INVITATION_ID, owner.getId())).willReturn(Optional.of(joinRequest));
+        given(mapParticipationRepository.findByMapIdAndRole(MAP_ID, MapRole.OWNER)).willReturn(Optional.of(ownerParticipation(map, owner)));
+        given(mapParticipationRepository.existsByMapIdAndUserId(MAP_ID, requester.getId())).willReturn(true);
+
+        MapParticipationExceptionHandler exception = Assertions.assertThrows(MapParticipationExceptionHandler.class,
+                () -> mapService.acceptInvitation(INVITATION_ID));
+
+        Assertions.assertEquals(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
+        Assertions.assertEquals(InvitationStatus.PENDING, joinRequest.getStatus());
+        verify(mapParticipationRepository, never()).save(any());
     }
 }
