@@ -1,0 +1,193 @@
+name: Agent - PM Triage
+
+# 모바일팀 이슈를 PM 에이전트(Claude Code, 구독 토큰)가 접수·분류·하달합니다.
+#   1. triage (읽기 권한만): 이슈·코멘트 수집 → Claude Code가 지정 스키마로 분류 결과 JSON 출력
+#      → 원래 스키마로 다시 검증 → plan(라벨·코멘트) 생성. 실패하면 agent:hold 계획
+#   2. apply (이슈 쓰기 권한): plan대로 라벨을 바꾸고 결과 코멘트를 남김
+#
+# 안전장치
+#   - vars.AGENTS_ENABLED 가 'true'일 때만 실행 (킬 스위치)
+#   - 조직 멤버·Owner·Collaborator, 또는 vars.AGENT_TRUSTED_USERS(쉼표 구분, 공백 없이)에 있는
+#     사용자가 쓴 이슈/코멘트만 처리. 그 외 작성자의 새 이슈는 agent:skip
+#   - 에이전트는 읽기 전용 토큰으로 실행되고 도구를 쓰지 않음. GitHub 변경은 apply 잡만 수행
+#   - GITHUB_TOKEN으로 만든 라벨·코멘트는 새 워크플로를 트리거하지 않으므로 무한 반복이 생기지 않음
+#
+# 필요한 설정
+#   secrets.CLAUDE_CODE_OAUTH_TOKEN   로컬에서 `claude setup-token`으로 발급 (Claude 구독 사용량으로 동작)
+#   vars.AGENTS_ENABLED = true
+#   vars.AGENT_TRUSTED_USERS  예: Yoon-Min  (조직 멤버가 아닌 팀원)
+#
+# 수동 실행: Actions → Agent - PM Triage → Run workflow → 이슈 번호 입력 (기존 이슈 재분류용)
+on:
+  issues:
+    types: [opened, reopened, edited]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 분류할 이슈 번호
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-pm-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: true
+
+jobs:
+  external:
+    # 신뢰 목록에 없는 작성자의 새 이슈는 자동 처리하지 않고 표시만 해 둡니다.
+    if: >-
+      vars.AGENTS_ENABLED == 'true' &&
+      github.event_name == 'issues' && github.event.action == 'opened' &&
+      !contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) &&
+      !contains(format(',{0},', vars.AGENT_TRUSTED_USERS), format(',{0},', github.event.issue.user.login))
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            await github.rest.issues.addLabels({
+              ...context.repo, issue_number: context.payload.issue.number, labels: ["agent:skip"],
+            });
+
+  triage:
+    if: >-
+      vars.AGENTS_ENABLED == 'true' && (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event_name == 'issues' &&
+          (
+            contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+            contains(format(',{0},', vars.AGENT_TRUSTED_USERS), format(',{0},', github.event.issue.user.login))
+          ) &&
+          (github.event.action != 'edited' || contains(github.event.issue.labels.*.name, 'agent:needs-info'))
+        ) ||
+        (
+          github.event_name == 'issue_comment' &&
+          github.event.issue.pull_request == null &&
+          github.event.comment.user.type != 'Bot' &&
+          contains(github.event.issue.labels.*.name, 'agent:needs-info') &&
+          (
+            contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) ||
+            contains(format(',{0},', vars.AGENT_TRUSTED_USERS), format(',{0},', github.event.comment.user.login))
+          )
+        )
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      issue_number: ${{ steps.plan.outputs.issue_number }}
+    env:
+      ISSUE_NUMBER: ${{ github.event.issue.number || inputs.issue_number }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install "jsonschema>=4.21"
+
+      - name: Collect issue
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require("fs");
+            const issue_number = Number(process.env.ISSUE_NUMBER);
+            const { data: issue } = await github.rest.issues.get({ ...context.repo, issue_number });
+            if (issue.pull_request) { core.setFailed("PR은 처리하지 않습니다"); return; }
+            const comments = await github.paginate(github.rest.issues.listComments,
+              { ...context.repo, issue_number, per_page: 100 });
+            const open = await github.paginate(github.rest.issues.listForRepo,
+              { ...context.repo, state: "open", per_page: 100 });
+            fs.writeFileSync("issue.json", JSON.stringify({
+              number: issue.number,
+              title: issue.title,
+              body: issue.body || "",
+              author: issue.user.login,
+              author_association: issue.author_association,
+              labels: issue.labels.map((l) => (typeof l === "string" ? l : l.name)),
+              comments: comments.slice(-30).map((c) => ({
+                author: c.user.login, author_association: c.author_association,
+                body: c.body || "", created_at: c.created_at,
+              })),
+              open_issues: open.filter((i) => !i.pull_request).slice(0, 100)
+                .map((i) => ({ number: i.number, title: i.title })),
+            }));
+
+      - name: Build prompt
+        id: prompt
+        run: |
+          python .github/scripts/agents/run_pm.py prompt --issue issue.json --out prompt.txt --schema-out schema.json
+          d="EOF_$(openssl rand -hex 16)"
+          { echo "prompt<<$d"; cat prompt.txt; echo; echo "$d"; } >> "$GITHUB_OUTPUT"
+          { echo "schema<<$d"; cat schema.json; echo; echo "$d"; } >> "$GITHUB_OUTPUT"
+
+      - name: Run PM agent
+        id: pm
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: ${{ steps.prompt.outputs.prompt }}
+          claude_args: >-
+            --model ${{ vars.PM_MODEL || 'claude-sonnet-5-5' }}
+            --max-turns 3
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+
+      - name: Validate and plan
+        id: plan
+        if: always() && steps.prompt.outcome == 'success'
+        env:
+          STRUCTURED_OUTPUT: ${{ steps.pm.outputs.structured_output }}
+        run: |
+          printf '%s' "$STRUCTURED_OUTPUT" > decision.json
+          python .github/scripts/agents/run_pm.py plan --issue issue.json --decision decision.json --out plan.json || true
+          d="EOF_$(openssl rand -hex 16)"
+          { echo "plan<<$d"; cat plan.json; echo; echo "$d"; } >> "$GITHUB_OUTPUT"
+          echo "issue_number=$ISSUE_NUMBER" >> "$GITHUB_OUTPUT"
+
+  apply:
+    needs: triage
+    if: always() && needs.triage.outputs.plan != ''
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Apply plan
+        uses: actions/github-script@v9
+        env:
+          PLAN: ${{ needs.triage.outputs.plan }}
+          ISSUE_NUMBER: ${{ needs.triage.outputs.issue_number }}
+        with:
+          script: |
+            const plan = JSON.parse(process.env.PLAN);
+            const issue_number = Number(process.env.ISSUE_NUMBER);
+            for (const name of plan.remove_labels) {
+              try {
+                await github.rest.issues.removeLabel({ ...context.repo, issue_number, name });
+              } catch (e) { if (e.status !== 404) throw e; }
+            }
+            if (plan.add_labels.length) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number, labels: plan.add_labels });
+            }
+            await github.rest.issues.createComment({ ...context.repo, issue_number, body: plan.comment });
+            const d = plan.decision;
+            await core.summary
+              .addHeading(`#${issue_number} PM ${plan.ok ? "분류 완료" : "실패 → agent:hold"}`)
+              .addRaw(d ? `${d.category} · ${d.priority} · ${d.route}\n\n${d.summary}` : "자동 분류 실패")
+              .write();

@@ -1,0 +1,39 @@
+name: Sync Labels
+
+# .github/labels.json 의 라벨을 저장소에 만들거나 색·설명을 맞춥니다. (목록에 없는 라벨은 지우지 않음)
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - ".github/labels.json"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const fs = require("fs");
+            const wanted = JSON.parse(fs.readFileSync(".github/labels.json", "utf8"));
+            const existing = await github.paginate(github.rest.issues.listLabelsForRepo,
+              { ...context.repo, per_page: 100 });
+            const byName = new Map(existing.map((l) => [l.name.toLowerCase(), l]));
+            for (const l of wanted) {
+              const cur = byName.get(l.name.toLowerCase());
+              if (!cur) {
+                await github.rest.issues.createLabel({ ...context.repo, ...l });
+                core.info(`created ${l.name}`);
+              } else if (cur.color !== l.color || (cur.description || "") !== l.description) {
+                await github.rest.issues.updateLabel({ ...context.repo, name: cur.name, color: l.color, description: l.description });
+                core.info(`updated ${l.name}`);
+              }
+            }

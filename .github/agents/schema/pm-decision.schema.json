@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pm-decision.schema.json",
+  "title": "PM 분류·하달 결과",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["issue", "category", "priority", "route", "summary", "reply_to_reporter"],
+  "properties": {
+    "issue": { "type": "integer", "minimum": 1 },
+    "category": {
+      "description": "이슈 유형",
+      "enum": ["bug", "feature", "maintenance", "question", "not_server", "duplicate"]
+    },
+    "priority": { "enum": ["high", "medium", "low"] },
+    "route": {
+      "description": "하달 대상. backend/docs는 자동 처리, 나머지는 대기 또는 종료",
+      "enum": ["backend", "docs", "needs_info", "design_review", "hold", "skip"]
+    },
+    "summary": {
+      "description": "모바일팀이 말한 문제를 서버 관점으로 다시 정리한 한두 문장",
+      "type": "string", "minLength": 5, "maxLength": 400
+    },
+    "reporter_info": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": { "type": ["string", "null"] },
+        "error": { "type": ["string", "null"] },
+        "app_version": { "type": ["string", "null"] },
+        "request_id": { "type": ["string", "null"] },
+        "repro": { "type": ["string", "null"] }
+      }
+    },
+    "done_when": {
+      "description": "완료 기준. QA가 이 목록으로 해결 여부를 판단",
+      "type": "array", "items": { "type": "string", "minLength": 3 }, "maxItems": 8
+    },
+    "constraints": {
+      "type": "array", "items": { "type": "string", "minLength": 3 }, "maxItems": 8
+    },
+    "hint": { "type": ["string", "null"], "maxLength": 300 },
+    "tasks": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "team", "goal", "depends_on"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[0-9]+-[0-9]+$" },
+          "team": { "enum": ["backend", "docs"] },
+          "goal": { "type": "string", "minLength": 5, "maxLength": 300 },
+          "depends_on": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "questions": {
+      "description": "route가 needs_info일 때 작성자에게 물을 질문",
+      "type": "array", "items": { "type": "string", "minLength": 5 }, "maxItems": 3
+    },
+    "duplicate_of": { "type": ["integer", "null"] },
+    "hold_reason": { "type": ["string", "null"], "maxLength": 300 },
+    "reply_to_reporter": {
+      "description": "이슈 작성자(모바일팀)에게 남길 한국어 코멘트",
+      "type": "string", "minLength": 5, "maxLength": 1500
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "route": { "enum": ["backend", "docs"] } } },
+      "then": {
+        "required": ["done_when", "tasks"],
+        "properties": {
+          "done_when": { "minItems": 1 },
+          "tasks": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "route": { "const": "needs_info" } } },
+      "then": { "required": ["questions"], "properties": { "questions": { "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "route": { "enum": ["hold", "design_review"] } } },
+      "then": { "required": ["hold_reason"], "properties": { "hold_reason": { "type": "string", "minLength": 5 } } }
+    },
+    {
+      "if": { "properties": { "category": { "const": "duplicate" } } },
+      "then": { "required": ["duplicate_of"], "properties": { "duplicate_of": { "type": "integer" } } }
+    }
+  ]
+}

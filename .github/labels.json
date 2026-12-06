@@ -1,0 +1,22 @@
+[
+  { "name": "bug", "color": "d73a4a", "description": "버그 (Jira Bug 연동)" },
+  { "name": "feature", "color": "0e8a16", "description": "기능 요청 (Jira Story 연동)" },
+  { "name": "maintenance", "color": "c5def5", "description": "유지보수 (Jira Task 연동)" },
+  { "name": "question", "color": "d876e3", "description": "문의·사용법" },
+
+  { "name": "priority:high", "color": "b60205", "description": "긴급: 장애, 보안, 로그인·결제 영향" },
+  { "name": "priority:medium", "color": "fbca04", "description": "보통" },
+  { "name": "priority:low", "color": "e4e669", "description": "낮음: 개선, 문의" },
+
+  { "name": "team:backend", "color": "1d76db", "description": "백엔드 개발팀 담당" },
+  { "name": "team:docs", "color": "5319e7", "description": "문서정리팀 담당" },
+
+  { "name": "agent:needs-info", "color": "fef2c0", "description": "PM이 이슈 작성자에게 정보 보완을 요청함" },
+  { "name": "agent:ready", "color": "0052cc", "description": "PM 하달 완료, 담당 팀 실행 대기" },
+  { "name": "agent:in-progress", "color": "006b75", "description": "담당 팀 에이전트 작업 중" },
+  { "name": "agent:qa", "color": "bfd4f2", "description": "QA팀 검증 중" },
+  { "name": "agent:done", "color": "0e8a16", "description": "자동 처리 완료" },
+  { "name": "agent:hold", "color": "b60205", "description": "사람 확인 필요 (보호 영역, 설계 검토, 오류)" },
+  { "name": "agent:skip", "color": "ededed", "description": "자동 처리 대상 아님 (서버 문제 아님, 중복, 외부 작성자)" },
+  { "name": "agent:design-review", "color": "f9d0c4", "description": "새 API·데이터 모델 등 설계 검토 필요" }
+]
