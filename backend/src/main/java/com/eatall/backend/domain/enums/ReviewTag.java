@@ -20,7 +20,35 @@ public enum ReviewTag {
         this.code = code;
     }
 
-    @JsonCreator
+    /**
+     * JSON 요청의 태그를 변환한다. 번호(1, "1")와 이름("UNCOMFORTABLE_SPACE")을 모두 받는다.
+     * 리뷰 등록은 번호, 수정 명세는 이름으로 되어 있어 둘 다 허용한다 (#155).
+     */
+    @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
+    public static ReviewTag from(Object value) {
+        if (value instanceof Number number) {
+            return fromCode(number.intValue());
+        }
+        if (value instanceof String text) {
+            return fromText(text);
+        }
+        throw new IllegalArgumentException("Invalid Review Tag: " + value);
+    }
+
+    /**
+     * 번호 문자열("1") 또는 이름("UNCOMFORTABLE_SPACE", 대소문자 무관)을 태그로 변환한다.
+     */
+    public static ReviewTag fromText(String text) {
+        String trimmed = text == null ? "" : text.trim();
+        if (trimmed.matches("\\d+")) {
+            return fromCode(Integer.parseInt(trimmed));
+        }
+        return Arrays.stream(ReviewTag.values())
+                .filter(v -> v.name().equalsIgnoreCase(trimmed))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Invalid Review Tag: " + text));
+    }
+
     public static ReviewTag fromCode(int code) {
         return Arrays.stream(ReviewTag.values())
                 .filter(v -> v.code == code)

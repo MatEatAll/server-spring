@@ -171,13 +171,10 @@ public class ReviewController {
         return tagStrings.stream()
                 .map(tagString -> {
                     try {
-                        int code = Integer.parseInt(tagString);
-                        return ReviewTag.fromCode(code);
-                    } catch (NumberFormatException e) {
-                        log.warn("[ReviewController - convertStringToTags] - 숫자가 아닌 태그: {}", tagString);
-                        return null;
+                        // 번호("1")와 이름("UNCOMFORTABLE_SPACE")을 모두 받는다 (#155)
+                        return ReviewTag.fromText(tagString);
                     } catch (IllegalArgumentException e) {
-                        log.warn("[ReviewController - convertStringToTags] - 유효하지 않은 태그 코드: {}", tagString);
+                        log.warn("[ReviewController - convertStringToTags] - 유효하지 않은 태그: {}", tagString);
                         return null;
                     }
                 })
