@@ -52,7 +52,7 @@ public class ReviewRequestDTO {
         @Schema(description = "싫어요 여부", example = "false")
         private Boolean disliked;
 
-        @Schema(description = "선택된 리뷰 태그들")
+        @Schema(description = "선택된 리뷰 태그들. 이름(UNCOMFORTABLE_SPACE)과 번호(1)를 모두 받습니다.")
         private List<ReviewTag> tags;
 
         @Schema(description = "리뷰 이미지 URL들")
