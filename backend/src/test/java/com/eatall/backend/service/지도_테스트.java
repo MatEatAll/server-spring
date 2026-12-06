@@ -13,6 +13,8 @@ import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -27,13 +29,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -327,5 +332,120 @@ class 지도_테스트 {
                 () -> mapService.updateMembersAuthority(mapId, requestDto));
 
         Assertions.assertEquals(ErrorStatus.MAP_NOT_OWNER.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+
+    private MapParticipation participationOf(Map map, User user, MapRole role, MapAuthority authority) {
+        return MapParticipation.builder()
+                .map(map)
+                .user(user)
+                .authority(authority)
+                .role(role)
+                .build();
+    }
+
+    private Map mapOf(Long mapId, String title) {
+        Map map = Map.builder().id(mapId).title(title).build();
+        // 지도 목록 응답은 생성일(yyyy.MM.dd)을 포맷하므로 감사 필드를 직접 채운다
+        ReflectionTestUtils.setField(map, "createdAt", LocalDateTime.of(2026, 12, 1, 10, 0));
+        return map;
+    }
+
+    @DisplayName("멤버 목록 조회 응답의 각 멤버에 authority가 담기고, 값이 없는 행은 null 그대로 둔다 (#137)")
+    @Test
+    void 멤버_목록_조회_권한_포함_테스트() {
+        Long mapId = 100L;
+        setAuthenticatedUserId(normalUser.getId());
+
+        Map map = mapOf(mapId, "지도");
+        User editor = User.builder().id(2L).nickname("editor").email("editor@test.com").roleName(RoleType.ROLE_USER).build();
+        User reader = User.builder().id(3L).nickname("reader").email("reader@test.com").roleName(RoleType.ROLE_USER).build();
+        User noAuthority = User.builder().id(4L).nickname("none").email("none@test.com").roleName(RoleType.ROLE_USER).build();
+
+        given(mapRepository.findById(mapId)).willReturn(Optional.of(map));
+        given(mapParticipationRepository.existsByMapIdAndUserId(mapId, normalUser.getId())).willReturn(true);
+        given(mapParticipationRepository.findAllByMapId(mapId)).willReturn(List.of(
+                participationOf(map, normalUser, MapRole.OWNER, MapAuthority.ALL),
+                participationOf(map, editor, MapRole.MEMBER, MapAuthority.EDIT),
+                participationOf(map, reader, MapRole.MEMBER, MapAuthority.READ),
+                participationOf(map, noAuthority, MapRole.MEMBER, null)
+        ));
+
+        MapResponseDTO.SearchMembers response = mapService.searchMembers(mapId);
+
+        Assertions.assertEquals(mapId, response.getMapId());
+        Assertions.assertEquals(4, response.getMembers().size());
+        Assertions.assertEquals(MapAuthority.ALL, response.getMembers().get(0).getAuthority());
+        Assertions.assertEquals(MapAuthority.EDIT, response.getMembers().get(1).getAuthority());
+        Assertions.assertEquals(MapAuthority.READ, response.getMembers().get(2).getAuthority());
+        Assertions.assertNull(response.getMembers().get(3).getAuthority());
+        // 기존 필드 유지
+        Assertions.assertEquals(2L, response.getMembers().get(1).getUserId());
+        Assertions.assertEquals("editor", response.getMembers().get(1).getNickname());
+        Assertions.assertNotNull(response.getMembers().get(1).getProfileImage());
+    }
+
+    @DisplayName("지도 목록 조회 응답의 각 지도에 로그인한 사용자의 권한(myAuthority)이 담기고, 지도마다 추가 조회를 하지 않는다 (#137)")
+    @Test
+    void 지도_목록_조회_내권한_포함_테스트() {
+        Long userId = normalUser.getId();
+        setAuthenticatedUserId(userId);
+
+        Map ownedMap = mapOf(10L, "내 지도");
+        Map joinedMap = mapOf(20L, "참여 지도");
+
+        given(mapParticipationRepository.findAllByUserId(userId)).willReturn(List.of(
+                participationOf(ownedMap, normalUser, MapRole.OWNER, MapAuthority.ALL),
+                participationOf(joinedMap, normalUser, MapRole.MEMBER, MapAuthority.READ)
+        ));
+        given(mapParticipationRepository.countMapStatsByMapIds(List.of(10L, 20L))).willReturn(List.of());
+
+        MapResponseDTO.SearchMaps response = mapService.searchMapList();
+
+        Assertions.assertEquals(2, response.getMaps().size());
+        MapResponseDTO.SearchMap owned = response.getMaps().get(0);
+        MapResponseDTO.SearchMap joined = response.getMaps().get(1);
+        Assertions.assertEquals(MapAuthority.ALL, owned.getMyAuthority());
+        Assertions.assertEquals(MapAuthority.READ, joined.getMyAuthority());
+        // 기존 필드 유지
+        Assertions.assertEquals(10L, owned.getMapId());
+        Assertions.assertTrue(owned.isHost());
+        Assertions.assertFalse(joined.isHost());
+        Assertions.assertEquals("2026.12.01", joined.getCreatedAt());
+
+        // 참여 행 목록 1회 + 집계 1회만. 지도별 참여 행 재조회 없음
+        verify(mapParticipationRepository, times(1)).findAllByUserId(userId);
+        verify(mapParticipationRepository, times(1)).countMapStatsByMapIds(any());
+        verify(mapParticipationRepository, never()).findByMapIdAndUserId(anyLong(), anyLong());
+        verify(mapParticipationRepository, never()).findAllByMapId(anyLong());
+    }
+
+    @DisplayName("멤버 목록·지도 목록 응답 JSON에 authority·myAuthority가 enum 이름 문자열로 나가고 기존 필드는 그대로다 (#137)")
+    @Test
+    void 멤버_권한_응답_JSON_필드_테스트() throws Exception {
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        MapResponseDTO.SearchMembers members = MapResponseDTO.SearchMembers.builder()
+                .mapId(100L)
+                .members(List.of(
+                        MapResponseDTO.SearchMember.builder().userId(2L).nickname("reader").authority(MapAuthority.READ).build(),
+                        MapResponseDTO.SearchMember.builder().userId(3L).nickname("none").build()
+                ))
+                .build();
+        JsonNode memberJson = objectMapper.readTree(objectMapper.writeValueAsString(members));
+        JsonNode reader = memberJson.get("members").get(0);
+        Assertions.assertEquals("READ", reader.get("authority").asText());
+        Assertions.assertTrue(reader.has("userId"));
+        Assertions.assertTrue(reader.has("nickname"));
+        Assertions.assertTrue(reader.has("profileImage"));
+        Assertions.assertTrue(memberJson.get("members").get(1).get("authority").isNull());
+
+        MapResponseDTO.SearchMap map = MapResponseDTO.SearchMap.builder()
+                .mapId(10L).title("지도").host(true).myAuthority(MapAuthority.EDIT).createdAt("2026.12.01").build();
+        JsonNode mapJson = objectMapper.readTree(objectMapper.writeValueAsString(map));
+        Assertions.assertEquals("EDIT", mapJson.get("myAuthority").asText());
+        for (String field : List.of("mapId", "title", "description", "nickname", "profileImage", "markerCount",
+                "participantCount", "groupCategory", "placeCategory", "host", "createdAt")) {
+            Assertions.assertTrue(mapJson.has(field), "기존 필드 누락: " + field);
+        }
     }
 }
