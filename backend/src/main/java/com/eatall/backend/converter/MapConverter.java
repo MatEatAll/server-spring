@@ -2,6 +2,7 @@ package com.eatall.backend.converter;
 
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.MapJoinRequestStatus;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
@@ -152,6 +153,44 @@ public class MapConverter {
                 .groupCategory(map.getGroup_category())
                 .createdAt(map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
                 )
+                .build();
+    }
+
+    /**
+     * 특정 소유자의 지도 단일 정보 DTO (#136)
+     */
+    public static MapResponseDTO.OwnerMap toOwnerMapDTO(
+            Map map,
+            long markerCount,
+            long participantCount,
+            boolean joined,
+            MapJoinRequestStatus requestStatus
+    ) {
+        return MapResponseDTO.OwnerMap.builder()
+                .mapId(map.getId())
+                .title(map.getTitle())
+                .description(map.getDescription())
+                .markerCount(markerCount)
+                .participantCount(participantCount)
+                .groupCategory(map.getGroup_category())
+                .placeCategory(map.getLocation_category())
+                .createdAt(map.getCreatedAt() == null
+                        ? null
+                        : map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd")))
+                .joined(joined)
+                .requestStatus(requestStatus)
+                .build();
+    }
+
+    /**
+     * 특정 소유자의 지도 목록 응답 DTO (#136)
+     */
+    public static MapResponseDTO.OwnerMaps toOwnerMapsDTO(User owner, List<MapResponseDTO.OwnerMap> maps) {
+        return MapResponseDTO.OwnerMaps.builder()
+                .ownerId(owner.getId())
+                .nickname(owner.getNickname())
+                .profileImage(UserConverter.toProfileImageInfo(owner))
+                .maps(maps)
                 .build();
     }
 }

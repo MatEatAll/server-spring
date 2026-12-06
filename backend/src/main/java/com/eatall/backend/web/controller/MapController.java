@@ -142,6 +142,18 @@ public class MapController {
     }
 
     @Operation(
+            summary = "특정 소유자의 지도 목록 조회",
+            description = "ownerId 사용자가 소유(OWNER)한 지도 목록을 최신 생성 순으로 조회합니다. 로그인한 사용자만 호출할 수 있습니다(비로그인 USER400-4). "
+                    + "각 지도에 조회자의 참여 여부(joined)와 조회자가 보낸 참여 요청 상태(requestStatus: NONE/PENDING/ACCEPTED/DECLINED)를 함께 돌려줍니다. "
+                    + "없는 사용자는 USER400-1, 소유한 지도가 없으면 빈 목록입니다."
+    )
+    @GetMapping("/owners/{ownerId}/maps")
+    public ApiResponse<MapResponseDTO.OwnerMaps> searchOwnerMaps(
+            @PathVariable Long ownerId){
+        return ApiResponse.onSuccess(mapService.searchOwnerMaps(ownerId));
+    }
+
+    @Operation(
             summary = "유저의 지도 목록 조회",
             description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다."
     )

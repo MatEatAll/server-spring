@@ -9,6 +9,7 @@ import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.InvitationStatus;
 import com.eatall.backend.domain.enums.MapAuthority;
+import com.eatall.backend.domain.enums.MapJoinRequestStatus;
 import com.eatall.backend.domain.enums.MapRole;
 import com.eatall.backend.domain.enums.NotificationType;
 import com.eatall.backend.domain.mapping.MapInvitation;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -325,6 +327,70 @@ public class MapService {
                 .collect(Collectors.toList());
 
         return MapResponseDTO.SearchMaps.builder().maps(maps).build();
+    }
+
+    /**
+     * 특정 소유자의 지도 목록 조회 (#136)
+     * ownerId가 OWNER인 지도만 최신 생성 순으로, 조회자의 참여 여부(joined)와 참여 요청 상태(requestStatus)를 함께 돌려준다.
+     * 지도 개수와 관계없이 소유 지도·집계·참여 여부·요청 상태를 각각 한 번씩 조회한다.
+     */
+    @Transactional(readOnly = true)
+    public MapResponseDTO.OwnerMaps searchOwnerMaps(Long ownerId) {
+        Long viewerId = AuthenticationUtil.getAuthenticatedUserId();
+
+        User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        List<Map> ownedMaps = mapRepository.findMapsByParticipantRoleLatestFirst(ownerId, MapRole.OWNER);
+        if (ownedMaps.isEmpty()) {
+            return MapConverter.toOwnerMapsDTO(owner, List.of());
+        }
+
+        List<Long> mapIds = ownedMaps.stream()
+                .map(Map::getId)
+                .toList();
+
+        // 지도별 (마커 수, 참여자 수)
+        java.util.Map<Long, MapParticipationRepository.MapStats> statsByMapId =
+                mapParticipationRepository.countMapStatsByMapIds(mapIds).stream()
+                        .collect(Collectors.toMap(
+                                MapParticipationRepository.MapStats::getMapId,
+                                it -> it,
+                                (a, b) -> a
+                        ));
+
+        // 조회자가 참여 중인 지도
+        Set<Long> joinedMapIds = mapParticipationRepository.findAllByUserIdAndMapIdIn(viewerId, mapIds).stream()
+                .map(mp -> mp.getMap().getId())
+                .collect(Collectors.toSet());
+
+        // 조회자 → 소유자 참여 요청 상태
+        java.util.Map<Long, InvitationStatus> requestStatusByMapId =
+                mapInvitationRepository.findAllBySenderIdAndReceiverIdAndMapIdIn(viewerId, ownerId, mapIds).stream()
+                        .collect(Collectors.toMap(
+                                invitation -> invitation.getMap().getId(),
+                                MapInvitation::getStatus,
+                                (a, b) -> a
+                        ));
+
+        List<MapResponseDTO.OwnerMap> maps = ownedMaps.stream()
+                .map(map -> {
+                    MapParticipationRepository.MapStats stats = statsByMapId.get(map.getId());
+                    long markerCount = (stats != null) ? stats.getMarkerCount() : 0L;
+                    long participantCount = (stats != null) ? stats.getParticipantCount() : 0L;
+
+                    return MapConverter.toOwnerMapDTO(
+                            map,
+                            markerCount,
+                            participantCount,
+                            joinedMapIds.contains(map.getId()),
+                            MapJoinRequestStatus.from(requestStatusByMapId.get(map.getId()))
+                    );
+                })
+                .toList();
+
+        log.debug("[MapService - searchOwnerMaps] 사용자(ID: {})가 소유자(ID: {})의 지도 {}개 조회", viewerId, ownerId, maps.size());
+        return MapConverter.toOwnerMapsDTO(owner, maps);
     }
 
     public void requestMapShare(Long mapId){
