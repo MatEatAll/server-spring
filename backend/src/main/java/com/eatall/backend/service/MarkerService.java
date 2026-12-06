@@ -54,15 +54,18 @@ public class MarkerService {
         MapWithParticipationDto mapResult = getMapAndValidateParticipation(requestDto.getMapId(), user);
         Map map = mapResult.getMap();
 
+        // 도로명 주소가 없는 장소는 지번 주소를 마커 주소로 사용 (#153)
+        String markerAddress = requestDto.getMarkerAddress();
+
         // 중복 마커 체크 (같은 지도에 같은 주소의 마커가 있는지)
-        validateDuplicateMarker(requestDto.getMapId(), requestDto.getRoadAddress());
+        validateDuplicateMarker(requestDto.getMapId(), markerAddress);
 
         Marker marker = Marker.builder()
                 .map(map)
                 .user(user)
                 .name(requestDto.getTitle()) // HTML 태그 제거한 음식점 이름
                 .foodCategory(requestDto.getCategory())
-                .roadAddress(requestDto.getRoadAddress())
+                .roadAddress(markerAddress)
                 .isDeleted(false) // 첫 생성시 명시적으로 설정
                 .mapX(requestDto.getMapx()) // Long 타입으로 저장
                 .mapY(requestDto.getMapy()) // Long 타입으로 저장

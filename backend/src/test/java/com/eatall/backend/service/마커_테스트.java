@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -32,6 +33,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Collections;
 import java.util.Optional;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -238,4 +241,60 @@ class 마커_테스트 {
                 verify(markerRepository, times(1)).delete(marker);
         }
 
+        // ===== #153 도로명 주소가 없는 장소는 지번 주소로 마커 생성 =====
+
+        @DisplayName("도로명 주소가 비어 있으면 지번 주소로 마커를 만들고 중복 검사도 지번 주소로 한다")
+        @Test
+        void 도로명_주소_없는_장소_마커_생성_테스트() {
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId)
+                                .title("한국맥도날드")
+                                .category(FoodType.CHICKEN)
+                                .roadAddress("")
+                                .address("서울특별시 종로구 종로1가")
+                                .mapx(1269796830L)
+                                .mapy(375704149L)
+                                .build();
+
+                MapParticipation participation = MapParticipation.builder()
+                                .user(normalUser)
+                                .map(testMap)
+                                .authority(MapAuthority.ALL)
+                                .build();
+
+                given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+                given(mapRepository.findByIdWithUserParticipation(mapId, userId))
+                                .willReturn(Optional.of(new MapWithParticipationDto(testMap, participation)));
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "서울특별시 종로구 종로1가"))
+                                .willReturn(false);
+
+                markerService.createMarker(requestDto);
+
+                ArgumentCaptor<Marker> saved = ArgumentCaptor.forClass(Marker.class);
+                verify(markerRepository, times(1)).save(saved.capture());
+                Assertions.assertEquals("서울특별시 종로구 종로1가", saved.getValue().getRoadAddress());
+        }
+
+        @DisplayName("마커 생성 요청은 도로명·지번 주소 중 하나만 있으면 검증을 통과하고, 둘 다 없으면 실패한다")
+        @Test
+        void 마커_주소_검증_테스트() {
+                Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+                MarkerRequestDTO.Create jibunOnly = MarkerRequestDTO.Create.builder()
+                                .mapId(1L).title("한국맥도날드").category(FoodType.CHICKEN)
+                                .roadAddress("").address("서울특별시 종로구 종로1가")
+                                .mapx(1L).mapy(1L).build();
+                MarkerRequestDTO.Create noAddress = MarkerRequestDTO.Create.builder()
+                                .mapId(1L).title("한국맥도날드").category(FoodType.CHICKEN)
+                                .roadAddress(" ").address("")
+                                .mapx(1L).mapy(1L).build();
+
+                Assertions.assertTrue(validator.validate(jibunOnly).isEmpty());
+                Assertions.assertFalse(validator.validate(noAddress).isEmpty());
+                Assertions.assertEquals("서울특별시 종로구 종로1가", jibunOnly.getMarkerAddress());
+        }
 }
