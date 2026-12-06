@@ -37,6 +37,7 @@ public class UserRequestDTO {
     }
 
     @Getter
+    @Setter // @ModelAttribute는 기본 생성자 + setter로 쿼리·폼 값을 채운다 (#138)
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
