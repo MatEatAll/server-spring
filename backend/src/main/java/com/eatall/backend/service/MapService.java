@@ -218,6 +218,9 @@ public class MapService {
     }
 
     public void updateMembersAuthority(Long mapId, MapRequestDTO.UpdateAuthority requestDto){
+        // 지도 관리자(OWNER)만 멤버 권한을 바꿀 수 있다 (#154)
+        validateOwner(mapId, AuthenticationUtil.getAuthenticatedUserId());
+
         requestDto.getUserIds().forEach(memberId -> {
                     //존재하는 유저인지 확인
                     if(!userRepository.existsById(memberId)){
@@ -237,6 +240,9 @@ public class MapService {
 
     public MapResponseDTO.RemoveMembers removeMembers(Long mapId, MapRequestDTO.RemoveMembers requestDto){
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
+
+        // 지도 관리자(OWNER)만 멤버를 강퇴할 수 있다 (#154)
+        validateOwner(mapId, userId);
 
         requestDto.getUserIds().stream().distinct().forEach(memberId -> {
             // 자기 자신은 강퇴 불가
@@ -367,6 +373,20 @@ public class MapService {
         log.info("[MapService - getMapById] 조회할 지도 ID = {}", mapId);
         return mapRepository.findById(mapId)
                 .orElseThrow(() -> new MapExceptionHandler(ErrorStatus.MAP_NOT_EXISTS));
+    }
+
+    /**
+     * 지도가 존재하고, 요청자가 그 지도의 관리자(OWNER)인지 확인한다.
+     * 지도 없음: MAP_NOT_EXISTS, 참여하지 않음: MAP_PARTICIPANT_NOT_EXISTS, 관리자 아님: MAP_NOT_OWNER
+     */
+    private MapParticipation validateOwner(Long mapId, Long userId) {
+        getMapById(mapId);
+        MapParticipation participation = validateParticipation(mapId, userId);
+        if (participation.getRole() != MapRole.OWNER) {
+            log.debug("[MapService - validateOwner] 사용자(ID: {})는 지도(ID: {})의 소유자가 아님", userId, mapId);
+            throw new MapExceptionHandler(ErrorStatus.MAP_NOT_OWNER);
+        }
+        return participation;
     }
 
     private MapParticipation validateParticipation(Long mapId, Long userId) {

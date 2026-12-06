@@ -110,7 +110,7 @@ public class MapController {
 
     @Operation(
             summary = "참여자 제거",
-            description = "지도의 참여자를 제거합니다."
+            description = "지도의 참여자를 제거합니다. 지도 관리자(OWNER)만 요청할 수 있으며, 관리자가 아니면 MAP400-3을 반환합니다."
     )
     @DeleteMapping("/{mapId}/members")
     public ApiResponse<MapResponseDTO.RemoveMembers> removeMembers(
@@ -121,7 +121,7 @@ public class MapController {
 
     @Operation(
             summary = "참여자 권한 수정",
-            description = "지도의 참여자 권한을 수정합니다."
+            description = "지도의 참여자 권한을 수정합니다. 지도 관리자(OWNER)만 요청할 수 있으며, 관리자가 아니면 MAP400-3을 반환합니다."
     )
     @PatchMapping("/{mapId}/members/authority")
     public ApiResponse<?> updateMembersAuthority(

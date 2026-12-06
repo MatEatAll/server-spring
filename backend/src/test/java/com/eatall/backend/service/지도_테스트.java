@@ -29,11 +29,13 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -216,5 +218,114 @@ class 지도_테스트 {
         });
 
         Assertions.assertEquals(ErrorStatus.MAP_FORBIDDEN_AUTHORITY.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+
+    // ===== #154 멤버 강퇴·권한 변경은 지도 관리자만 =====
+
+    private MapParticipation participationOf(User user, MapRole role) {
+        return MapParticipation.builder()
+                .map(Map.builder().title("지도").build())
+                .user(user)
+                .authority(MapAuthority.ALL)
+                .role(role)
+                .build();
+    }
+
+    @DisplayName("관리자가 아닌 참여자가 멤버를 강퇴하면 MAP_NOT_OWNER로 거절하고 아무도 삭제하지 않는다")
+    @Test
+    void 멤버_강퇴_관리자아님_예외_테스트() {
+        Long requesterId = 1L;
+        Long mapId = 100L;
+        setAuthenticatedUserId(requesterId);
+
+        given(mapRepository.findById(mapId)).willReturn(Optional.of(Map.builder().title("지도").build()));
+        given(mapParticipationRepository.findByMapIdAndUserId(mapId, requesterId))
+                .willReturn(Optional.of(participationOf(normalUser, MapRole.MEMBER)));
+
+        MapRequestDTO.RemoveMembers requestDto = MapRequestDTO.RemoveMembers.builder().userIds(List.of(2L)).build();
+
+        MapExceptionHandler exception = Assertions.assertThrows(MapExceptionHandler.class,
+                () -> mapService.removeMembers(mapId, requestDto));
+
+        Assertions.assertEquals(ErrorStatus.MAP_NOT_OWNER.getReason().getCode(), exception.getErrorReason().getCode());
+        verify(mapParticipationRepository, never()).delete(any());
+    }
+
+    @DisplayName("지도에 참여하지 않은 사용자가 멤버를 강퇴하면 MAP_PARTICIPANT_NOT_EXISTS로 거절한다")
+    @Test
+    void 멤버_강퇴_비참여자_예외_테스트() {
+        Long requesterId = 1L;
+        Long mapId = 100L;
+        setAuthenticatedUserId(requesterId);
+
+        given(mapRepository.findById(mapId)).willReturn(Optional.of(Map.builder().title("지도").build()));
+        given(mapParticipationRepository.findByMapIdAndUserId(mapId, requesterId)).willReturn(Optional.empty());
+
+        MapRequestDTO.RemoveMembers requestDto = MapRequestDTO.RemoveMembers.builder().userIds(List.of(2L)).build();
+
+        MapParticipationExceptionHandler exception = Assertions.assertThrows(MapParticipationExceptionHandler.class,
+                () -> mapService.removeMembers(mapId, requestDto));
+
+        Assertions.assertEquals(ErrorStatus.MAP_PARTICIPANT_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
+        verify(mapParticipationRepository, never()).delete(any());
+    }
+
+    @DisplayName("존재하지 않는 지도에서 멤버를 강퇴하면 MAP_NOT_EXISTS로 거절한다")
+    @Test
+    void 멤버_강퇴_지도없음_예외_테스트() {
+        Long mapId = 99999L;
+        setAuthenticatedUserId(1L);
+
+        given(mapRepository.findById(mapId)).willReturn(Optional.empty());
+
+        MapRequestDTO.RemoveMembers requestDto = MapRequestDTO.RemoveMembers.builder().userIds(List.of(2L)).build();
+
+        MapExceptionHandler exception = Assertions.assertThrows(MapExceptionHandler.class,
+                () -> mapService.removeMembers(mapId, requestDto));
+
+        Assertions.assertEquals(ErrorStatus.MAP_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
+    }
+
+    @DisplayName("지도 관리자는 멤버를 강퇴할 수 있다")
+    @Test
+    void 멤버_강퇴_관리자_성공_테스트() {
+        Long ownerId = 1L;
+        Long memberId = 2L;
+        Long mapId = 100L;
+        setAuthenticatedUserId(ownerId);
+
+        User member = User.builder().id(memberId).nickname("member").email("member@test.com").roleName(RoleType.ROLE_USER).build();
+        MapParticipation memberParticipation = participationOf(member, MapRole.MEMBER);
+
+        given(mapRepository.findById(mapId)).willReturn(Optional.of(Map.builder().title("지도").build()));
+        given(mapParticipationRepository.findByMapIdAndUserId(mapId, ownerId))
+                .willReturn(Optional.of(participationOf(normalUser, MapRole.OWNER)));
+        given(userRepository.existsById(memberId)).willReturn(true);
+        given(mapParticipationRepository.findByMapIdAndUserId(mapId, memberId)).willReturn(Optional.of(memberParticipation));
+        given(mapParticipationRepository.findAllByMapId(mapId)).willReturn(List.of());
+
+        mapService.removeMembers(mapId, MapRequestDTO.RemoveMembers.builder().userIds(List.of(memberId)).build());
+
+        verify(mapParticipationRepository, times(1)).delete(memberParticipation);
+    }
+
+    @DisplayName("관리자가 아닌 참여자가 멤버 권한을 바꾸면 MAP_NOT_OWNER로 거절한다")
+    @Test
+    void 멤버_권한변경_관리자아님_예외_테스트() {
+        Long requesterId = 1L;
+        Long mapId = 100L;
+        setAuthenticatedUserId(requesterId);
+
+        given(mapRepository.findById(mapId)).willReturn(Optional.of(Map.builder().title("지도").build()));
+        given(mapParticipationRepository.findByMapIdAndUserId(mapId, requesterId))
+                .willReturn(Optional.of(participationOf(normalUser, MapRole.MEMBER)));
+
+        MapRequestDTO.UpdateAuthority requestDto = MapRequestDTO.UpdateAuthority.builder()
+                .userIds(List.of(2L)).mapAuthority(MapAuthority.READ).build();
+
+        MapExceptionHandler exception = Assertions.assertThrows(MapExceptionHandler.class,
+                () -> mapService.updateMembersAuthority(mapId, requestDto));
+
+        Assertions.assertEquals(ErrorStatus.MAP_NOT_OWNER.getReason().getCode(), exception.getErrorReason().getCode());
     }
 }
