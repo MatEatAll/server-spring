@@ -17,6 +17,7 @@ import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -141,6 +142,33 @@ public class ReviewController {
         ReviewResponseDTO.Info response = reviewService.updateReview(reviewId, request);
 
         log.info("[ReviewController - updateReview] - 리뷰 수정 성공: 리뷰 ID {}", reviewId);
+        return ApiResponse.onSuccess(response);
+    }
+
+    // 같은 주소로 multipart/form-data 요청이 오면 이 메서드가 처리한다 (#135).
+    // JSON 요청은 consumes 조건에 맞지 않아 위의 기존 updateReview로 간다.
+    @Operation(summary = "리뷰 수정 (새 이미지 추가 포함)",
+            description = "multipart/form-data로 보내면 리뷰를 수정하면서 새 사진을 추가합니다. "
+                    + "'review' 파트(Content-Type: application/json)는 JSON 수정 요청과 같은 형식이며, "
+                    + "imageUrls에는 수정 뒤에도 남길 기존 사진 주소를 넣습니다(이 리뷰의 사진이 아닌 주소는 무시). "
+                    + "'images' 파트는 새 사진 파일 0~n개입니다. 남길 사진 + 새 사진은 최대 10장이며, "
+                    + "넘으면 REVIEW400-2. 파일 형식·크기 오류는 FILE400-4/5/6.")
+    @PutMapping(value = "/{reviewId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<ReviewResponseDTO.Info> updateReviewWithFiles(
+            @Parameter(description = "리뷰 ID", example = "1")
+            @PathVariable Long reviewId,
+            @Parameter(description = "리뷰 수정 데이터 (JSON)")
+            @RequestPart("review") @Valid ReviewRequestDTO.Update request,
+            @Parameter(description = "새로 추가할 이미지 파일들")
+            @RequestPart(value = "images", required = false) List<MultipartFile> images) {
+
+        log.info("[ReviewController - updateReviewWithFiles] - 이미지 포함 리뷰 수정 요청: 리뷰 ID {}, 새 이미지 {} 개",
+                reviewId, images != null ? images.size() : 0);
+
+        ReviewResponseDTO.Info response = reviewService.updateReview(reviewId, request,
+                images != null ? images : List.of());
+
+        log.info("[ReviewController - updateReviewWithFiles] - 이미지 포함 리뷰 수정 성공: 리뷰 ID {}", reviewId);
         return ApiResponse.onSuccess(response);
     }
 

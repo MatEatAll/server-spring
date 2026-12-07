@@ -116,6 +116,7 @@ public enum ErrorStatus implements BaseErrorCode {
 
     //리뷰 관련
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다."),
+    REVIEW_IMAGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "REVIEW400-2", "리뷰 사진은 최대 10장까지 등록할 수 있습니다."),
     REVIEW_CREATE_FORBIDDEN(HttpStatus.FORBIDDEN, "REVIEW403-1", "일반 사용자만 리뷰를 생성할 수 있습니다."),
 
     //채팅 관련
