@@ -190,4 +190,50 @@ public class MapResponseDTO {
     public static class SearchMaps{
         private List<SearchMap> maps;
     }
+
+    /**
+     * 특정 소유자의 지도 단일 정보 DTO (#136)
+     * 지도 필드는 SearchMap과 같은 이름·타입·형식이며, 조회자의 참여 여부와 참여 요청 상태를 더한다.
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_OwnerMap")
+    public static class OwnerMap {
+        private Long mapId;
+        private String title;
+        private String description;
+        private Long markerCount;
+        private Long participantCount;
+        private GroupCategory groupCategory;
+        private PlaceCategory placeCategory;
+
+        @Schema(description = "지도 생성일 (yyyy.MM.dd)", example = "2026.11.30")
+        private String createdAt;
+
+        @Schema(description = "조회한 사용자가 이 지도에 이미 참여 중인지 (OWNER·MEMBER 모두 true)")
+        private boolean joined;
+
+        @Schema(description = "조회한 사용자가 소유자에게 보낸 참여 요청(POST /api/map/{mapId}/share) 상태. 요청이 없으면 NONE")
+        private MapJoinRequestStatus requestStatus;
+    }
+
+    /**
+     * 특정 소유자의 지도 목록 응답 DTO (#136)
+     * 머리에 소유자 정보, maps에 그 사용자가 OWNER인 지도 목록 (최신 생성 순)
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_OwnerMaps")
+    public static class OwnerMaps {
+        private Long ownerId;
+        private String nickname;
+
+        @Schema(description = "소유자 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        private UserResponseDTO.ProfileImageInfo profileImage;
+        private List<OwnerMap> maps;
+    }
 }

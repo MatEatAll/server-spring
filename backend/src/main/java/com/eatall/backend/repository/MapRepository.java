@@ -1,12 +1,14 @@
 package com.eatall.backend.repository;
 
 import com.eatall.backend.domain.entity.Map;
+import com.eatall.backend.domain.enums.MapRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.eatall.backend.domain.dto.projection.MapWithParticipationDto;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -15,4 +17,15 @@ public interface MapRepository extends JpaRepository<Map, Long> {
 
     @Query("SELECT new com.eatall.backend.domain.dto.projection.MapWithParticipationDto(m, p) FROM Map m LEFT JOIN MapParticipation p ON p.map.id = m.id AND p.user.id = :userId WHERE m.id = :mapId")
     Optional<MapWithParticipationDto> findByIdWithUserParticipation(@Param("mapId") Long mapId, @Param("userId") Long userId);
+
+    // 사용자가 주어진 역할(OWNER 등)로 참여한 지도 목록, 최신 생성 순 (#136)
+    @Query("""
+        SELECT DISTINCT m
+        FROM MapParticipation mp
+        JOIN mp.map m
+        WHERE mp.user.id = :userId
+          AND mp.role = :role
+        ORDER BY m.createdAt DESC, m.id DESC
+    """)
+    List<Map> findMapsByParticipantRoleLatestFirst(@Param("userId") Long userId, @Param("role") MapRole role);
 }

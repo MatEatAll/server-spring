@@ -17,6 +17,9 @@ public interface MapParticipationRepository extends JpaRepository<MapParticipati
     List<MapParticipation> findAllByMapId(Long mapId);
     List<MapParticipation> findAllByUserId(Long userId);
 
+    // 사용자가 주어진 지도들 중 어디에 참여 중인지 한 번에 조회 (#136)
+    List<MapParticipation> findAllByUserIdAndMapIdIn(Long userId, List<Long> mapIds);
+
     boolean existsByMapIdAndUserId(Long mapId, Long userId);
 
     Optional<MapParticipation> findByMapId(Long mapId);
