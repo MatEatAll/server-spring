@@ -25,7 +25,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
         response.setContentType("application/json;charset=UTF-8");
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
-        ErrorStatus errorStatus = (ErrorStatus) request.getAttribute("exception");
+        ErrorStatus errorStatus = (ErrorStatus) request.getAttribute(JwtAuthenticationFilter.TOKEN_ERROR_ATTRIBUTE);
         
         // 필터에서 설정한 특정 예외가 없다면 일반적인 인증 에러 사용
         if (errorStatus == null) {

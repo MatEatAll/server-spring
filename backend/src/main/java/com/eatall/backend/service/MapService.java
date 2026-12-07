@@ -151,11 +151,18 @@ public class MapService {
         return MapConverter.toInviteDTO(invitations);
     }
 
+    /**
+     * 초대·참여 요청 수락 (#166)
+     * - 초대(inviteUsers): 보낸 사람=지도 소유자, 받는 사람=초대받은 사람 → 받는 사람(초대받은 사람)이 수락하고 받는 사람이 참여자가 된다.
+     * - 참여 요청(requestMapShare): 보낸 사람=요청자, 받는 사람=지도 소유자 → 받는 사람(소유자)이 수락하고 보낸 사람(요청자)이 참여자가 된다.
+     * 수락은 받는 사람만 할 수 있다(그 외 사용자는 MAP_INVITATION_NOT_EXISTS).
+     * 새 참여자의 권한은 지도의 기본 권한(default_authority)을 따른다.
+     */
     public void acceptInvitation(Long mapInvitationId){
-        User receiver = getAuthenticatedUser();
+        User currentUser = getAuthenticatedUser();
 
-        // 현재 로그인한 유저가 지도에 초대받았는지 확인
-        MapInvitation mapInvitation = mapInvitationRepository.findByIdAndReceiverId(mapInvitationId, receiver.getId())
+        // 현재 로그인한 유저가 받은 초대·참여 요청인지 확인 (초대받은 사람 또는 참여 요청을 받은 지도 소유자)
+        MapInvitation mapInvitation = mapInvitationRepository.findByIdAndReceiverId(mapInvitationId, currentUser.getId())
                 .orElseThrow(() -> new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_NOT_EXISTS));
 
         // 이미 거절되었거나 수락된 초대인지 확인
@@ -164,22 +171,50 @@ public class MapService {
             throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_PROCESSED);
         }
 
-        mapInvitation.updateStatus(InvitationStatus.ACCEPTED);
+        Map map = mapInvitation.getMap();
+        boolean joinRequest = isJoinRequest(mapInvitation);
 
-        // 이미 지도 참여 중인지 확인 -> 초대 수락은 하지 않았는데 직접 지도 공유 요청을 해서 이미 지도에 추가된 상태
-        if(mapParticipationRepository.existsByMapIdAndUserId(mapInvitation.getMap().getId(), receiver.getId())){
+        // 참여 요청이면 요청을 보낸 사람, 초대면 초대받은 사람이 새 참여자
+        User newParticipant = joinRequest ? mapInvitation.getSender() : mapInvitation.getReceiver();
+
+        // 이미 지도 참여 중인지 확인
+        if (mapParticipationRepository.existsByMapIdAndUserId(map.getId(), newParticipant.getId())) {
             throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
         }
 
-        // 지도 참여 등록
+        mapInvitation.updateStatus(InvitationStatus.ACCEPTED);
+
+        // 지도 참여 등록: 권한은 지도의 기본 권한을 따른다
         MapParticipation participation = MapParticipation.builder()
-                .map(mapInvitation.getMap())
-                .user(mapInvitation.getReceiver())
+                .map(map)
+                .user(newParticipant)
+                .authority(defaultAuthorityOf(map))
                 .role(MapRole.MEMBER) // 기본 참여자는 MEMBER
                 .build();
 
-        log.debug("[MapService - acceptInvitation] 사용자(ID: {})가 초대(ID: {})를 수락하고 지도(ID: {})에 참여", receiver.getId(), mapInvitation.getId(), mapInvitation.getMap().getId());
+        log.debug("[MapService - acceptInvitation] 사용자(ID: {})가 {}(ID: {})를 수락, 사용자(ID: {})가 지도(ID: {})에 참여",
+                currentUser.getId(), joinRequest ? "참여 요청" : "초대", mapInvitation.getId(), newParticipant.getId(), map.getId());
         mapParticipationRepository.save(participation);
+    }
+
+    /**
+     * 참여 요청인지 판단한다. 참여 요청은 받는 사람이 지도 소유자(OWNER)이고,
+     * 초대는 보낸 사람이 지도 소유자다(inviteUsers는 소유자만 호출 가능하고, 이미 참여 중인 사람은 초대할 수 없다).
+     */
+    private boolean isJoinRequest(MapInvitation mapInvitation) {
+        return mapParticipationRepository.findByMapIdAndRole(mapInvitation.getMap().getId(), MapRole.OWNER)
+                .map(owner -> owner.getUser().getId().equals(mapInvitation.getReceiver().getId()))
+                .orElse(false);
+    }
+
+    private MapAuthority defaultAuthorityOf(Map map) {
+        MapAuthority defaultAuthority = map.getDefault_authority();
+        if (defaultAuthority == null) {
+            // default_authority는 NOT NULL 컬럼이라 정상 데이터에서는 오지 않는다. 방어적으로 가장 낮은 권한을 준다.
+            log.warn("[MapService - defaultAuthorityOf] 지도(ID: {})의 기본 권한이 비어 있어 READ로 참여시킴", map.getId());
+            return MapAuthority.READ;
+        }
+        return defaultAuthority;
     }
 
     public void rejectInvitation(Long mapInvitationId) {
