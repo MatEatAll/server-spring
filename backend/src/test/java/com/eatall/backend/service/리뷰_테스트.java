@@ -6,6 +6,8 @@ import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.ImageType;
+import com.eatall.backend.domain.enums.ProfileImageType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import com.eatall.backend.repository.*;
@@ -13,6 +15,7 @@ import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
 import com.eatall.backend.domain.dto.projection.ReviewWithParticipationDto;
 import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
 import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
+import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -183,5 +186,90 @@ class 리뷰_테스트 {
         verify(review, times(1)).clearPictures();
         verify(review, times(1)).clearCategories();
         verify(reviewRepository, times(1)).delete(review);
+    }
+
+    @Test
+    @DisplayName("마커별 리뷰 목록 - 각 리뷰에 작성자 프로필 사진(profileImage)이 포함된다 (#134)")
+    void getReviewsByMarker_IncludesAuthorProfileImage() {
+        // given
+        given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+        com.eatall.backend.domain.mapping.MapParticipation participation = com.eatall.backend.domain.mapping.MapParticipation.builder().build();
+        given(markerRepository.findActiveByIdWithUserParticipation(10L, 1L)).willReturn(Optional.of(new MarkerWithParticipationDto(testMarker, participation)));
+
+        User customAuthor = User.builder().id(2L).nickname("사자회원").customImageType(ImageType.LION).roleName(RoleType.ROLE_USER).build();
+        User uploadedAuthor = User.builder().id(3L).nickname("사진회원").profileImage("https://img.example.com/profile/3.jpg").roleName(RoleType.ROLE_USER).build();
+        User noImageAuthor = User.builder().id(4L).nickname("기본회원").roleName(RoleType.ROLE_USER).build();
+
+        Review customReview = Review.builder().id(201L).marker(testMarker).user(customAuthor).content("a").liked(true).disliked(false).build();
+        Review uploadedReview = Review.builder().id(202L).marker(testMarker).user(uploadedAuthor).content("b").liked(true).disliked(false).build();
+        Review noImageReview = Review.builder().id(203L).marker(testMarker).user(noImageAuthor).content("c").liked(false).disliked(true).build();
+        Review withdrawnReview = Review.builder().id(204L).marker(testMarker).user(null).content("d").liked(false).disliked(false).build();
+
+        given(reviewRepository.findByMarkerIdOrderByCreatedAtDesc(10L))
+                .willReturn(List.of(customReview, uploadedReview, noImageReview, withdrawnReview));
+        given(reviewRepository.countByMarkerId(10L)).willReturn(4L);
+
+        // when
+        ReviewResponseDTO.MarkerReviews result = reviewService.getReviewsByMarker(10L);
+
+        // then
+        List<ReviewResponseDTO.Info> reviews = result.getReviews();
+        assertEquals(4, reviews.size());
+
+        // 기본 동물 사진을 고른 작성자: CUSTOM + 동물 종류
+        UserResponseDTO.ProfileImageInfo custom = reviews.get(0).getProfileImage();
+        assertNotNull(custom);
+        assertEquals(ProfileImageType.CUSTOM, custom.getImageSource());
+        assertEquals(ImageType.LION, custom.getCustomImageType());
+        assertNull(custom.getProfileImageUrl());
+
+        // 사진을 올린 작성자: UPLOADED + URL
+        UserResponseDTO.ProfileImageInfo uploaded = reviews.get(1).getProfileImage();
+        assertNotNull(uploaded);
+        assertEquals(ProfileImageType.UPLOADED, uploaded.getImageSource());
+        assertEquals("https://img.example.com/profile/3.jpg", uploaded.getProfileImageUrl());
+        assertNull(uploaded.getCustomImageType());
+
+        // 사진 정보가 없는 작성자: 지도 멤버 응답과 같이 객체는 있고 값은 모두 null
+        UserResponseDTO.ProfileImageInfo noImage = reviews.get(2).getProfileImage();
+        assertNotNull(noImage);
+        assertNull(noImage.getImageSource());
+        assertNull(noImage.getProfileImageUrl());
+        assertNull(noImage.getCustomImageType());
+
+        // 탈퇴한 작성자: profileImage null, 기존 필드는 그대로
+        assertNull(reviews.get(3).getProfileImage());
+        assertNull(reviews.get(3).getUserId());
+        assertEquals(com.eatall.backend.domain.constant.UserConstant.WITHDRAWN_USER_NICKNAME, reviews.get(3).getUserNickname());
+
+        // 기존 필드 유지
+        assertEquals(201L, reviews.get(0).getReviewId());
+        assertEquals(2L, reviews.get(0).getUserId());
+        assertEquals("사자회원", reviews.get(0).getUserNickname());
+        assertEquals(10L, reviews.get(0).getMarkerId());
+        assertEquals("테스트 식당", reviews.get(0).getMarkerName());
+        assertEquals(4L, result.getTotalReviews());
+    }
+
+    @Test
+    @DisplayName("내 리뷰 목록 - 각 리뷰에 내 프로필 사진(profileImage)이 포함된다 (#134)")
+    void getMyReviews_IncludesAuthorProfileImage() {
+        // given
+        User me = User.builder().id(1L).nickname("testUser").customImageType(ImageType.DUCK).roleName(RoleType.ROLE_USER).build();
+        given(userRepository.findById(1L)).willReturn(Optional.of(me));
+
+        Review myReview = Review.builder().id(301L).marker(testMarker).user(me).content("내 리뷰").liked(true).disliked(false).build();
+        given(reviewRepository.findByUserIdOrderByCreatedAtDesc(1L)).willReturn(List.of(myReview));
+
+        // when
+        List<ReviewResponseDTO.Info> result = reviewService.getMyReviews();
+
+        // then
+        assertEquals(1, result.size());
+        UserResponseDTO.ProfileImageInfo profileImage = result.get(0).getProfileImage();
+        assertNotNull(profileImage);
+        assertEquals(ProfileImageType.CUSTOM, profileImage.getImageSource());
+        assertEquals(ImageType.DUCK, profileImage.getCustomImageType());
+        assertEquals("testUser", result.get(0).getUserNickname());
     }
 }

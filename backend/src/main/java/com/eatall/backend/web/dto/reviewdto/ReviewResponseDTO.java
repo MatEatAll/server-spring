@@ -1,6 +1,7 @@
 package com.eatall.backend.web.dto.reviewdto;
 
 import com.eatall.backend.domain.enums.ReviewTag;
+import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -85,6 +86,9 @@ public class ReviewResponseDTO {
 
         @Schema(description = "수정 시간")
         private LocalDateTime updatedAt;
+
+        @Schema(description = "작성자 프로필 사진 (지도 멤버 응답의 profileImage와 같은 형태). 탈퇴한 작성자면 null")
+        private UserResponseDTO.ProfileImageInfo profileImage;
     }
 
     @Getter

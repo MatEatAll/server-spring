@@ -14,8 +14,9 @@ import java.util.Optional;
 public interface ReviewRepository extends JpaRepository<Review, Long> {
     /**
      * 특정 마커의 모든 리뷰 조회
+     * 작성자(닉네임·프로필 사진)를 함께 가져와 작성자마다 추가 조회가 생기지 않게 한다. 탈퇴한 작성자(user null) 리뷰도 포함하도록 LEFT JOIN.
      */
-    @Query("SELECT r FROM Review r WHERE r.marker.id = :markerId ORDER BY r.createdAt DESC")
+    @Query("SELECT r FROM Review r LEFT JOIN FETCH r.user WHERE r.marker.id = :markerId ORDER BY r.createdAt DESC")
     List<Review> findByMarkerIdOrderByCreatedAtDesc(@Param("markerId") Long markerId);
 
     /**
