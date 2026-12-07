@@ -43,6 +43,7 @@ public class ReviewConverter {
                 .imageUrls(extractImageUrls(pictures))
                 .createdAt(review.getCreatedAt())
                 .updatedAt(review.getUpdatedAt())
+                .profileImage(review.getUser() != null ? UserConverter.toProfileImageInfo(review.getUser()) : null)
                 .build();
     }
 
