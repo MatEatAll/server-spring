@@ -5,6 +5,7 @@ import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.MapJoinRequestStatus;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 
@@ -75,6 +76,7 @@ public class MapConverter {
                 .userId(user.getId())
                 .nickname(user.getNickname())
                 .profileImage(UserConverter.toProfileImageInfo(user))
+                .authority(mapParticipation.getAuthority())
                 .build();
     }
 
@@ -137,6 +139,7 @@ public class MapConverter {
             String nickname,
             UserResponseDTO.ProfileImageInfo profileImage,
             boolean isHost,
+            MapAuthority myAuthority,
             long markerCount,
             long participantCount
     ) {
@@ -147,6 +150,7 @@ public class MapConverter {
                 .nickname(nickname)
                 .profileImage(profileImage)
                 .host(isHost)
+                .myAuthority(myAuthority)
                 .markerCount(markerCount)
                 .participantCount(participantCount)
                 .placeCategory(map.getLocation_category())

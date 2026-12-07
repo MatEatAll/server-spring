@@ -355,6 +355,7 @@ public class MapService {
                             user.getNickname(),
                             UserConverter.toProfileImageInfo(user),
                             isHost,
+                            participation.getAuthority(), // 이미 불러온 내 참여 행의 권한 재사용 (추가 쿼리 없음, #137)
                             markerCount,
                             participantCount
                     );

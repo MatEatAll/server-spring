@@ -96,6 +96,9 @@ public class MapResponseDTO {
 
         @Schema(description = "사용자 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
         private UserResponseDTO.ProfileImageInfo profileImage;
+
+        @Schema(description = "이 멤버의 지도 권한 (READ/EDIT/ALL). 멤버 삭제 응답의 authority와 같은 값이며, 저장된 값이 없으면 null (#137)", example = "READ")
+        private MapAuthority authority;
     }
 
     /** 지도에서 제거된 단일 사용자 정보 DTO */
@@ -177,6 +180,9 @@ public class MapResponseDTO {
         private PlaceCategory placeCategory;
         private boolean host;
         private String createdAt;
+
+        @Schema(description = "로그인한 사용자의 이 지도 권한 (READ/EDIT/ALL). 저장된 값이 없으면 null (#137)", example = "ALL")
+        private MapAuthority myAuthority;
     }
 
     /**
