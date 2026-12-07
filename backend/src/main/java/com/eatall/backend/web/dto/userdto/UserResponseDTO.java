@@ -58,6 +58,28 @@ public class UserResponseDTO {
         }
     }
 
+    /*
+     * 내 정보 조회 DTO (GET /api/user/me)
+     * */
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(name = "UserResponseDTO_MyInfo")
+    public static class MyInfo {
+        @Schema(description = "내 유저 아이디")
+        private Long userId;
+
+        @Schema(description = "내 닉네임")
+        private String nickname;
+
+        @Schema(description = "내 프로필 이미지. 지도 목록·유저 검색 응답의 profileImage와 같은 형태와 규칙")
+        private ProfileImageInfo profileImage;
+
+        @Schema(description = "푸시 알림 수신 여부")
+        private Boolean isNotificationEnabled;
+    }
+
     @Getter
     @Builder
     @NoArgsConstructor

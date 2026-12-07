@@ -22,6 +22,15 @@ public class UserConverter {
                 .build();
     }
 
+    public static UserResponseDTO.MyInfo toMyInfo(User user) {
+        return UserResponseDTO.MyInfo.builder()
+                .userId(user.getId())
+                .nickname(user.getNickname())
+                .profileImage(toProfileImageInfo(user))
+                .isNotificationEnabled(user.getIsNotificationEnabled())
+                .build();
+    }
+
     private static ProfileImageType resolveImageSource(User user) {
         if (user.getCustomImageType() != null) {
             return ProfileImageType.CUSTOM;

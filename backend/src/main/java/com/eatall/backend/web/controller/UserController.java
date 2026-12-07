@@ -6,6 +6,7 @@ import com.eatall.backend.config.auth.AuthenticationUtil;
 import com.eatall.backend.service.FileService;
 import com.eatall.backend.service.UserService;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
+import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -45,6 +46,15 @@ public class UserController {
     @GetMapping("/search")
     public ApiResponse<?> searchUsers(@RequestParam String nickname){
         return ApiResponse.onSuccess(userService.searchUsers(nickname));
+    }
+
+    @Operation(summary = "내 정보 조회", description = "로그인한 사용자의 유저 아이디, 닉네임, 프로필 이미지(지도 목록과 같은 형태), 알림 수신 여부를 반환합니다. "
+            + "토큰이 없으면 401 COMMON401, 만료된 토큰이면 401 TOKEN401-2, 잘못된 토큰이면 401 TOKEN401-3, 로그아웃한 토큰이면 401 TOKEN401-1, "
+            + "탈퇴했거나 없는 사용자면 USER400-1(isSuccess=false)을 반환합니다.")
+    @GetMapping("/me")
+    public ApiResponse<UserResponseDTO.MyInfo> getMyInfo() {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        return ApiResponse.onSuccess(userService.getMyInfo(userId));
     }
 
     @Operation(summary = "프로필 이미지 조회", description = "업로드된 프로필 이미지 파일을 조회합니다.")
