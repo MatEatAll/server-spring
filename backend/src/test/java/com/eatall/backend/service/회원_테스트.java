@@ -394,4 +394,81 @@ class 회원_테스트 {
         Assertions.assertEquals("access", response.getAccessToken());
         verify(userRepository, never()).save(any(User.class));
     }
+
+    @DisplayName("내 정보 조회 - 커스텀 이미지 사용자는 CUSTOM과 이미지 Enum, 알림 설정을 돌려준다")
+    @Test
+    void 내_정보_조회_커스텀_이미지() {
+        User user = User.builder()
+                .id(12L)
+                .nickname("맛집탐험가")
+                .email("me@example.com")
+                .roleName(RoleType.ROLE_USER)
+                .customImageType(ImageType.CAT)
+                .isNotificationEnabled(true)
+                .build();
+        given(userRepository.findById(12L)).willReturn(Optional.of(user));
+
+        UserResponseDTO.MyInfo result = userService.getMyInfo(12L);
+
+        Assertions.assertEquals(12L, result.getUserId());
+        Assertions.assertEquals("맛집탐험가", result.getNickname());
+        Assertions.assertEquals(ProfileImageType.CUSTOM, result.getProfileImage().getImageSource());
+        Assertions.assertEquals(ImageType.CAT, result.getProfileImage().getCustomImageType());
+        Assertions.assertNull(result.getProfileImage().getProfileImageUrl());
+        Assertions.assertEquals(Boolean.TRUE, result.getIsNotificationEnabled());
+    }
+
+    @DisplayName("내 정보 조회 - 업로드 이미지 사용자는 UPLOADED와 저장된 주소를 그대로 돌려준다")
+    @Test
+    void 내_정보_조회_업로드_이미지() {
+        given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+
+        UserResponseDTO.MyInfo result = userService.getMyInfo(1L);
+
+        Assertions.assertEquals(1L, result.getUserId());
+        Assertions.assertEquals("withdrawUser", result.getNickname());
+        Assertions.assertEquals(ProfileImageType.UPLOADED, result.getProfileImage().getImageSource());
+        Assertions.assertEquals("custom_profile.png", result.getProfileImage().getProfileImageUrl());
+        Assertions.assertNull(result.getProfileImage().getCustomImageType());
+    }
+
+    @DisplayName("내 정보 조회 - 이미지가 없으면 imageSource가 null이다(지도 목록과 같은 규칙)")
+    @Test
+    void 내_정보_조회_이미지_없음() {
+        User user = User.builder()
+                .id(3L)
+                .nickname("noImage")
+                .email("noimage@example.com")
+                .roleName(RoleType.ROLE_USER)
+                .build();
+        given(userRepository.findById(3L)).willReturn(Optional.of(user));
+
+        UserResponseDTO.MyInfo result = userService.getMyInfo(3L);
+
+        Assertions.assertNull(result.getProfileImage().getImageSource());
+        Assertions.assertNull(result.getProfileImage().getProfileImageUrl());
+        Assertions.assertNull(result.getProfileImage().getCustomImageType());
+    }
+
+    @DisplayName("내 정보 조회 - 알림 설정을 바꾼 적 없는 사용자는 isNotificationEnabled=false")
+    @Test
+    void 내_정보_조회_알림_꺼짐_기본값() {
+        given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+
+        UserResponseDTO.MyInfo result = userService.getMyInfo(1L);
+
+        Assertions.assertEquals(Boolean.FALSE, result.getIsNotificationEnabled());
+    }
+
+    @DisplayName("내 정보 조회 - 없거나 탈퇴한 사용자면 USER400-1")
+    @Test
+    void 내_정보_조회_없는_사용자_USER400_1() {
+        given(userRepository.findById(999L)).willReturn(Optional.empty());
+
+        UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class,
+                () -> userService.getMyInfo(999L));
+
+        Assertions.assertEquals(ErrorStatus.USER_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
+        Assertions.assertEquals("USER400-1", exception.getErrorReason().getCode());
+    }
 }

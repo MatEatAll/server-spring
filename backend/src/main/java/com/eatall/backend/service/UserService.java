@@ -229,6 +229,14 @@ public class UserService {
                 .build();
     }
 
+    @Transactional(readOnly = true)
+    public UserResponseDTO.MyInfo getMyInfo(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+
+        return UserConverter.toMyInfo(user);
+    }
+
     @Transactional
     public void updateFcmToken(Long userId, String fcmToken) {
         if (fcmToken == null || fcmToken.isBlank()) {
