@@ -24,9 +24,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -34,6 +40,9 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ReviewService {
+
+    // 리뷰당 사진 최대 장수 (남길 기존 사진 + 새 사진). 새 사진을 보낼 때만 검사한다 (#135)
+    public static final int MAX_REVIEW_IMAGES = 10;
 
     private final MarkerRepository markerRepository;
     private final ReviewRepository reviewRepository;
@@ -151,10 +160,20 @@ public class ReviewService {
         return reviewInfos;
     }
 
-    // 리뷰 수정
+    // 리뷰 수정 (JSON 요청: 새 사진 없음)
     @Transactional
     public ReviewResponseDTO.Info updateReview(Long reviewId, ReviewRequestDTO.Update request) {
-        // 권한 검증 + 원본 로딩
+        return updateReview(reviewId, request, List.of());
+    }
+
+    // 리뷰 수정 (multipart 요청: 새 사진 포함 가능, #135)
+    // - request.imageUrls = 수정 뒤에도 남길 "이 리뷰의 기존 사진" 주소 목록. 이 리뷰 사진이 아닌 주소는 무시한다.
+    // - newImages = 새로 추가할 사진 파일. 남길 사진 + 새 사진 합계가 MAX_REVIEW_IMAGES를 넘으면 거절한다.
+    // - 빠진 사진의 파일만 지운다(남긴 사진의 파일은 지우지 않는다).
+    @Transactional
+    public ReviewResponseDTO.Info updateReview(Long reviewId, ReviewRequestDTO.Update request,
+                                               List<MultipartFile> newImages) {
+        // 1) 권한 검증 + 원본 로딩 (파일 저장보다 먼저)
         User currentUser = getCurrentUser();
         ReviewWithParticipationDto reviewResult = getReviewAndValidateParticipation(reviewId, currentUser);
         Review original = reviewResult.getReview();
@@ -164,43 +183,109 @@ public class ReviewService {
             throw new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND);
         }
 
-        // 기존 이미지 파일들 삭제 (추가)
-        List<ReviewPicture> oldPictures = original.getPictures();
-        for (ReviewPicture pic : oldPictures) {
-            String filename = extractFilenameFromUrl(pic.getPicture());
-            fileService.deleteFile(filename); // 실제 파일 삭제
-        }
-
-        // 본문/선호 플래그 수정 (변경 감지)
-        original.update(request.getContent(), request.getLiked(), request.getDisliked());
-
-        // 3) 이미지 재구성 (컬렉션 기반, orphanRemoval=true로 reviewPicture 자동 삭제/삽입)
-        original.clearPictures();
-
-        if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
+        // 2) 남길 사진 / 빠질 사진 계산 (파일명 기준 비교, 기존 순서 유지)
+        Set<String> requestedFilenames = new HashSet<>();
+        if (request.getImageUrls() != null) {
             for (String url : request.getImageUrls()) {
-                ReviewPicture pic = ReviewPicture.builder()
-                        .picture(url)
-                        .build();
-                original.addPicture(pic);
+                if (url != null && !url.isBlank()) {
+                    requestedFilenames.add(extractFilenameFromUrl(url));
+                }
             }
         }
 
-        // 4) 태그 재구성 (기존 로직 유지)
-        reviewCategoryRepository.deleteByReviewId(reviewId);
-        List<ReviewCategory> newCategories = List.of();
-        if (request.getTags() != null && !request.getTags().isEmpty()) {
-            List<ReviewCategory> categories = request.getTags().stream()
-                    .map(tag -> ReviewCategory.builder()
-                            .review(original)   // ← 원본에 연결
-                            .tag(tag)
-                            .build())
-                    .collect(Collectors.toList());
-            newCategories = reviewCategoryRepository.saveAll(categories);
+        List<ReviewPicture> keptPictures = new ArrayList<>();
+        List<String> removedFilenames = new ArrayList<>();
+        Set<String> existingFilenames = new HashSet<>();
+        for (ReviewPicture pic : original.getPictures()) {
+            String filename = pic.getPicture() == null ? null : extractFilenameFromUrl(pic.getPicture());
+            if (filename != null) {
+                existingFilenames.add(filename);
+            }
+            if (filename != null && requestedFilenames.contains(filename)) {
+                keptPictures.add(pic);
+            } else if (filename != null) {
+                removedFilenames.add(filename);
+            }
         }
 
-        log.info("[ReviewService - updateReview] - 리뷰 수정 완료: ID {}", reviewId);
-        return ReviewConverter.toInfoDTO(original, newCategories, original.getPictures());
+        requestedFilenames.removeAll(existingFilenames);
+        if (!requestedFilenames.isEmpty()) {
+            log.warn("[ReviewService - updateReview] - 이 리뷰의 사진이 아닌 주소는 무시: 리뷰 ID {}, 사용자 ID {}, {} 개",
+                    reviewId, currentUser.getId(), requestedFilenames.size());
+        }
+
+        // 3) 개수 검사 (새 사진이 있을 때만. 구버전 JSON 요청은 기존 사진만 남길 수 있어 검사하지 않는다)
+        List<MultipartFile> filesToSave = newImages == null ? List.of()
+                : newImages.stream().filter(file -> file != null && !file.isEmpty()).toList();
+        if (!filesToSave.isEmpty() && keptPictures.size() + filesToSave.size() > MAX_REVIEW_IMAGES) {
+            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_IMAGE_LIMIT_EXCEEDED);
+        }
+
+        // 4) 새 파일 저장 (하나라도 실패하면 이번에 저장한 파일을 지우고 다시 던진다)
+        List<String> savedUrls = saveNewImages(filesToSave);
+        boolean txSync = TransactionSynchronizationManager.isSynchronizationActive();
+        if (txSync) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status == STATUS_COMMITTED) {
+                        // 커밋된 뒤에만 빠진 사진의 파일을 지운다 (롤백 시 파일만 사라지는 일 방지)
+                        deleteFiles(removedFilenames);
+                    } else if (status == STATUS_ROLLED_BACK) {
+                        // 롤백되면 이번에 저장한 새 파일을 지운다 (고아 파일 방지)
+                        deleteFiles(urlsToFilenames(savedUrls));
+                    }
+                }
+            });
+        }
+
+        // 5) DB 변경
+        ReviewResponseDTO.Info response;
+        try {
+            // 본문/선호 플래그 수정 (변경 감지)
+            original.update(request.getContent(), request.getLiked(), request.getDisliked());
+
+            // 이미지 재구성: 남길 기존 사진 엔티티는 같은 인스턴스를 다시 붙여 행을 유지하고(orphanRemoval 대상 아님),
+            // 빠진 사진만 orphanRemoval로 삭제, 새 사진은 뒤에 추가한다.
+            original.clearPictures();
+            for (ReviewPicture kept : keptPictures) {
+                original.addPicture(kept);
+            }
+            for (String url : savedUrls) {
+                original.addPicture(ReviewPicture.builder()
+                        .picture(url)
+                        .build());
+            }
+
+            // 태그 재구성 (기존 로직 유지)
+            reviewCategoryRepository.deleteByReviewId(reviewId);
+            List<ReviewCategory> newCategories = List.of();
+            if (request.getTags() != null && !request.getTags().isEmpty()) {
+                List<ReviewCategory> categories = request.getTags().stream()
+                        .map(tag -> ReviewCategory.builder()
+                                .review(original)   // ← 원본에 연결
+                                .tag(tag)
+                                .build())
+                        .collect(Collectors.toList());
+                newCategories = reviewCategoryRepository.saveAll(categories);
+            }
+
+            response = ReviewConverter.toInfoDTO(original, newCategories, original.getPictures());
+        } catch (RuntimeException e) {
+            if (!txSync) {
+                // 트랜잭션 동기화가 없으면(단위 테스트 등) 여기서 바로 새 파일을 지운다
+                deleteFiles(urlsToFilenames(savedUrls));
+            }
+            throw e;
+        }
+
+        if (!txSync) {
+            deleteFiles(removedFilenames);
+        }
+
+        log.info("[ReviewService - updateReview] - 리뷰 수정 완료: ID {}, 남긴 사진 {} 개, 새 사진 {} 개, 뺀 사진 {} 개",
+                reviewId, keptPictures.size(), savedUrls.size(), removedFilenames.size());
+        return response;
     }
 
     // 리뷰 삭제
@@ -325,5 +410,31 @@ public class ReviewService {
     //
     private String extractFilenameFromUrl(String imageUrl) {
         return imageUrl.substring(imageUrl.lastIndexOf("/") + 1);
+    }
+
+    // 새 사진 파일을 하나씩 저장. 중간에 실패하면 이미 저장한 파일을 지우고 예외를 다시 던진다.
+    private List<String> saveNewImages(List<MultipartFile> files) {
+        List<String> savedUrls = new ArrayList<>();
+        try {
+            for (MultipartFile file : files) {
+                savedUrls.add(fileService.saveImage(file));
+            }
+        } catch (RuntimeException e) {
+            deleteFiles(urlsToFilenames(savedUrls));
+            throw e;
+        }
+        return savedUrls;
+    }
+
+    private List<String> urlsToFilenames(List<String> urls) {
+        return urls.stream()
+                .map(this::extractFilenameFromUrl)
+                .toList();
+    }
+
+    private void deleteFiles(List<String> filenames) {
+        for (String filename : filenames) {
+            fileService.deleteFile(filename);
+        }
     }
 }
