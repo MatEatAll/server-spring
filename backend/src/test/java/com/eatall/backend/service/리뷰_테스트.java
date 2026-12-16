@@ -8,7 +8,9 @@ import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.ImageType;
 import com.eatall.backend.domain.enums.ProfileImageType;
+import com.eatall.backend.domain.enums.ReviewTag;
 import com.eatall.backend.domain.enums.RoleType;
+import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import com.eatall.backend.repository.*;
 import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -271,5 +274,93 @@ class 리뷰_테스트 {
         assertEquals(ProfileImageType.CUSTOM, profileImage.getImageSource());
         assertEquals(ImageType.DUCK, profileImage.getCustomImageType());
         assertEquals("testUser", result.get(0).getUserNickname());
+    }
+
+    // ===== #133 추천 태그 / 섞인 태그는 그대로 저장 (PL 결정) =====
+
+    @Test
+    @DisplayName("리뷰 작성 - 추천 리뷰에 추천·비추천 태그가 섞여 와도 받은 그대로 모두 저장하고 응답한다 (#133)")
+    @SuppressWarnings("unchecked")
+    void createReview_LikedWithMixedTags_SavedAsIs() {
+        // given
+        List<ReviewTag> tags = List.of(ReviewTag.GOOD_TASTE, ReviewTag.BAD_TASTE, ReviewTag.GOOD_HYGIENE);
+        ReviewRequestDTO.Create request = ReviewRequestDTO.Create.builder()
+                .markerId(10L).content("맛있지만 비싸요").liked(true).disliked(false).tags(tags)
+                .build();
+
+        given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+        com.eatall.backend.domain.mapping.MapParticipation participation = com.eatall.backend.domain.mapping.MapParticipation.builder().build();
+        given(markerRepository.findActiveByIdWithUserParticipation(10L, 1L)).willReturn(Optional.of(new MarkerWithParticipationDto(testMarker, participation)));
+        Review saved = Review.builder().id(100L).marker(testMarker).user(testUser).content("맛있지만 비싸요")
+                .liked(true).disliked(false).pictures(new ArrayList<>()).categories(new ArrayList<>()).build();
+        given(reviewRepository.save(any(Review.class))).willReturn(saved);
+        given(reviewCategoryRepository.saveAll(any())).willAnswer(inv -> inv.getArgument(0));
+
+        // when
+        ReviewResponseDTO.Create result = reviewService.createReview(request);
+
+        // then
+        ArgumentCaptor<List<ReviewCategory>> captor = ArgumentCaptor.forClass(List.class);
+        verify(reviewCategoryRepository).saveAll(captor.capture());
+        assertEquals(tags, captor.getValue().stream().map(ReviewCategory::getTag).toList());
+        assertEquals(tags, result.getTags());
+        assertTrue(result.getLiked());
+    }
+
+    @Test
+    @DisplayName("리뷰 수정 - 비추천 리뷰에 추천 태그가 섞여 와도 받은 그대로 모두 저장하고 응답한다 (#133)")
+    @SuppressWarnings("unchecked")
+    void updateReview_DislikedWithMixedTags_SavedAsIs() {
+        // given
+        List<ReviewTag> tags = List.of(ReviewTag.UNFRIENDLY, ReviewTag.FRIENDLY, ReviewTag.QUICK_SERVING);
+        ReviewRequestDTO.Update request = new ReviewRequestDTO.Update();
+        request.setContent("불친절했어요");
+        request.setLiked(false);
+        request.setDisliked(true);
+        request.setTags(tags);
+        request.setImageUrls(List.of());
+
+        given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+        Review original = Review.builder().id(100L).user(testUser).marker(testMarker).content("원래 내용")
+                .liked(true).disliked(false).pictures(new ArrayList<>()).categories(new ArrayList<>()).build();
+        com.eatall.backend.domain.mapping.MapParticipation participation = com.eatall.backend.domain.mapping.MapParticipation.builder().build();
+        given(reviewRepository.findByIdWithUserParticipation(100L, 1L)).willReturn(Optional.of(new ReviewWithParticipationDto(original, participation)));
+        given(reviewCategoryRepository.saveAll(any())).willAnswer(inv -> inv.getArgument(0));
+
+        // when
+        ReviewResponseDTO.Info result = reviewService.updateReview(100L, request);
+
+        // then
+        verify(reviewCategoryRepository).deleteByReviewId(100L);
+        ArgumentCaptor<List<ReviewCategory>> captor = ArgumentCaptor.forClass(List.class);
+        verify(reviewCategoryRepository).saveAll(captor.capture());
+        assertEquals(tags, captor.getValue().stream().map(ReviewCategory::getTag).toList());
+        assertEquals(tags, result.getTags());
+        assertTrue(result.getDisliked());
+        assertFalse(result.getLiked());
+    }
+
+    @Test
+    @DisplayName("리뷰 상세 조회 - 저장된 추천·비추천 태그가 섞여 있어도 모두 이름 그대로 돌려준다 (#133)")
+    void getReview_MixedTags_ReturnedAsIs() {
+        // given
+        given(userRepository.findById(1L)).willReturn(Optional.of(testUser));
+        Review review = Review.builder().id(100L).user(testUser).marker(testMarker).content("내용")
+                .liked(true).disliked(false).pictures(new ArrayList<>()).categories(new ArrayList<>()).build();
+        com.eatall.backend.domain.mapping.MapParticipation participation = com.eatall.backend.domain.mapping.MapParticipation.builder().build();
+        given(reviewRepository.findByIdWithUserParticipation(100L, 1L)).willReturn(Optional.of(new ReviewWithParticipationDto(review, participation)));
+        given(reviewCategoryRepository.findByReviewId(100L)).willReturn(List.of(
+                ReviewCategory.builder().review(review).tag(ReviewTag.GOOD_ATMOSPHERE).build(),
+                ReviewCategory.builder().review(review).tag(ReviewTag.LARGE_FOOD_QUANTITY).build(),
+                ReviewCategory.builder().review(review).tag(ReviewTag.REASONABLE_PRICE).build(),
+                ReviewCategory.builder().review(review).tag(ReviewTag.LONG_COOKING_TIME).build()));
+        given(reviewPictureRepository.findByReviewIdOrderById(100L)).willReturn(List.of());
+
+        // when
+        ReviewResponseDTO.Info result = reviewService.getReview(100L);
+
+        // then
+        assertEquals(List.of(ReviewTag.GOOD_ATMOSPHERE, ReviewTag.LARGE_FOOD_QUANTITY,
+                ReviewTag.REASONABLE_PRICE, ReviewTag.LONG_COOKING_TIME), result.getTags());
     }
 }
