@@ -1,12 +1,23 @@
 name: HQ Notify
 
-# 서버 HQ 에이전트(PM·PL 예약 세션)가 대표에게 보내는 Discord 알림.
-# 에이전트는 비밀 값을 갖지 않고 repository_dispatch만 보낸다:
+# 서버 HQ 에이전트(PM·PL)가 보내는 Discord 알림.
+# 에이전트는 비밀 값을 갖지 않고 repository_dispatch만 보낸다. 형식: server-hq templates/mobile-notify.md
+#
+# 대표용 (kind: 결재·긴급·알림)
 #   gh api repos/MatEatAll/server-spring/dispatches -f event_type=hq-notify \
-#     -f 'client_payload[message]=<한 줄>' -f 'client_payload[kind]=결재'
-# - secrets.DISCORD_BOT_TOKEN, vars.DISCORD_CHANNEL_ID: 이슈 알림과 같은 봇·채널
-# - vars.DISCORD_HQ_CHANNEL_ID: 따로 둘 채널 (없으면 DISCORD_CHANNEL_ID)
-# - vars.DISCORD_MENTION_USER_ID: kind가 결재·긴급일 때 멘션할 사용자 ID
+#     -f 'client_payload[kind]=결재' -f 'client_payload[message]=<한 줄>'
+# 모바일용 (kind: 이슈 처리 완료·API 변경·실시간·푸시 변경·에러·인증 변경·동작 변경·환경·운영 공지)
+#   JSON 파일로 보낸다(줄바꿈·따옴표가 깨지지 않게):
+#   gh api repos/MatEatAll/server-spring/dispatches --input notify.json
+#   {"event_type":"hq-notify","client_payload":{"kind":"…","mobile":"필요|참고","from":"PL",
+#    "title":"#170 …","url":"https://github.com/MatEatAll/…","message":"<한 줄 요약>",
+#    "f":{"mobile":"• …","changed":"…","change":"• …\n• …","deploy":"…","links":"이슈 #170 · PR #172"}}}
+#
+# - secrets.DISCORD_BOT_TOKEN: 백엔드 알림 봇(서버냥) 토큰, vars.DISCORD_CHANNEL_ID: 기본 알림 채널
+# - vars.DISCORD_HQ_CHANNEL_ID: 대표용 알림 채널 (없으면 DISCORD_CHANNEL_ID)
+# - vars.DISCORD_MOBILE_CHANNEL_ID: 모바일용 알림 채널 (없으면 대표용 채널)
+# - vars.DISCORD_MENTION_USER_ID: 결재·긴급일 때 멘션할 사용자 ID
+# - vars.DISCORD_MOBILE_MENTION_USER_ID: '모바일 반영 필요'일 때 멘션할 사용자 ID
 # repository_dispatch는 기본 브랜치(develop)에 이 파일이 있어야 동작한다.
 
 on:
@@ -25,28 +36,74 @@ jobs:
         uses: actions/github-script@v7
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
-          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_HQ_CHANNEL_ID || vars.DISCORD_CHANNEL_ID }}
+          DISCORD_HQ_CHANNEL_ID: ${{ vars.DISCORD_HQ_CHANNEL_ID || vars.DISCORD_CHANNEL_ID }}
+          DISCORD_MOBILE_CHANNEL_ID: ${{ vars.DISCORD_MOBILE_CHANNEL_ID || vars.DISCORD_HQ_CHANNEL_ID || vars.DISCORD_CHANNEL_ID }}
           DISCORD_MENTION_USER_ID: ${{ vars.DISCORD_MENTION_USER_ID }}
+          DISCORD_MOBILE_MENTION_USER_ID: ${{ vars.DISCORD_MOBILE_MENTION_USER_ID }}
         with:
           script: |
+            const DASHBOARD = "https://claude.ai/artifact/WVB6qUjksLrk3pa2SVBiQo";
+            const MOBILE_KINDS = {
+              "이슈 처리 완료": 0x16a34a,
+              "API 변경": 0x2563eb,
+              "실시간·푸시 변경": 0x2563eb,
+              "에러·인증 변경": 0x2563eb,
+              "동작 변경": 0x2563eb,
+              "환경·운영 공지": 0x6b7280,
+            };
+            // 사람이 먼저 봐야 할 순서: 할 일 → 이유 → 상세
+            const FIELDS = [
+              ["mobile", "📱 모바일 반영사항"],
+              ["changed", "🔧 바뀐 점"],
+              ["change", "📄 변경 내용"],
+            ];
+
             const token = process.env.DISCORD_BOT_TOKEN;
-            const channelId = process.env.DISCORD_CHANNEL_ID;
-            if (!token || !channelId) {
-              core.setFailed("DISCORD_BOT_TOKEN 또는 DISCORD_CHANNEL_ID 가 설정되지 않았습니다.");
-              return;
-            }
             const p = context.payload.client_payload || {};
-            const clean = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-            const message = clean(p.message, 1800);
-            if (!message) {
-              core.setFailed("client_payload.message 가 비어 있습니다.");
+            // 한 줄 값: 공백·줄바꿈을 한 칸으로
+            const line = (s, n) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+            // 여러 줄 값: 줄은 살리고 줄마다 공백 정리, 빈 줄 제거, 최대 8줄
+            const block = (s, n) => String(s ?? "").split(/\r?\n/)
+              .map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean)
+              .slice(0, 8).join("\n").slice(0, n);
+            const ids = (v) => (v || "").split(",").map((s) => s.trim()).filter((s) => /^\d+$/.test(s));
+
+            const kind = line(p.kind, 20) || "알림";
+            const isMobile = Object.hasOwn(MOBILE_KINDS, kind);
+            const channelId = isMobile ? process.env.DISCORD_MOBILE_CHANNEL_ID : process.env.DISCORD_HQ_CHANNEL_ID;
+            if (!token || !channelId) {
+              core.setFailed("DISCORD_BOT_TOKEN 또는 Discord 채널 ID가 설정되지 않았습니다.");
               return;
             }
-            const kind = clean(p.kind, 20) || "알림";
+
+            const headline = line(p.title, 240);
+            const message = line(p.message, 1800);
+            const f = p.f && typeof p.f === "object" ? p.f : {};
+            const fields = FIELDS
+              .map(([key, name]) => ({ name, value: block(f[key], 1000), inline: false }))
+              .filter((x) => x.value);
+            if (!headline && !message && !fields.length) {
+              core.setFailed("보낼 내용(title·message·f)이 비어 있습니다.");
+              return;
+            }
+
+            const needsMobile = isMobile && line(p.mobile, 10) === "필요";
             const urgent = ["결재", "긴급"].includes(kind);
-            const userIds = urgent
-              ? (process.env.DISCORD_MENTION_USER_ID || "").split(",").map((s) => s.trim()).filter((s) => /^\d+$/.test(s))
-              : [];
+            const userIds = urgent ? ids(process.env.DISCORD_MENTION_USER_ID)
+              : needsMobile ? ids(process.env.DISCORD_MOBILE_MENTION_USER_ID) : [];
+
+            const title = isMobile
+              ? `[서버 HQ] ${kind} · ${needsMobile ? "모바일 반영 필요" : "참고"}`
+              : `[서버 HQ] ${kind}`;
+            const url = /^https:\/\/github\.com\/MatEatAll\//.test(String(p.url || "")) ? p.url : DASHBOARD;
+            // 칸이 있으면 헤드라인만, 없으면 예전처럼 message를 본문으로 쓴다.
+            const description = fields.length ? (headline ? `**${headline}**` : message)
+              : (headline ? `**${headline}**\n${message}` : message);
+            const color = urgent || needsMobile ? 0xdc2626 : (isMobile ? MOBILE_KINDS[kind] : 0x2563eb);
+            // 배포·관련은 맨 아래 한 줄로
+            const meta = isMobile ? [line(f.deploy, 100), line(f.links, 200)].filter(Boolean) : [];
+            const footer = [...meta, `서버 HQ ${line(p.from, 20) || ""}`.trim()].join(" · ");
+
             const response = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages`, {
               method: "POST",
               headers: { Authorization: `Bot ${token}`, "Content-Type": "application/json" },
@@ -55,11 +112,12 @@ jobs:
                 // 메시지 안의 @everyone 등은 무시하고 지정한 사용자만 멘션한다.
                 allowed_mentions: { parse: [], users: userIds },
                 embeds: [{
-                  title: `[서버 HQ] ${kind}`,
-                  description: message,
-                  url: "https://claude.ai/artifact/WVB6qUjksLrk3pa2SVBiQo",
-                  color: urgent ? 0xdc2626 : 0x2563eb,
-                  footer: { text: `보낸 쪽: ${clean(p.from, 20) || "HQ"}` },
+                  title: title.slice(0, 256),
+                  url,
+                  description: description.slice(0, 4000) || undefined,
+                  color,
+                  fields,
+                  footer: { text: footer.slice(0, 2000) },
                   timestamp: new Date().toISOString(),
                 }],
               }),
