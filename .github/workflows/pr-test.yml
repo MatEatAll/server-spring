@@ -40,8 +40,10 @@ jobs:
 
       - name: Upload test report
         if: failure()
+        # 저장 공간 부족 등으로 업로드가 실패해도 검사 결과에 영향을 주지 않습니다 (#174)
+        continue-on-error: true
         uses: actions/upload-artifact@v5
         with:
           name: test-report
           path: backend/build/reports/tests/test
-          retention-days: 7
+          retention-days: 2

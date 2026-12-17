@@ -101,6 +101,9 @@ jobs:
         id: build
         if: steps.existing.outputs.digest == ''
         uses: docker/build-push-action@v7
+        env:
+          # 빌드 기록(*.dockerbuild) 결과 파일을 올리지 않습니다 (기본 90일 보관, #174)
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: ${{ runner.temp }}/ctx
           platforms: linux/amd64
