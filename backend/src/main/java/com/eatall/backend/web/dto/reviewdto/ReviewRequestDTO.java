@@ -30,7 +30,8 @@ public class ReviewRequestDTO {
         @Schema(description = "싫어요 여부", example = "false")
         private Boolean disliked;
 
-        @Schema(description = "선택한 리뷰 태그들")
+        @Schema(description = "선택한 리뷰 태그들. 이름(UNCOMFORTABLE_SPACE)과 번호(1)를 모두 받습니다. "
+                + "1~7 비추천, 8~14 추천 태그. 리뷰의 추천·비추천과 태그 종류가 달라도 그대로 저장합니다.")
         private List<ReviewTag> tags;
 
         @Schema(description = "리뷰 이미지 URL들")
@@ -52,7 +53,8 @@ public class ReviewRequestDTO {
         @Schema(description = "싫어요 여부", example = "false")
         private Boolean disliked;
 
-        @Schema(description = "선택된 리뷰 태그들. 이름(UNCOMFORTABLE_SPACE)과 번호(1)를 모두 받습니다.")
+        @Schema(description = "선택된 리뷰 태그들. 이름(UNCOMFORTABLE_SPACE)과 번호(1)를 모두 받습니다. "
+                + "1~7 비추천, 8~14 추천 태그. 리뷰의 추천·비추천과 태그 종류가 달라도 그대로 저장합니다.")
         private List<ReviewTag> tags;
 
         @Schema(description = "리뷰 이미지 URL들")
