@@ -146,7 +146,10 @@ public class MapService {
                         invitation.getReceiver(),
                         invitation.getSender().getNickname(),
                         invitation.getMap().getTitle(),
-                        invitation.getId()
+                        invitation.getId(),
+                        FcmService.extraData(
+                                "inviterNickname", invitation.getSender().getNickname(),
+                                "mapName", invitation.getMap().getTitle())
                 ));
 
         log.debug("[MapService - inviteUsers] 사용자(ID: {})가 지도(ID: {})에 사용자 {}명 초대", sender.getId(), mapId, invitations.size());
@@ -427,6 +430,46 @@ public class MapService {
 
         log.debug("[MapService - searchOwnerMaps] 사용자(ID: {})가 소유자(ID: {})의 지도 {}개 조회", viewerId, ownerId, maps.size());
         return MapConverter.toOwnerMapsDTO(owner, maps);
+    }
+
+    /**
+     * 로그인 사용자가 받은 대기 중(PENDING) 초대 목록 (#177)
+     * 이미 참여 중인 지도의 것(소유자로서 받은 참여 요청 포함)은 빼고, 받은 시각 최신순.
+     * 초대 건수와 관계없이 초대(지도·보낸 사람 포함) 1번 + 지도 집계 1번만 조회한다.
+     */
+    @Transactional(readOnly = true)
+    public MapResponseDTO.ReceivedInvitations searchReceivedInvitations() {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+
+        List<MapInvitation> invitations = mapInvitationRepository.findReceivedInvitations(userId, InvitationStatus.PENDING);
+        if (invitations.isEmpty()) {
+            return MapConverter.toReceivedInvitationsDTO(List.of());
+        }
+
+        List<Long> mapIds = invitations.stream()
+                .map(invitation -> invitation.getMap().getId())
+                .distinct()
+                .toList();
+
+        java.util.Map<Long, MapParticipationRepository.MapStats> statsByMapId =
+                mapParticipationRepository.countMapStatsByMapIds(mapIds).stream()
+                        .collect(Collectors.toMap(
+                                MapParticipationRepository.MapStats::getMapId,
+                                it -> it,
+                                (a, b) -> a
+                        ));
+
+        List<MapResponseDTO.ReceivedInvitation> items = invitations.stream()
+                .map(invitation -> {
+                    MapParticipationRepository.MapStats stats = statsByMapId.get(invitation.getMap().getId());
+                    long markerCount = (stats != null) ? stats.getMarkerCount() : 0L;
+                    long participantCount = (stats != null) ? stats.getParticipantCount() : 0L;
+                    return MapConverter.toReceivedInvitationDTO(invitation, markerCount, participantCount);
+                })
+                .toList();
+
+        log.debug("[MapService - searchReceivedInvitations] 사용자(ID: {})가 받은 대기 중 초대 {}건 조회", userId, items.size());
+        return MapConverter.toReceivedInvitationsDTO(items);
     }
 
     public void requestMapShare(Long mapId){

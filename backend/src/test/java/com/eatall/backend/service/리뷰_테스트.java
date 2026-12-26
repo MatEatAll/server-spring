@@ -111,6 +111,15 @@ class 리뷰_테스트 {
         // then
         assertNotNull(result);
         verify(reviewRepository, times(1)).save(any(Review.class));
+        // #177: 리뷰 알림 data에 mapId·markerId를 넘긴다
+        verify(fcmService).sendToMapMembers(
+                eq(com.eatall.backend.domain.enums.NotificationType.REVIEW_CREATED),
+                eq(1L),
+                eq(1L),
+                eq("testUser"),
+                eq("테스트 식당"),
+                eq(100L),
+                eq(java.util.Map.of("mapId", "1", "markerId", "10")));
     }
 
     @Test

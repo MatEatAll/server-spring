@@ -80,7 +80,8 @@ public class MarkerService {
                 user.getId(),
                 user.getNickname(),
                 map.getTitle(),
-                marker.getId()
+                marker.getId(),
+                FcmService.extraData("mapId", map.getId())
         );
 
         return MarkerConverter.toCreateDTO(marker);

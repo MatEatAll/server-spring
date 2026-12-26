@@ -154,6 +154,17 @@ public class MapController {
     }
 
     @Operation(
+            summary = "받은 지도 초대 목록 조회",
+            description = "로그인한 사용자가 받은 대기 중(PENDING) 지도 초대를 받은 시각 최신순으로 조회합니다(비로그인 USER400-4). "
+                    + "이미 참여 중인 지도의 것(지도 소유자로서 받은 참여 요청 포함)은 빠집니다. 없으면 빈 목록입니다. "
+                    + "title은 지도 이름이고, mapInvitationId로 수락(/{mapInvitationId}/accept)·거절(/{mapInvitationId}/reject)합니다."
+    )
+    @GetMapping("/invitations/received")
+    public ApiResponse<MapResponseDTO.ReceivedInvitations> searchReceivedInvitations(){
+        return ApiResponse.onSuccess(mapService.searchReceivedInvitations());
+    }
+
+    @Operation(
             summary = "유저의 지도 목록 조회",
             description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다."
     )

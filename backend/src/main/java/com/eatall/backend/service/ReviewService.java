@@ -107,7 +107,10 @@ public class ReviewService {
                 currentUser.getId(),
                 currentUser.getNickname(),
                 marker.getName(),
-                savedReview.getId()
+                savedReview.getId(),
+                FcmService.extraData(
+                        "mapId", marker.getMap().getId(),
+                        "markerId", marker.getId())
         );
 
         // pictures는 savedReview.getPictures() 에 이미 들어있음
