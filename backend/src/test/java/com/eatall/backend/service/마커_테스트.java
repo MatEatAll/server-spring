@@ -7,6 +7,7 @@ import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.FoodType;
 import com.eatall.backend.domain.enums.MapAuthority;
+import com.eatall.backend.domain.enums.NotificationType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.repository.MapParticipationRepository;
@@ -37,6 +38,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -132,6 +134,46 @@ class 마커_테스트 {
                 // then
                 Assertions.assertNotNull(responseDto);
                 verify(markerRepository, times(1)).save(any(Marker.class));
+        }
+
+        @DisplayName("마커 생성 알림에 data mapId를 넘긴다 (#177)")
+        @Test
+        void 마커_생성_알림_mapId_전달_테스트() {
+                Long userId = 1L;
+                Long mapId = 3L;
+                setAuthenticatedUserId(userId);
+                Map map = Map.builder().id(mapId).title("알림 지도").build();
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId)
+                                .title("치킨집")
+                                .category(FoodType.CHICKEN)
+                                .roadAddress("서울시 강남구")
+                                .mapx(1234567L)
+                                .mapy(7654321L)
+                                .build();
+                MapParticipation participation = MapParticipation.builder()
+                                .user(normalUser)
+                                .map(map)
+                                .authority(MapAuthority.ALL)
+                                .build();
+
+                given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+                given(mapRepository.findByIdWithUserParticipation(mapId, userId))
+                                .willReturn(Optional.of(new MapWithParticipationDto(map, participation)));
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
+                                .willReturn(false);
+
+                markerService.createMarker(requestDto);
+
+                verify(fcmService).sendToMapMembers(
+                                eq(NotificationType.MARKER_CREATED),
+                                eq(mapId),
+                                eq(userId),
+                                eq("userTest"),
+                                eq("알림 지도"),
+                                any(),
+                                eq(java.util.Map.of("mapId", "3")));
         }
 
         @DisplayName("중복 마커 생성 방지 예외 테스트")

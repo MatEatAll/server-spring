@@ -3,6 +3,8 @@ package com.eatall.backend.repository;
 import com.eatall.backend.domain.enums.InvitationStatus;
 import com.eatall.backend.domain.mapping.MapInvitation;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
@@ -14,4 +16,24 @@ public interface MapInvitationRepository extends JpaRepository<MapInvitation, Lo
 
     // 보낸 사람 → 받는 사람의 초대·참여 요청 중 주어진 지도들에 해당하는 것을 한 번에 조회 (#136)
     List<MapInvitation> findAllBySenderIdAndReceiverIdAndMapIdIn(Long senderId, Long receiverId, List<Long> mapIds);
+
+    /**
+     * 사용자가 받은 초대 중 주어진 상태인 것을 지도·보낸 사람과 함께 받은 시각 최신순으로 조회 (#177)
+     * 받는 사람이 이미 참여 중인(OWNER 포함) 지도의 것은 뺀다 → 소유자로서 받은 참여 요청과 이미 멤버라 수락할 수 없는 초대가 빠진다.
+     */
+    @Query("""
+        SELECT mi
+        FROM MapInvitation mi
+        JOIN FETCH mi.map m
+        JOIN FETCH mi.sender s
+        WHERE mi.receiver.id = :userId
+          AND mi.status = :status
+          AND NOT EXISTS (
+              SELECT mp.id FROM MapParticipation mp
+              WHERE mp.map = m AND mp.user.id = :userId
+          )
+        ORDER BY mi.createdAt DESC, mi.id DESC
+    """)
+    List<MapInvitation> findReceivedInvitations(@Param("userId") Long userId,
+                                                @Param("status") InvitationStatus status);
 }

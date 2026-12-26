@@ -197,4 +197,34 @@ public class MapConverter {
                 .maps(maps)
                 .build();
     }
+
+    /**
+     * 받은 대기 중 초대 한 건 DTO (#177). 지도·보낸 사람은 JOIN FETCH로 이미 읽혀 있어야 한다.
+     */
+    public static MapResponseDTO.ReceivedInvitation toReceivedInvitationDTO(
+            MapInvitation invitation,
+            long markerCount,
+            long participantCount
+    ) {
+        Map map = invitation.getMap();
+        User sender = invitation.getSender();
+        return MapResponseDTO.ReceivedInvitation.builder()
+                .mapInvitationId(invitation.getId())
+                .mapId(map.getId())
+                .title(map.getTitle())
+                .description(map.getDescription())
+                .markerCount(markerCount)
+                .participantCount(participantCount)
+                .inviterId(sender.getId())
+                .inviterNickname(sender.getNickname())
+                .inviterProfileImage(UserConverter.toProfileImageInfo(sender))
+                .invitedAt(invitation.getCreatedAt())
+                .build();
+    }
+
+    public static MapResponseDTO.ReceivedInvitations toReceivedInvitationsDTO(List<MapResponseDTO.ReceivedInvitation> invitations) {
+        return MapResponseDTO.ReceivedInvitations.builder()
+                .invitations(invitations)
+                .build();
+    }
 }

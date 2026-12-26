@@ -242,4 +242,52 @@ public class MapResponseDTO {
         private UserResponseDTO.ProfileImageInfo profileImage;
         private List<OwnerMap> maps;
     }
+
+    /**
+     * 받은 대기 중 초대 한 건 (#177)
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_ReceivedInvitation")
+    public static class ReceivedInvitation {
+        @Schema(description = "초대 id. 수락 GET /api/map/{mapInvitationId}/accept, 거절 GET /api/map/{mapInvitationId}/reject에 쓴다", example = "31")
+        private Long mapInvitationId;
+        private Long mapId;
+
+        @Schema(description = "지도 이름", example = "성수 맛집")
+        private String title;
+        private String description;
+
+        @Schema(description = "삭제되지 않은 마커 수")
+        private Long markerCount;
+
+        @Schema(description = "지도 참여자 수 (소유자 포함)")
+        private Long participantCount;
+
+        @Schema(description = "초대한 사람 id")
+        private Long inviterId;
+
+        @Schema(description = "초대한 사람 닉네임")
+        private String inviterNickname;
+
+        @Schema(description = "초대한 사람 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        private UserResponseDTO.ProfileImageInfo inviterProfileImage;
+
+        @Schema(description = "초대를 받은 시각 (ISO-8601)", example = "2026-12-26T17:56:03")
+        private LocalDateTime invitedAt;
+    }
+
+    /**
+     * 받은 대기 중 초대 목록 응답 DTO (#177). 받은 시각 최신순
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_ReceivedInvitations")
+    public static class ReceivedInvitations {
+        private List<ReceivedInvitation> invitations;
+    }
 }

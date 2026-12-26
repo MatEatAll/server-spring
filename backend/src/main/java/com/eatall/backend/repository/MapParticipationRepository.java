@@ -15,6 +15,10 @@ import java.util.Optional;
 public interface MapParticipationRepository extends JpaRepository<MapParticipation, Long> {
     Optional<MapParticipation> findByMapIdAndUserId(Long mapId, Long userId);
     List<MapParticipation> findAllByMapId(Long mapId);
+
+    // 지도 참여자와 사용자를 함께 조회. @Async 알림처럼 영속성 컨텍스트 밖에서 사용자 필드를 읽는 곳에서 쓴다 (#177)
+    @Query("SELECT mp FROM MapParticipation mp JOIN FETCH mp.user WHERE mp.map.id = :mapId")
+    List<MapParticipation> findAllWithUserByMapId(@org.springframework.data.repository.query.Param("mapId") Long mapId);
     List<MapParticipation> findAllByUserId(Long userId);
 
     // 사용자가 주어진 지도들 중 어디에 참여 중인지 한 번에 조회 (#136)
