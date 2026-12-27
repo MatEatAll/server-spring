@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -236,7 +237,18 @@ public class MarkerService {
         List<Marker> deletedMarkers = markerRepository
                 .findDeletedByUserIdWithinRetentionPeriod(user.getId(), thirtyDaysAgo);
 
-        return MarkerConverter.toDeletedInfoDTOList(deletedMarkers);
+        if (deletedMarkers.isEmpty()) {
+            return List.of();
+        }
+
+        // 지금 남아 있는 리뷰 수를 한 번에 집계 (항목마다 조회하지 않음)
+        List<Long> markerIds = deletedMarkers.stream().map(Marker::getId).toList();
+        java.util.Map<Long, Long> reviewCounts = markerRepository.countReviewsByMarkerIds(markerIds).stream()
+                .collect(Collectors.toMap(
+                        MarkerRepository.MarkerReviewCount::getMarkerId,
+                        MarkerRepository.MarkerReviewCount::getReviewCount));
+
+        return MarkerConverter.toDeletedInfoDTOList(deletedMarkers, reviewCounts);
     }
 
     // 인증된 사용자 조회

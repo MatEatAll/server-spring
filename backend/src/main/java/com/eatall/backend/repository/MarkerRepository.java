@@ -67,8 +67,9 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
 
     // ======================== 삭제된 마커 관련 ========================
 
-    // 특정 사용자의 삭제된 마커 조회 (30일 내 복구 가능한 것만)
-    @Query("SELECT m FROM Marker m WHERE m.user.id = :userId AND m.isDeleted = true AND m.deletedAt > :thirtyDaysAgo")
+    // 특정 사용자(마커 등록자)의 삭제된 마커 조회 (30일 내 복구 가능한 것만). 지도는 함께 읽는다(항목마다 지도 조회 방지)
+    @Query("SELECT m FROM Marker m LEFT JOIN FETCH m.map " +
+            "WHERE m.user.id = :userId AND m.isDeleted = true AND m.deletedAt > :thirtyDaysAgo")
     List<Marker> findDeletedByUserIdWithinRetentionPeriod(@Param("userId") Long userId,
                                                           @Param("thirtyDaysAgo") LocalDateTime thirtyDaysAgo);
 
@@ -81,4 +82,19 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     // 특정 마커의 리뷰 개수 확인
     @Query("SELECT COUNT(r) FROM Review r WHERE r.marker.id = :markerId")
     long countReviewsByMarkerId(@Param("markerId") Long markerId);
+
+    // 마커 ID 목록의 리뷰 개수를 한 번에 집계 (리뷰가 없는 마커는 결과에 없음). 빈 목록으로 호출하지 않는다
+    @Query("""
+        SELECT r.marker.id AS markerId,
+               COUNT(r.id) AS reviewCount
+        FROM Review r
+        WHERE r.marker.id IN :markerIds
+        GROUP BY r.marker.id
+    """)
+    List<MarkerReviewCount> countReviewsByMarkerIds(@Param("markerIds") List<Long> markerIds);
+
+    interface MarkerReviewCount {
+        Long getMarkerId();
+        Long getReviewCount();
+    }
 }
