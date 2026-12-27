@@ -113,6 +113,8 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_FILE_NAME(HttpStatus.BAD_REQUEST, "FILE400-6", "유효하지 않은 파일명입니다."),
     FILE_NOT_FOUND(HttpStatus.NOT_FOUND, "FILE400-7", "요청한 파일을 찾을 수 없습니다."),
     FILE_ACCESS_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "FILE400-8", "파일 접근 중 오류가 발생했습니다."),
+    // multipart 한도(application.yaml spring.servlet.multipart.*)를 넘은 요청 (#186). HTTP 413으로 보낸다.
+    UPLOAD_SIZE_EXCEEDED(HttpStatus.PAYLOAD_TOO_LARGE, "FILE400-9", "업로드 크기가 너무 큽니다. 사진은 한 장에 최대 10MB, 한 번에 합계 최대 110MB까지 보낼 수 있습니다."),
 
     //리뷰 관련
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다."),

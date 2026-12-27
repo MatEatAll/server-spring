@@ -4,11 +4,14 @@ import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.*;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalException {
     @ExceptionHandler(CryptoExceptionHandler.class)
@@ -97,6 +100,17 @@ public class GlobalException {
     @ExceptionHandler(WebSocketExceptionHandler.class)
     public ApiResponse<ErrorStatus> handleWebSocketException(WebSocketExceptionHandler handler) {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
+    // multipart 업로드 크기 한도 초과 (#186): 파일당(max-file-size)·요청 전체(max-request-size) 모두 이 예외로 온다.
+    // 처리기가 없으면 Spring 기본 처리로 HTTP 413 + 빈 본문이 나갔다. 상태는 413 그대로 두고 본문을 ApiResponse로 준다.
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ApiResponse<ErrorStatus> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex,
+                                                                HttpServletResponse response) {
+        log.warn("[GlobalException] 업로드 크기 한도 초과: {}", ex.getMessage());
+        response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+        ErrorStatus status = ErrorStatus.UPLOAD_SIZE_EXCEEDED;
+        return ApiResponse.onFailure(status.getCode(), status.getMessage(), null);
     }
 
     // @Valid 검증 실패

@@ -1,8 +1,16 @@
+# 업로드 한도 (#186): 사진 한 장 최대 10MB, 리뷰 사진 최대 10장 + review 파트 여유 → 요청 전체 110MB.
+# 넘으면 FILE400-9(HTTP 413, JSON). 운영 nginx 요청 한도는 이 값보다 크게(120m) 둔다.
+# 바꿀 때 업로드_한도_설정_테스트, ErrorStatus.UPLOAD_SIZE_EXCEEDED 메시지, API 설명을 함께 맞춘다.
+server:
+  tomcat:
+    # 한도를 넘은 요청의 남은 본문을 읽어 버리는 양. nginx 여유분(10MB)보다 커야 연결을 끊지 않고 JSON 오류를 돌려준다.
+    max-swallow-size: 20MB
+
 spring:
   servlet:
     multipart:
       max-file-size: 10MB
-      max-request-size: 50MB
+      max-request-size: 110MB
       enabled: true
   application:
     name: backend

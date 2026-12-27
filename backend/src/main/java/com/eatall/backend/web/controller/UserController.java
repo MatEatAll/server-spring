@@ -68,7 +68,8 @@ public class UserController {
                 .body(resource);
     }
 
-    @Operation(summary = "프로필 사진 변경", description = "사용자의 업로드 프로필 이미지 또는 커스텀 이미지 타입을 변경합니다.")
+    @Operation(summary = "프로필 사진 변경", description = "사용자의 업로드 프로필 이미지 또는 커스텀 이미지 타입을 변경합니다. "
+            + "업로드 한도는 리뷰 사진과 같습니다: 사진 최대 10MB, 요청 전체 최대 110MB. 넘으면 HTTP 413 + FILE400-9(JSON).")
     @PatchMapping("/profile-image")
     public ApiResponse<?> updateProfileImage(
             @ModelAttribute UserRequestDTO.UpdateProfileImage requestDto,

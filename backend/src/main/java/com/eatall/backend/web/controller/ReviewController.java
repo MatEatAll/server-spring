@@ -62,7 +62,9 @@ public class ReviewController {
         private List<String> tags;  // String으로 받아서 ReviewTag로 변환
     }
 
-    @Operation(summary = "리뷰 생성 (이미지 업로드 포함)", description = "특정 마커에 대한 새로운 리뷰를 이미지와 함께 생성합니다.")
+    @Operation(summary = "리뷰 생성 (이미지 업로드 포함)", description = "특정 마커에 대한 새로운 리뷰를 이미지와 함께 생성합니다. "
+            + "업로드 한도: 사진 한 장 최대 10MB, 요청 전체(review 파트 + 사진 합계) 최대 110MB. "
+            + "넘으면 HTTP 413 + FILE400-9(JSON).")
     @PostMapping
     public ApiResponse<ReviewResponseDTO.Create> createReviewWithFiles(
             @Parameter(description = "리뷰 데이터 (JSON)")
@@ -152,7 +154,8 @@ public class ReviewController {
                     + "'review' 파트(Content-Type: application/json)는 JSON 수정 요청과 같은 형식이며, "
                     + "imageUrls에는 수정 뒤에도 남길 기존 사진 주소를 넣습니다(이 리뷰의 사진이 아닌 주소는 무시). "
                     + "'images' 파트는 새 사진 파일 0~n개입니다. 남길 사진 + 새 사진은 최대 10장이며, "
-                    + "넘으면 REVIEW400-2. 파일 형식·크기 오류는 FILE400-4/5/6.")
+                    + "넘으면 REVIEW400-2. 파일 형식·크기 오류는 FILE400-4/5/6. "
+                    + "업로드 한도: 사진 한 장 최대 10MB, 요청 전체 최대 110MB. 넘으면 HTTP 413 + FILE400-9(JSON).")
     @PutMapping(value = "/{reviewId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<ReviewResponseDTO.Info> updateReviewWithFiles(
             @Parameter(description = "리뷰 ID", example = "1")
