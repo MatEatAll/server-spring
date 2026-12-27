@@ -14,6 +14,9 @@ public interface MapInvitationRepository extends JpaRepository<MapInvitation, Lo
 
     boolean existsByMapIdAndSenderIdAndReceiverId(Long mapId, Long senderId, Long receiverId);
 
+    // (지도, 보낸 사람, 받는 사람)은 유일 제약이라 많아야 한 건. 재초대 때 기존 기록을 되살리려고 조회한다 (#181)
+    Optional<MapInvitation> findByMapIdAndSenderIdAndReceiverId(Long mapId, Long senderId, Long receiverId);
+
     // 보낸 사람 → 받는 사람의 초대·참여 요청 중 주어진 지도들에 해당하는 것을 한 번에 조회 (#136)
     List<MapInvitation> findAllBySenderIdAndReceiverIdAndMapIdIn(Long senderId, Long receiverId, List<Long> mapIds);
 
