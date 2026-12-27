@@ -3,6 +3,7 @@ package com.eatall.backend.service;
 import com.eatall.backend.apiPayload.code.status.ErrorStatus;
 import com.eatall.backend.apiPayload.exception.handler.SocialExceptionHandler;
 import com.eatall.backend.util.FoodCategoryMapper;
+import com.eatall.backend.util.HtmlTextUtil;
 import com.eatall.backend.web.dto.restaurantdto.RestaurantSearchResponseDTO;
 import com.eatall.backend.web.dto.socialdto.response.NaverApiResponseDTO;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -53,13 +54,7 @@ public class NaverSearchService {
 
                     log.info("네이버 API 원본 응답: {}", responseBody);
 
-                    // 네이버 API 응답을 DTO로 변환
-                    NaverApiResponseDTO naverResponse = objectMapper.readValue(responseBody, NaverApiResponseDTO.class);
-
-                    // 네이버 응답을 RestaurantSearchResponseDTO로 변환
-                    return naverResponse.getItems().stream()
-                            .map(this::convertToRestaurantDTO)
-                            .collect(Collectors.toList());
+                    return toRestaurantDTOs(responseBody);
         } catch (JsonProcessingException e) {
             log.error("[NaverSearchService-searchRestaurants] 네이버 API 응답 파싱 에러", e);
             throw new SocialExceptionHandler(ErrorStatus.NAVER_RESPONSE_PARSE_FAILED);
@@ -69,24 +64,26 @@ public class NaverSearchService {
         }
     }
 
+    // 네이버 API 원본 응답(JSON)을 검색 결과 목록으로 변환 (테스트에서 직접 부름)
+    List<RestaurantSearchResponseDTO> toRestaurantDTOs(String responseBody) throws JsonProcessingException {
+        NaverApiResponseDTO naverResponse = objectMapper.readValue(responseBody, NaverApiResponseDTO.class);
+        return naverResponse.getItems().stream()
+                .map(this::convertToRestaurantDTO)
+                .collect(Collectors.toList());
+    }
+
     // 네이버 응답을 RestaurantSearchResponseDTO로 변환하는 메서드
     private RestaurantSearchResponseDTO convertToRestaurantDTO(NaverApiResponseDTO.Item item){
         return RestaurantSearchResponseDTO.builder()
-                .title(removeHtmlTags(item.getTitle()))
+                // 태그를 지운 뒤 HTML 문자(&amp; 등)를 한 번만 푼다 (#189)
+                .title(HtmlTextUtil.unescapeOnce(HtmlTextUtil.removeTags(item.getTitle())))
                 .category(FoodCategoryMapper.convertToFoodType(item.getCategory()))
-                .address(item.getAddress())
-                .roadAddress(item.getRoadAddress())
+                .address(HtmlTextUtil.unescapeOnce(item.getAddress()))
+                .roadAddress(HtmlTextUtil.unescapeOnce(item.getRoadAddress()))
                 .hashTags(FoodCategoryMapper.convertToHashTagList(item.getCategory()))
                 .mapx(item.getMapx())
                 .mapy(item.getMapy())
                 .telephone(item.getTelephone())
                 .build();
-    }
-
-    // HTML 태그 제거 메서드
-    private String removeHtmlTags(String text) {
-        if (text == null) return null;
-        return text.replaceAll("<[^>]*>", "");
-
     }
 }
