@@ -228,14 +228,15 @@ public class MarkerService {
         return MarkerConverter.toRestoreDTO(marker);
     }
 
-    // 삭제된 마커 목록 조회 (복구용)
+    // 삭제된 마커 목록 조회 (복구용): 내가 지금 ALL 권한을 가진 지도의 30일 이내 삭제 마커 (#185).
+    // restoreMarker의 권한 확인(validateMapAuthority(participation, ALL))과 같은 조건이라, 목록에 있으면 권한상 복구할 수 있다.
     @Transactional(readOnly = true)
     public List<MarkerResponseDTO.DeletedInfo> getMyDeletedMarkers() {
         User user = getAuthenticatedUser();
         LocalDateTime thirtyDaysAgo = LocalDateTime.now().minusDays(30);
 
         List<Marker> deletedMarkers = markerRepository
-                .findDeletedByUserIdWithinRetentionPeriod(user.getId(), thirtyDaysAgo);
+                .findDeletedInMapsWithAuthorityWithinRetentionPeriod(user.getId(), MapAuthority.ALL, thirtyDaysAgo);
 
         if (deletedMarkers.isEmpty()) {
             return List.of();

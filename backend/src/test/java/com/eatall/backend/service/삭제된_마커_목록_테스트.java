@@ -3,6 +3,7 @@ package com.eatall.backend.service;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.User;
+import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.repository.MapParticipationRepository;
 import com.eatall.backend.repository.MapRepository;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.verify;
 /**
  * #185 삭제된 마커 목록: 지도 id·이름, 지금 남아 있는 리뷰 수를 채우고
  * 리뷰 수는 마커 수와 관계없이 한 번에 집계한다(항목마다 조회하지 않음).
+ * 목록은 복구 권한과 같은 기준(내가 ALL 권한인 지도)으로 조회한다(2회차).
  */
 @ExtendWith(MockitoExtension.class)
 class 삭제된_마커_목록_테스트 {
@@ -87,7 +89,7 @@ class 삭제된_마커_목록_테스트 {
         Marker b = deletedMarker(11L, lunch, deletedAt);
         Marker c = deletedMarker(12L, dinner, deletedAt);
 
-        given(markerRepository.findDeletedByUserIdWithinRetentionPeriod(eq(1L), any(LocalDateTime.class)))
+        given(markerRepository.findDeletedInMapsWithAuthorityWithinRetentionPeriod(eq(1L), eq(MapAuthority.ALL), any(LocalDateTime.class)))
                 .willReturn(List.of(a, b, c));
         // 마커 12는 리뷰가 모두 지워져 집계 결과에 없음 → 0
         given(markerRepository.countReviewsByMarkerIds(List.of(10L, 11L, 12L)))
@@ -109,6 +111,10 @@ class 삭제된_마커_목록_테스트 {
                         tuple(12L, 8L, "저녁 지도", 0L, null));
         assertThat(result.get(0).getRestorableUntil()).isEqualTo(deletedAt.plusDays(30));
 
+        // 목록 기준: 복구와 같은 ALL 권한으로, 로그인 사용자 id로 한 번 조회
+        verify(markerRepository, times(1))
+                .findDeletedInMapsWithAuthorityWithinRetentionPeriod(eq(1L), eq(MapAuthority.ALL), any(LocalDateTime.class));
+
         // N+1 재발 방지: 일괄 집계 1회, 단건 집계는 호출하지 않음
         verify(markerRepository, times(1)).countReviewsByMarkerIds(anyList());
         verify(markerRepository, never()).countReviewsByMarkerId(anyLong());
@@ -120,7 +126,7 @@ class 삭제된_마커_목록_테스트 {
         // given
         setAuthenticatedUserId(1L);
         given(userRepository.findById(1L)).willReturn(Optional.of(me));
-        given(markerRepository.findDeletedByUserIdWithinRetentionPeriod(eq(1L), any(LocalDateTime.class)))
+        given(markerRepository.findDeletedInMapsWithAuthorityWithinRetentionPeriod(eq(1L), eq(MapAuthority.ALL), any(LocalDateTime.class)))
                 .willReturn(List.of());
 
         // when

@@ -127,10 +127,11 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "삭제된 마커 목록", description = "내가 등록한 마커 중 삭제 후 30일이 지나지 않은 마커 목록을 조회합니다. "
-            + "삭제한 사람이 아니라 마커 등록자 기준입니다(삭제자는 저장하지 않음). 리뷰가 없는 마커는 삭제 즉시 완전히 지워져 목록에 나오지 않습니다. "
+    @Operation(summary = "삭제된 마커 목록", description = "내가 지금 ALL 권한을 가진 지도의 마커 중 삭제 후 30일이 지나지 않은 마커 목록을 조회합니다. "
+            + "누가 등록했는지·누가 지웠는지와 관계없이, 복구 권한(그 지도의 ALL 권한)과 같은 기준입니다. "
+            + "그래서 ALL이 아닌 등록자(READ·EDIT)나 강퇴된 사람의 목록에는 나오지 않습니다. 리뷰가 없는 마커는 삭제 즉시 완전히 지워져 목록에 나오지 않습니다. "
             + "항목마다 지도 ID·이름(mapId, mapTitle)과 지금 남아 있는 리뷰 수(reviewCount)를 주고, deletionReason은 항상 null입니다. "
-            + "순서는 정해져 있지 않습니다. 복구는 그 지도에서 ALL 권한이 있어야 합니다.")
+            + "순서는 정해져 있지 않습니다.")
     @GetMapping("/deleted")
     public ApiResponse<List<MarkerResponseDTO.DeletedInfo>> getMyDeletedMarkers() {
         log.info("[MarkerController - getMyDeletedMarkers] - 삭제된 마커 목록 조회");
