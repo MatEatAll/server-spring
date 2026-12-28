@@ -96,21 +96,26 @@ public class MarkerConverter {
                 .build();
     }
 
-    // 삭제된 마커 정보 변환
-    public static MarkerResponseDTO.DeletedInfo toDeletedInfoDTO(Marker marker) {
+    // 삭제된 마커 정보 변환 (reviewCount: 지금 남아 있는 리뷰 수, deletionReason: 저장하지 않으므로 null)
+    public static MarkerResponseDTO.DeletedInfo toDeletedInfoDTO(Marker marker, long reviewCount) {
+        com.eatall.backend.domain.entity.Map map = marker.getMap();
         return MarkerResponseDTO.DeletedInfo.builder()
                 .markerId(marker.getId())
                 .markerName(marker.getName())
                 .roadAddress(marker.getRoadAddress())
                 .deletedAt(marker.getDeletedAt())
                 .restorableUntil(marker.getDeletedAt().plusDays(30))
+                .reviewCount(reviewCount)
+                .mapId(map != null ? map.getId() : null)
+                .mapTitle(map != null ? map.getTitle() : null)
                 .build();
     }
 
-    // 삭제된 마커 정보 리스트 변환
-    public static List<MarkerResponseDTO.DeletedInfo> toDeletedInfoDTOList(List<Marker> markers) {
+    // 삭제된 마커 정보 리스트 변환 (reviewCounts에 없는 마커는 리뷰 0개)
+    public static List<MarkerResponseDTO.DeletedInfo> toDeletedInfoDTOList(List<Marker> markers,
+                                                                          Map<Long, Long> reviewCounts) {
         return markers.stream()
-                .map(MarkerConverter::toDeletedInfoDTO)
+                .map(marker -> toDeletedInfoDTO(marker, reviewCounts.getOrDefault(marker.getId(), 0L)))
                 .collect(Collectors.toList());
     }
 }

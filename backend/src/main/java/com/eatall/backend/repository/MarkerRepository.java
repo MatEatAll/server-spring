@@ -3,6 +3,7 @@ package com.eatall.backend.repository;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.enums.FoodType;
 import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
+import com.eatall.backend.domain.enums.MapAuthority;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -67,10 +68,22 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
 
     // ======================== 삭제된 마커 관련 ========================
 
-    // 특정 사용자의 삭제된 마커 조회 (30일 내 복구 가능한 것만)
-    @Query("SELECT m FROM Marker m WHERE m.user.id = :userId AND m.isDeleted = true AND m.deletedAt > :thirtyDaysAgo")
-    List<Marker> findDeletedByUserIdWithinRetentionPeriod(@Param("userId") Long userId,
-                                                          @Param("thirtyDaysAgo") LocalDateTime thirtyDaysAgo);
+    // 사용자가 지금 주어진 권한(복구와 같은 ALL)으로 참여한 지도의 삭제된 마커 조회 (30일 내 복구 가능한 것만, #185).
+    // 등록자·삭제자·역할(OWNER)과 무관하고, 복구 권한 확인(MapValidator.validateMapAuthority: 참여 정보의 authority)과 같은 조건이다.
+    // 지도는 함께 읽는다(항목마다 지도 조회 방지). 참여 확인은 EXISTS라 마커가 중복되지 않는다.
+    @Query("""
+        SELECT m FROM Marker m
+        JOIN FETCH m.map mp
+        WHERE m.isDeleted = true
+          AND m.deletedAt > :thirtyDaysAgo
+          AND EXISTS (
+              SELECT 1 FROM MapParticipation p
+              WHERE p.map.id = mp.id AND p.user.id = :userId AND p.authority = :authority
+          )
+    """)
+    List<Marker> findDeletedInMapsWithAuthorityWithinRetentionPeriod(@Param("userId") Long userId,
+                                                                     @Param("authority") MapAuthority authority,
+                                                                     @Param("thirtyDaysAgo") LocalDateTime thirtyDaysAgo);
 
     // 완전 삭제 대상 조회 (30일 경과한 소프트 삭제 마커들)
     @Query("SELECT m FROM Marker m WHERE m.isDeleted = true AND m.deletedAt < :thirtyDaysAgo")
@@ -81,4 +94,19 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     // 특정 마커의 리뷰 개수 확인
     @Query("SELECT COUNT(r) FROM Review r WHERE r.marker.id = :markerId")
     long countReviewsByMarkerId(@Param("markerId") Long markerId);
+
+    // 마커 ID 목록의 리뷰 개수를 한 번에 집계 (리뷰가 없는 마커는 결과에 없음). 빈 목록으로 호출하지 않는다
+    @Query("""
+        SELECT r.marker.id AS markerId,
+               COUNT(r.id) AS reviewCount
+        FROM Review r
+        WHERE r.marker.id IN :markerIds
+        GROUP BY r.marker.id
+    """)
+    List<MarkerReviewCount> countReviewsByMarkerIds(@Param("markerIds") List<Long> markerIds);
+
+    interface MarkerReviewCount {
+        Long getMarkerId();
+        Long getReviewCount();
+    }
 }

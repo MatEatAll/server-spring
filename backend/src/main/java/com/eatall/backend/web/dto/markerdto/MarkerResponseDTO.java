@@ -84,13 +84,25 @@ public class MarkerResponseDTO {
     @AllArgsConstructor
     @Schema(name = "MarkerResponseDTO_DeletedInfo")
     public static class DeletedInfo {
+        @Schema(description = "마커 ID")
         private Long markerId;
+        @Schema(description = "마커 이름")
         private String markerName;
+        @Schema(description = "도로명 주소 (없으면 지번 주소)")
         private String roadAddress;
+        @Schema(description = "삭제 시각")
         private LocalDateTime deletedAt;
+        @Schema(description = "복구 가능 기한 (삭제 시각 + 30일)")
         private LocalDateTime restorableUntil;
+        @Schema(description = "지금 이 마커에 남아 있는 리뷰 수 (0 이상). 마커를 삭제해도 리뷰는 지워지지 않는다. "
+                + "삭제 뒤 리뷰 작성자가 리뷰를 지우면 줄어들어 삭제 당시 수보다 작을 수 있다", example = "3")
         private Long reviewCount;
+        @Schema(description = "삭제 사유. 현재 항상 null (서버가 삭제 사유를 받거나 저장하지 않는 예약 필드)", nullable = true)
         private String deletionReason;
+        @Schema(description = "마커가 속한 지도 ID", example = "7")
+        private Long mapId;
+        @Schema(description = "마커가 속한 지도 이름 (조회 시점의 지도 이름)", example = "회사 점심 지도")
+        private String mapTitle;
     }
 
 
