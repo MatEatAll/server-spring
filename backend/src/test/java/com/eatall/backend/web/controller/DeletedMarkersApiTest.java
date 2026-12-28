@@ -1,6 +1,7 @@
 package com.eatall.backend.web.controller;
 
 import com.eatall.backend.config.jwt.JwtTokenProvider;
+import com.eatall.backend.converter.MarkerConverter;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.Marker;
 import com.eatall.backend.domain.entity.Review;
@@ -13,6 +14,10 @@ import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.UserRepository;
+import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.jayway.jsonpath.JsonPath;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,10 +32,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -69,6 +76,8 @@ class DeletedMarkersApiTest {
     private EntityManager entityManager;
     @Autowired
     private JdbcTemplate jdbcTemplate;
+    @Autowired
+    private ObjectMapper objectMapper;
 
     private final String suffix = UUID.randomUUID().toString().substring(0, 8);
 
@@ -242,6 +251,97 @@ class DeletedMarkersApiTest {
                 .andExpect(jsonPath("$.result", hasSize(0)));
     }
 
+    @Test
+    @DisplayName("#193 삭제된 마커의 foodCategory는 지우기 전 지도 마커 목록(GET /api/markers/map/{mapId})의 foodCategory와 같은 값·형식이다")
+    void foodCategoryMatchesMapMarkerList() throws Exception {
+        User me = saveUser("food");
+        Map map = saveMap("음식 지도", me);
+        Marker cafe = saveMarker(map, me, "을지로 카페", "서울 중구 을지로 31", false, FoodType.CAFE);
+        saveReview(cafe, me);
+        Marker seafood = saveMarker(map, me, "을지로 횟집", "서울 중구 을지로 32", false, FoodType.SEAFOOD);
+        saveReview(seafood, me);
+        entityManager.flush();
+        entityManager.clear();
+
+        Long cafeId = cafe.getId();
+        Long seafoodId = seafood.getId();
+
+        // 지우기 전 지도 마커 목록의 foodCategory를 읽어 둔다
+        String mapBody = mockMvc.perform(get("/api/markers/map/" + map.getId()).header("Authorization", bearer(me)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andReturn().getResponse().getContentAsString();
+        List<Object> cafeBefore = JsonPath.read(mapBody, "$.result[?(@.markerId == " + cafeId + ")].foodCategory");
+        List<Object> seafoodBefore = JsonPath.read(mapBody, "$.result[?(@.markerId == " + seafoodId + ")].foodCategory");
+        assertThat(cafeBefore).containsExactly("CAFE");
+        assertThat(seafoodBefore).containsExactly("SEAFOOD");
+
+        // 리뷰가 있으므로 soft delete
+        mockMvc.perform(delete("/api/markers/" + cafeId).header("Authorization", bearer(me)))
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.result.deletionType").value("SOFT_DELETE"));
+        mockMvc.perform(delete("/api/markers/" + seafoodId).header("Authorization", bearer(me)))
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.result.deletionType").value("SOFT_DELETE"));
+        entityManager.flush();
+        entityManager.clear();
+
+        String itemCafe = "$.result[?(@.markerId == " + cafeId + ")]";
+        String itemSeafood = "$.result[?(@.markerId == " + seafoodId + ")]";
+        mockMvc.perform(get(API).header("Authorization", bearer(me)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.result", hasSize(2)))
+                // 새 필드: 지도 마커 목록과 같은 값(enum 이름 문자열)
+                .andExpect(jsonPath(itemCafe + ".foodCategory", contains(cafeBefore.toArray())))
+                .andExpect(jsonPath(itemSeafood + ".foodCategory", contains(seafoodBefore.toArray())))
+                .andExpect(jsonPath(itemCafe + ".foodCategory", contains("CAFE")))
+                .andExpect(jsonPath(itemSeafood + ".foodCategory", contains("SEAFOOD")))
+                // 기존 필드 이름·값 유지
+                .andExpect(jsonPath(itemCafe + ".markerName", contains("을지로 카페")))
+                .andExpect(jsonPath(itemCafe + ".roadAddress", contains("서울 중구 을지로 31")))
+                .andExpect(jsonPath(itemCafe + ".reviewCount", contains(1)))
+                .andExpect(jsonPath(itemCafe + ".mapId", contains(map.getId().intValue())))
+                .andExpect(jsonPath(itemCafe + ".mapTitle", contains("음식 지도")))
+                .andExpect(jsonPath(itemCafe + ".deletionReason", contains(nullValue())));
+    }
+
+    @Test
+    @DisplayName("#193 음식 종류가 없는 마커는 응답 JSON에 \"foodCategory\": null 키가 나온다 (앱이 쓰는 ObjectMapper로 직렬화)")
+    void foodCategoryNullIsSerializedWithKey() throws Exception {
+        // DB food_category가 NOT NULL이라 API로는 null 마커를 저장할 수 없다 → 변환 결과를 앱의 ObjectMapper 빈으로 직렬화해 확인
+        Map map = Map.builder().id(7L).title("회사 점심 지도").build();
+        Marker noCategory = Marker.builder()
+                .id(42L)
+                .map(map)
+                .name("종류 없는 마커")
+                .roadAddress("서울 중구 을지로 1")
+                .isDeleted(true)
+                .deletedAt(LocalDateTime.of(2026, 12, 27, 20, 45, 10))
+                .build();
+
+        MarkerResponseDTO.DeletedInfo info = MarkerConverter.toDeletedInfoDTO(noCategory, 3L);
+        JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(info));
+
+        assertThat(json.has("foodCategory")).isTrue();
+        assertThat(json.get("foodCategory").isNull()).isTrue();
+        // 기존 필드는 그대로
+        assertThat(json.get("markerId").asLong()).isEqualTo(42L);
+        assertThat(json.get("mapTitle").asText()).isEqualTo("회사 점심 지도");
+        assertThat(json.get("reviewCount").asLong()).isEqualTo(3L);
+        assertThat(json.has("deletionReason")).isTrue();
+
+        // 종류가 있으면 지도 마커 목록(Info)과 같은 문자열
+        Marker korean = Marker.builder()
+                .id(43L).map(map).name("국밥").foodCategory(FoodType.KOREAN)
+                .isDeleted(true).deletedAt(LocalDateTime.of(2026, 12, 27, 20, 45, 10))
+                .build();
+        JsonNode deletedJson = objectMapper.readTree(objectMapper.writeValueAsString(MarkerConverter.toDeletedInfoDTO(korean, 1L)));
+        JsonNode infoJson = objectMapper.readTree(objectMapper.writeValueAsString(MarkerConverter.toInfoDTO(korean)));
+        assertThat(deletedJson.get("foodCategory")).isEqualTo(infoJson.get("foodCategory"));
+        assertThat(deletedJson.get("foodCategory").asText()).isEqualTo("KOREAN");
+    }
+
     private String bearer(User user) {
         return "Bearer " + jwtTokenProvider.generateToken(user.getId(), List.of("ROLE_USER")).getAccessToken();
     }
@@ -283,11 +383,15 @@ class DeletedMarkersApiTest {
     }
 
     private Marker saveMarker(Map map, User owner, String name, String roadAddress, boolean deleted) {
+        return saveMarker(map, owner, name, roadAddress, deleted, FoodType.KOREAN);
+    }
+
+    private Marker saveMarker(Map map, User owner, String name, String roadAddress, boolean deleted, FoodType foodCategory) {
         Marker marker = Marker.builder()
                 .map(map)
                 .user(owner)
                 .name(name)
-                .foodCategory(FoodType.KOREAN)
+                .foodCategory(foodCategory)
                 .roadAddress(roadAddress)
                 .mapX(1L)
                 .mapY(1L)
