@@ -166,7 +166,9 @@ public class MapController {
 
     @Operation(
             summary = "유저의 지도 목록 조회",
-            description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다."
+            description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다. "
+                    + "각 지도의 nickname·profileImage는 지도 소유자 정보입니다(내가 만든 지도면 내 정보, host로 구분). "
+                    + "소유자가 없는 지도(탈퇴 등)는 nickname '존재하지 않는 회원입니다', profileImage null."
     )
     @GetMapping
     public ApiResponse<MapResponseDTO.SearchMaps> searchMapList(){

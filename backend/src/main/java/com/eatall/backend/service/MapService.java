@@ -5,6 +5,7 @@ import com.eatall.backend.apiPayload.exception.handler.*;
 import com.eatall.backend.config.auth.AuthenticationUtil;
 import com.eatall.backend.converter.MapConverter;
 import com.eatall.backend.converter.UserConverter;
+import com.eatall.backend.domain.constant.UserConstant;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.InvitationStatus;
@@ -342,12 +343,27 @@ public class MapService {
                                 it -> it
                         ));
 
+        // 지도별 소유자(OWNER 참여 행의 사용자)를 한 번에 조회 (#182). 소유자가 여럿인 비정상 데이터면 먼저 생긴 참여 행을 쓴다
+        java.util.Map<Long, User> ownerByMapId = mapIds.isEmpty()
+                ? java.util.Map.of()
+                : mapParticipationRepository.findAllWithUserByMapIdInAndRole(mapIds, MapRole.OWNER).stream()
+                        .collect(Collectors.toMap(
+                                mp -> mp.getMap().getId(),
+                                MapParticipation::getUser,
+                                (first, second) -> first
+                        ));
+
         List<MapResponseDTO.SearchMap> maps = mapParticipations.stream()
                 .map(participation -> {
                     Map map = participation.getMap();
                     boolean isHost = participation.getRole() == MapRole.OWNER;
 
-                    User user = participation.getUser();
+                    // 내가 소유자면 내 참여 행의 사용자, 아니면 그 지도의 소유자 (#182)
+                    User owner = isHost ? participation.getUser() : ownerByMapId.get(map.getId());
+                    if (owner == null) {
+                        // 소유자 참여 행이 없는 지도(소유자 탈퇴 등): 목록 전체를 실패시키지 않고 탈퇴 회원 표시로 내보낸다
+                        log.warn("[MapService - searchMapList] 소유자 참여 행이 없는 지도(ID: {})", map.getId());
+                    }
 
                     MapParticipationRepository.MapStats stats = statsByMapId.get(map.getId());
                     long markerCount = (stats != null) ? stats.getMarkerCount() : 0L;
@@ -355,8 +371,8 @@ public class MapService {
 
                     return MapConverter.toMapListDTO(
                             map,
-                            user.getNickname(),
-                            UserConverter.toProfileImageInfo(user),
+                            owner != null ? owner.getNickname() : UserConstant.WITHDRAWN_USER_NICKNAME,
+                            owner != null ? UserConverter.toProfileImageInfo(owner) : null,
                             isHost,
                             participation.getAuthority(), // 이미 불러온 내 참여 행의 권한 재사용 (추가 쿼리 없음, #137)
                             markerCount,

@@ -158,8 +158,8 @@ public class MapResponseDTO {
     }
 
     /**
-     * 특정 유저가 소유한 지도 단일 정보 DTO
-     * ex) 지도 제목, 설명, 작성자 정보 포함
+     * 내 지도 목록(소유하거나 참여 중인 지도)의 단일 정보 DTO
+     * ex) 지도 제목, 설명, 지도 소유자 정보 포함 (#182)
      */
     @Getter
     @NoArgsConstructor
@@ -170,9 +170,10 @@ public class MapResponseDTO {
         private Long mapId;
         private String title;
         private String description;
+        @Schema(description = "지도 소유자 닉네임. 내가 만든 지도(host=true)면 내 닉네임. 소유자가 없는 지도(탈퇴 등)면 '존재하지 않는 회원입니다' (#182)")
         private String nickname;
 
-        @Schema(description = "지도 사용자 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        @Schema(description = "지도 소유자 프로필 이미지 정보. 내가 만든 지도(host=true)면 내 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다. 소유자가 없는 지도(탈퇴 등)면 null (#182)")
         private UserResponseDTO.ProfileImageInfo profileImage;
         private Long markerCount;
         private Long participantCount;
@@ -186,7 +187,7 @@ public class MapResponseDTO {
     }
 
     /**
-     * 특정 유저가 소유한 지도 리스트 응답 DTO
+     * 내 지도 목록(소유하거나 참여 중인 지도) 응답 DTO
      */
     @Getter
     @NoArgsConstructor

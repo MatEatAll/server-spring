@@ -5,6 +5,7 @@ import com.eatall.backend.apiPayload.exception.handler.MapExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.MapInvitationExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.MapParticipationExceptionHandler;
 import com.eatall.backend.apiPayload.exception.handler.UserExceptionHandler;
+import com.eatall.backend.domain.constant.UserConstant;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.*;
@@ -424,6 +425,67 @@ class 지도_테스트 {
         verify(mapParticipationRepository, times(1)).findAllByUserId(userId);
         verify(mapParticipationRepository, times(1)).countMapStatsByMapIds(any());
         verify(mapParticipationRepository, never()).findByMapIdAndUserId(anyLong(), anyLong());
+        verify(mapParticipationRepository, never()).findAllByMapId(anyLong());
+    }
+
+    @DisplayName("지도 목록의 nickname·profileImage는 지도 소유자 값이고(내 지도는 내 값), 소유자는 지도 수와 관계없이 한 번에 조회한다 (#182)")
+    @Test
+    void 지도_목록_조회_소유자_정보_테스트() {
+        Long userId = normalUser.getId();
+        setAuthenticatedUserId(userId);
+
+        User ownerA = User.builder().id(7L).nickname("ownerA").email("a@test.com").roleName(RoleType.ROLE_USER)
+                .customImageType(ImageType.FOX).build();
+        User ownerB = User.builder().id(8L).nickname("ownerB").email("b@test.com").roleName(RoleType.ROLE_USER)
+                .profileImage("https://example.com/b.png").build();
+
+        Map ownedMap = mapOf(10L, "내 지도");
+        Map joinedA = mapOf(20L, "A 지도");
+        Map joinedB = mapOf(30L, "B 지도");
+        Map orphan = mapOf(40L, "주인 없는 지도");
+
+        given(mapParticipationRepository.findAllByUserId(userId)).willReturn(List.of(
+                participationOf(ownedMap, normalUser, MapRole.OWNER, MapAuthority.ALL),
+                participationOf(joinedA, normalUser, MapRole.MEMBER, MapAuthority.READ),
+                participationOf(joinedB, normalUser, MapRole.MEMBER, MapAuthority.EDIT),
+                participationOf(orphan, normalUser, MapRole.MEMBER, MapAuthority.READ)
+        ));
+        given(mapParticipationRepository.countMapStatsByMapIds(List.of(10L, 20L, 30L, 40L))).willReturn(List.of());
+        given(mapParticipationRepository.findAllWithUserByMapIdInAndRole(List.of(10L, 20L, 30L, 40L), MapRole.OWNER))
+                .willReturn(List.of(
+                        participationOf(ownedMap, normalUser, MapRole.OWNER, MapAuthority.ALL),
+                        participationOf(joinedA, ownerA, MapRole.OWNER, MapAuthority.ALL),
+                        participationOf(joinedB, ownerB, MapRole.OWNER, MapAuthority.ALL)
+                ));
+
+        MapResponseDTO.SearchMaps response = mapService.searchMapList();
+
+        Assertions.assertEquals(4, response.getMaps().size());
+        MapResponseDTO.SearchMap owned = response.getMaps().get(0);
+        MapResponseDTO.SearchMap a = response.getMaps().get(1);
+        MapResponseDTO.SearchMap b = response.getMaps().get(2);
+        MapResponseDTO.SearchMap o = response.getMaps().get(3);
+
+        // 내 지도: 내 값 (기존과 같음)
+        Assertions.assertTrue(owned.isHost());
+        Assertions.assertEquals("userTest", owned.getNickname());
+        // 참여 지도: 소유자 값, 프로필 변환은 기존 규칙(UserConverter.toProfileImageInfo)
+        Assertions.assertFalse(a.isHost());
+        Assertions.assertEquals("ownerA", a.getNickname());
+        Assertions.assertEquals(ProfileImageType.CUSTOM, a.getProfileImage().getImageSource());
+        Assertions.assertEquals(ImageType.FOX, a.getProfileImage().getCustomImageType());
+        Assertions.assertEquals(MapAuthority.READ, a.getMyAuthority());
+        Assertions.assertEquals("ownerB", b.getNickname());
+        Assertions.assertEquals(ProfileImageType.UPLOADED, b.getProfileImage().getImageSource());
+        Assertions.assertEquals("https://example.com/b.png", b.getProfileImage().getProfileImageUrl());
+        Assertions.assertEquals(MapAuthority.EDIT, b.getMyAuthority());
+        // 소유자 행 없음: 목록은 그대로, 탈퇴 회원 표시
+        Assertions.assertEquals(UserConstant.WITHDRAWN_USER_NICKNAME, o.getNickname());
+        Assertions.assertNull(o.getProfileImage());
+
+        // 소유자 조회 1회. 지도별 소유자 조회 없음 (N+1 금지)
+        verify(mapParticipationRepository, times(1)).findAllWithUserByMapIdInAndRole(any(), any());
+        verify(mapParticipationRepository, never()).findByMapIdAndRole(anyLong(), any());
         verify(mapParticipationRepository, never()).findAllByMapId(anyLong());
     }
 
