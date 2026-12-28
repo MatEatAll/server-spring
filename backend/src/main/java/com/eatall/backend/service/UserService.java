@@ -86,8 +86,10 @@ public class UserService {
         if (!optionalUser.isPresent()) {
             // 신규 회원인데 닉네임이 없으면 가입을 시도하지 않고 정해진 코드로 알린다 (#151)
             validateNicknameForSignUp(requestDto.getNickname());
+            // 앞뒤 공백을 뺀 값으로 중복 확인·저장한다 (#179)
+            String nickname = normalizeNickname(requestDto.getNickname());
 
-            if (userRepository.existsByNickname(requestDto.getNickname())) {
+            if (userRepository.existsByNickname(nickname)) {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
             }
 
@@ -96,7 +98,7 @@ public class UserService {
             ImageType customImageType = userInfo.isDefaultProfileImage() ? ImageType.CAT : null;
 
             User newUser = User.builder()
-                    .nickname(requestDto.getNickname())
+                    .nickname(nickname)
                     .email(userInfo.getEmail())
                     .profileImage(profileImageUrl)
                     .customImageType(customImageType)
@@ -119,13 +121,15 @@ public class UserService {
         if (!optionalUser.isPresent()) {
             // 신규 회원인데 닉네임이 없으면 가입을 시도하지 않고 정해진 코드로 알린다 (#151)
             validateNicknameForSignUp(requestDto.getNickname());
+            // 앞뒤 공백을 뺀 값으로 중복 확인·저장한다 (#179)
+            String nickname = normalizeNickname(requestDto.getNickname());
 
-            if (userRepository.existsByNickname(requestDto.getNickname())) {
+            if (userRepository.existsByNickname(nickname)) {
                 throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
             }
 
             User newUser = User.builder()
-                    .nickname(requestDto.getNickname())
+                    .nickname(nickname)
                     .email(userInfo.getEmail())
                     .profileImage(userInfo.getProfileImage())
                     .provider(SocialType.NAVER)
@@ -150,8 +154,16 @@ public class UserService {
         }
     }
 
+    /**
+     * 닉네임 비교·저장용 값: 앞뒤 공백(전각 공백·탭 포함)만 빼고 가운데 공백은 그대로 둔다 (#179).
+     * 공백 기준은 가입 검증의 {@link String#isBlank()}와 같은 {@link Character#isWhitespace(int)}.
+     */
+    private String normalizeNickname(String nickname) {
+        return nickname == null ? null : nickname.strip();
+    }
+
     public void verifyNickname(String nickname) {
-        if (userRepository.existsByNickname(nickname)) {
+        if (userRepository.existsByNickname(normalizeNickname(nickname))) {
             throw new UserExceptionHandler(ErrorStatus.NICKNAME_ALREADY_EXISTS);
         }
     }
