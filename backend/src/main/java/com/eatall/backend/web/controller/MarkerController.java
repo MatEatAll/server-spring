@@ -49,7 +49,8 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "마커 생성", description = "음식점 검색 결과를 바탕으로 특정 지도에 새로운 마커를 생성합니다.")
+    @Operation(summary = "마커 생성", description = "음식점 검색 결과를 바탕으로 특정 지도에 새로운 마커를 생성합니다. "
+            + "그 지도의 권한이 EDIT·ALL인 멤버만 등록할 수 있고, READ 멤버는 MAP400-2를 받습니다.")
     @PostMapping
     public ApiResponse<MarkerResponseDTO.Create> createMarker(
             @Valid @RequestBody MarkerRequestDTO.Create request) {

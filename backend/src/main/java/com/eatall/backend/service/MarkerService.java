@@ -55,6 +55,9 @@ public class MarkerService {
         MapWithParticipationDto mapResult = getMapAndValidateParticipation(requestDto.getMapId(), user);
         Map map = mapResult.getMap();
 
+        // 마커 등록 권한: 지도 권한 EDIT·ALL (READ는 MAP400-2, #190)
+        mapValidator.validateMapWriteAuthority(mapResult.getParticipation());
+
         // 도로명 주소가 없는 장소는 지번 주소를 마커 주소로 사용 (#153)
         String markerAddress = requestDto.getMarkerAddress();
 
