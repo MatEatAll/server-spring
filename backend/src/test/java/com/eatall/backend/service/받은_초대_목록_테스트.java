@@ -128,7 +128,7 @@ class 받은_초대_목록_테스트 {
         given(mapParticipationRepository.findByMapIdAndUserId(10L, owner.getId())).willReturn(Optional.of(
                 MapParticipation.builder().map(map).user(owner).role(MapRole.OWNER).authority(MapAuthority.ALL).build()));
         given(mapParticipationRepository.existsByMapIdAndUserId(10L, ME)).willReturn(false);
-        given(mapInvitationRepository.existsByMapIdAndSenderIdAndReceiverId(10L, owner.getId(), ME)).willReturn(false);
+        given(mapInvitationRepository.findByMapIdAndSenderIdAndReceiverId(10L, owner.getId(), ME)).willReturn(Optional.empty());
 
         MapRequestDTO.Invite request = new MapRequestDTO.Invite();
         ReflectionTestUtils.setField(request, "userIds", List.of(ME));

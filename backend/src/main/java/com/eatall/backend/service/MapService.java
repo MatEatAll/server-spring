@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -125,9 +126,20 @@ public class MapService {
                         throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
                     }
 
-                    // 초대 대상이 이미 초대된 상태인지 확인
-                    if (mapInvitationRepository.existsByMapIdAndSenderIdAndReceiverId(map.getId(), sender.getId(), receiverId)) {
-                        throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
+                    // 같은 (지도, 보낸 사람, 받는 사람) 초대 기록이 있으면 (#181)
+                    // - PENDING: 답을 기다리는 초대가 있으므로 막는다
+                    // - ACCEPTED(뒤에 강퇴·탈퇴)·DECLINED: 유일 제약 때문에 새 행 대신 그 기록을 PENDING으로 되살린다
+                    //   (지금 참여 중인 사람은 위에서 이미 막혔다)
+                    Optional<MapInvitation> existing = mapInvitationRepository
+                            .findByMapIdAndSenderIdAndReceiverId(map.getId(), sender.getId(), receiverId);
+                    if (existing.isPresent()) {
+                        MapInvitation invitation = existing.get();
+                        if (invitation.getStatus() == InvitationStatus.PENDING) {
+                            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
+                        }
+                        log.debug("[MapService - inviteUsers] 초대(ID: {})를 {}에서 PENDING으로 되살림", invitation.getId(), invitation.getStatus());
+                        invitation.updateStatus(InvitationStatus.PENDING);
+                        return invitation;
                     }
 
                     return MapInvitation.builder()
