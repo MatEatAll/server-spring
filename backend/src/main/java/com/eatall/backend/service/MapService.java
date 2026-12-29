@@ -213,6 +213,12 @@ public class MapService {
         log.debug("[MapService - acceptInvitation] 사용자(ID: {})가 {}(ID: {})를 수락, 사용자(ID: {})가 지도(ID: {})에 참여",
                 currentUser.getId(), joinRequest ? "참여 요청" : "초대", mapInvitation.getId(), newParticipant.getId(), map.getId());
         mapParticipationRepository.save(participation);
+
+        // 반대 방향 대기 기록(초대 ↔ 참여 요청)을 닫고, 참여 요청 수락이면 요청자에게 알린다 (#198)
+        closeOppositePendingRecord(mapInvitation);
+        if (joinRequest) {
+            notifyJoinRequestAccepted(mapInvitation, currentUser);
+        }
     }
 
     /**
@@ -500,6 +506,12 @@ public class MapService {
         return MapConverter.toReceivedInvitationsDTO(items);
     }
 
+    /**
+     * 지도 참여 요청 (#166, #198). 보낸 사람=요청자, 받는 사람=지도 소유자.
+     * 검사 순서: 지도 없음 MAP400-1 → 소유자 없음 MAP_PARTICIPANT400-1 → 자기 지도 MAP_INVITATION400-4
+     * → 이미 참여 중 MAP_PARTICIPANT400-2 → 대기 중 요청 MAP_INVITATION400-3 → 거절 24시간 안 MAP_INVITATION400-5.
+     * 거절(24시간 지남)·수락 뒤 강퇴된 기록은 새 행 대신 PENDING으로 되살린다(유일 제약 유지). 저장·되살림 뒤 소유자에게 알림.
+     */
     public void requestMapShare(Long mapId){
         Long senderId = AuthenticationUtil.getAuthenticatedUserId();
 
@@ -517,22 +529,24 @@ public class MapService {
             throw new MapParticipationExceptionHandler(ErrorStatus.CANT_INVITE_SELF);
         }
 
-        // 이미 초대됐는지 확인
-        if(mapInvitationRepository.existsByMapIdAndSenderIdAndReceiverId(mapId, senderId, receiver.getId())){
-            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
+        // 이미 참여 중인 지도에는 요청할 수 없다 (#198)
+        if (mapParticipationRepository.existsByMapIdAndUserId(mapId, senderId)) {
+            throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
         }
 
-        User sender = userRepository.findById(senderId)
-                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+        MapInvitation mapInvitation = reviveJoinRequest(mapId, senderId, receiver.getId())
+                .orElseGet(() -> {
+                    User sender = userRepository.findById(senderId)
+                            .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+                    return mapInvitationRepository.save(MapInvitation.builder()
+                            .map(map)
+                            .sender(sender)
+                            .receiver(receiver)
+                            .status(InvitationStatus.PENDING)
+                            .build());
+                });
 
-        MapInvitation mapInvitation = MapInvitation.builder()
-                .map(map)
-                .sender(sender)
-                .receiver(receiver)
-                .status(InvitationStatus.PENDING)
-                .build();
-
-        mapInvitationRepository.save(mapInvitation);
+        notifyJoinRequest(mapInvitation, map, receiver);
     }
 
     private User getAuthenticatedUser() {
@@ -576,5 +590,129 @@ public class MapService {
 
         log.warn("[MapService - validateAuthority] 권한 없음: {}", userAuthority);
         throw new MapExceptionHandler(ErrorStatus.MAP_FORBIDDEN_AUTHORITY);
+    }
+
+    // ===== #198 지도 참여 요청: 받은 요청 목록·취소·재요청·알림 =====
+
+    /** 거절된 참여 요청을 다시 보낼 수 있을 때까지의 시간 (#198) */
+    static final java.time.Duration JOIN_REQUEST_RETRY_AFTER = java.time.Duration.ofHours(24);
+
+    /**
+     * 지도 소유자가 받은 대기 중(PENDING) 참여 요청 목록 (#198)
+     * 내가 OWNER인 지도에 온 요청만, 요청자가 이미 참여 중인 것은 빼고, 요청 시각 최신순. 쿼리 1번(지도·요청자 JOIN FETCH).
+     */
+    @Transactional(readOnly = true)
+    public MapResponseDTO.ReceivedJoinRequests searchReceivedJoinRequests() {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+
+        List<MapResponseDTO.ReceivedJoinRequest> items = mapInvitationRepository
+                .findReceivedJoinRequests(userId, InvitationStatus.PENDING, MapRole.OWNER).stream()
+                .map(MapConverter::toReceivedJoinRequestDTO)
+                .toList();
+
+        log.debug("[MapService - searchReceivedJoinRequests] 사용자(ID: {})가 받은 대기 중 참여 요청 {}건 조회", userId, items.size());
+        return MapConverter.toReceivedJoinRequestsDTO(items);
+    }
+
+    /**
+     * 요청자가 자기 대기 중 참여 요청을 취소한다 (#198). 기록을 지운다(상태 값을 늘리지 않기 위해).
+     * 지도 없음 MAP400-1, 소유자 없음 MAP_PARTICIPANT400-1, 내 요청 없음 MAP_INVITATION400-1, 이미 처리됨 MAP_INVITATION400-2.
+     * 대상이 (이 지도, 보낸 사람=나, 받는 사람=소유자) 기록이라 요청자 본인만 취소할 수 있다.
+     */
+    public void cancelJoinRequest(Long mapId) {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        getMapById(mapId);
+
+        MapParticipation ownerParticipation = mapParticipationRepository.findByMapIdAndRole(mapId, MapRole.OWNER)
+                .orElseThrow(() -> new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPANT_NOT_EXISTS));
+
+        MapInvitation joinRequest = mapInvitationRepository
+                .findByMapIdAndSenderIdAndReceiverId(mapId, userId, ownerParticipation.getUser().getId())
+                .orElseThrow(() -> new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_NOT_EXISTS));
+
+        if (joinRequest.getStatus() != InvitationStatus.PENDING) {
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_PROCESSED);
+        }
+
+        mapInvitationRepository.delete(joinRequest);
+        log.debug("[MapService - cancelJoinRequest] 사용자(ID: {})가 지도(ID: {}) 참여 요청(ID: {})을 취소", userId, mapId, joinRequest.getId());
+    }
+
+    /**
+     * 같은 (지도, 요청자, 소유자) 기록이 있으면 규칙대로 처리한다 (#198).
+     * PENDING → MAP_INVITATION400-3, 거절 뒤 24시간 안 → MAP_INVITATION400-5,
+     * 그 밖(거절 24시간 지남, 수락 뒤 강퇴·나감)은 PENDING으로 되살려 돌려준다. 기록이 없으면 빈 값.
+     */
+    private Optional<MapInvitation> reviveJoinRequest(Long mapId, Long senderId, Long ownerId) {
+        Optional<MapInvitation> existing = mapInvitationRepository.findByMapIdAndSenderIdAndReceiverId(mapId, senderId, ownerId);
+        if (existing.isEmpty()) {
+            return Optional.empty();
+        }
+
+        MapInvitation joinRequest = existing.get();
+        if (joinRequest.getStatus() == InvitationStatus.PENDING) {
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
+        }
+        if (joinRequest.getStatus() == InvitationStatus.DECLINED
+                && joinRequest.getUpdatedAt() != null
+                && joinRequest.getUpdatedAt().isAfter(java.time.LocalDateTime.now().minus(JOIN_REQUEST_RETRY_AFTER))) {
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_JOIN_REQUEST_RETRY_TOO_SOON);
+        }
+
+        log.debug("[MapService - reviveJoinRequest] 참여 요청(ID: {})을 {}에서 PENDING으로 되살림", joinRequest.getId(), joinRequest.getStatus());
+        joinRequest.updateStatus(InvitationStatus.PENDING);
+        return Optional.of(joinRequest);
+    }
+
+    /**
+     * 수락한 기록의 반대 방향(초대 ↔ 참여 요청) 기록이 PENDING이면 ACCEPTED로 닫는다 (#198).
+     * 닫지 않으면 강퇴 뒤 예전 대기 기록이 목록에 다시 나타난다. 거절·수락된 반대 기록은 그대로 둔다.
+     */
+    private void closeOppositePendingRecord(MapInvitation accepted) {
+        mapInvitationRepository.findByMapIdAndSenderIdAndReceiverId(
+                        accepted.getMap().getId(), accepted.getReceiver().getId(), accepted.getSender().getId())
+                .filter(opposite -> opposite.getStatus() == InvitationStatus.PENDING)
+                .ifPresent(opposite -> {
+                    log.debug("[MapService - closeOppositePendingRecord] 반대 방향 대기 기록(ID: {})을 ACCEPTED로 닫음", opposite.getId());
+                    opposite.updateStatus(InvitationStatus.ACCEPTED);
+                });
+    }
+
+    /**
+     * 소유자에게 참여 요청 알림 (#198). @Async 스레드에는 영속성 컨텍스트가 없으므로 받는 사람을 먼저 초기화해 넘긴다.
+     */
+    private void notifyJoinRequest(MapInvitation joinRequest, Map map, User owner) {
+        org.hibernate.Hibernate.initialize(owner);
+        User requester = joinRequest.getSender();
+        fcmService.sendToUser(
+                NotificationType.MAP_JOIN_REQUEST,
+                owner,
+                requester.getNickname(),
+                map.getTitle(),
+                joinRequest.getId(),
+                FcmService.extraData(
+                        "requesterId", requester.getId(),
+                        "requesterNickname", requester.getNickname(),
+                        "mapId", map.getId(),
+                        "mapName", map.getTitle()));
+    }
+
+    /**
+     * 요청자에게 참여 요청 수락 알림 (#198). 받는 사람(요청자)은 지연 로딩 프록시일 수 있어 먼저 초기화한다.
+     */
+    private void notifyJoinRequestAccepted(MapInvitation joinRequest, User owner) {
+        User requester = joinRequest.getSender();
+        org.hibernate.Hibernate.initialize(requester);
+        Map map = joinRequest.getMap();
+        fcmService.sendToUser(
+                NotificationType.MAP_JOIN_ACCEPTED,
+                requester,
+                owner.getNickname(),
+                map.getTitle(),
+                joinRequest.getId(),
+                FcmService.extraData(
+                        "mapId", map.getId(),
+                        "mapName", map.getTitle(),
+                        "ownerNickname", owner.getNickname()));
     }
 }

@@ -39,4 +39,31 @@ public interface MapInvitationRepository extends JpaRepository<MapInvitation, Lo
     """)
     List<MapInvitation> findReceivedInvitations(@Param("userId") Long userId,
                                                 @Param("status") InvitationStatus status);
+
+    /**
+     * 지도 소유자가 받은 참여 요청 중 주어진 상태인 것을 지도·요청자와 함께 요청 시각 최신순으로 조회 (#198)
+     * - 받는 사람이 그 지도의 OWNER인 기록만(= 참여 요청). 내가 받은 초대는 나오지 않는다.
+     * - 요청자가 지금 그 지도에 참여 중인 것은 뺀다.
+     * - 요청 시각은 updatedAt: PENDING 기록의 마지막 변경은 생성 또는 되살림뿐이다.
+     */
+    @Query("""
+        SELECT mi
+        FROM MapInvitation mi
+        JOIN FETCH mi.map m
+        JOIN FETCH mi.sender s
+        WHERE mi.receiver.id = :userId
+          AND mi.status = :status
+          AND EXISTS (
+              SELECT o.id FROM MapParticipation o
+              WHERE o.map = m AND o.user.id = :userId AND o.role = :ownerRole
+          )
+          AND NOT EXISTS (
+              SELECT p.id FROM MapParticipation p
+              WHERE p.map = m AND p.user = s
+          )
+        ORDER BY mi.updatedAt DESC, mi.id DESC
+    """)
+    List<MapInvitation> findReceivedJoinRequests(@Param("userId") Long userId,
+                                                 @Param("status") InvitationStatus status,
+                                                 @Param("ownerRole") com.eatall.backend.domain.enums.MapRole ownerRole);
 }

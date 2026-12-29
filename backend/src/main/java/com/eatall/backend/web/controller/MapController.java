@@ -76,7 +76,8 @@ public class MapController {
 
     @Operation(
             summary = "초대 수락",
-            description = "지도 초대를 수락합니다."
+            description = "지도 초대를 수락합니다. 소유자가 받은 참여 요청(POST /{mapId}/share)을 수락할 때도 씁니다(요청자가 참여하고 요청자에게 MAP_JOIN_ACCEPTED 알림). "
+                    + "수락하면 반대 방향의 대기 중 초대·참여 요청도 ACCEPTED로 닫힙니다. 이미 처리된 기록 MAP_INVITATION400-2, 받은 기록이 없거나 취소됨 MAP_INVITATION400-1."
     )
     @GetMapping("/{mapInvitationId}/accept")
     public ApiResponse<SuccessStatus> acceptInvitation(
@@ -88,7 +89,7 @@ public class MapController {
 
     @Operation(
             summary = "초대 거절",
-            description = "지도 초대를 거절합니다."
+            description = "지도 초대를 거절합니다. 소유자가 받은 참여 요청을 거절할 때도 씁니다(알림 없음, 요청자는 24시간 뒤 다시 요청 가능)."
     )
     @GetMapping("/{mapInvitationId}/reject")
     public ApiResponse<SuccessStatus> rejectInvitation(
@@ -176,13 +177,38 @@ public class MapController {
     }
 
     @Operation(
-            summary = "지도 공유 요청",
-            description = "지도를 외부에 공유하도록 요청합니다."
+            summary = "지도 참여 요청",
+            description = "지도 소유자에게 이 지도에 참여하고 싶다고 요청합니다(소유자에게 MAP_JOIN_REQUEST 알림). "
+                    + "자기 지도 MAP_INVITATION400-4, 이미 참여 중 MAP_PARTICIPANT400-2, 대기 중 요청 있음 MAP_INVITATION400-3, "
+                    + "거절된 지 24시간 안 MAP_INVITATION400-5. 거절 24시간 뒤·강퇴 뒤에는 같은 요청 번호로 다시 요청됩니다."
     )
     @PostMapping("/{mapId}/share")
     public ApiResponse<SuccessStatus> requestMapShare(
             @PathVariable Long mapId){
         mapService.requestMapShare(mapId);
         return ApiResponse.onSuccess(SuccessStatus._OK);
+    }
+
+    @Operation(
+            summary = "지도 참여 요청 취소",
+            description = "내가 이 지도 소유자에게 보낸 대기 중 참여 요청을 취소합니다(기록 삭제, 알림 없음, 바로 다시 요청 가능). "
+                    + "보낸 요청이 없으면 MAP_INVITATION400-1, 이미 수락·거절된 요청은 MAP_INVITATION400-2, 지도 없음 MAP400-1."
+    )
+    @DeleteMapping("/{mapId}/share")
+    public ApiResponse<SuccessStatus> cancelJoinRequest(
+            @PathVariable Long mapId){
+        mapService.cancelJoinRequest(mapId);
+        return ApiResponse.onSuccess(SuccessStatus._OK);
+    }
+
+    @Operation(
+            summary = "받은 지도 참여 요청 목록 조회",
+            description = "로그인한 사용자가 소유자(OWNER)인 지도에 온 대기 중(PENDING) 참여 요청을 요청 시각 최신순으로 조회합니다(비로그인 USER400-4). "
+                    + "요청자가 이미 참여 중인 것은 빠집니다. 없으면 빈 목록입니다. 받은 초대 목록과 겹치지 않습니다. "
+                    + "title은 지도 이름이고, mapInvitationId로 수락(/{mapInvitationId}/accept)·거절(/{mapInvitationId}/reject)합니다."
+    )
+    @GetMapping("/join-requests/received")
+    public ApiResponse<MapResponseDTO.ReceivedJoinRequests> searchReceivedJoinRequests(){
+        return ApiResponse.onSuccess(mapService.searchReceivedJoinRequests());
     }
 }
