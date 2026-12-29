@@ -175,7 +175,8 @@ public class MapController {
             description = "ownerId 사용자가 소유(OWNER)한 지도 목록을 최신 생성 순으로 조회합니다. 로그인한 사용자만 호출할 수 있습니다(비로그인 USER400-4). "
                     + "각 지도에 조회자의 참여 여부(joined)와 조회자가 보낸 참여 요청 상태(requestStatus: NONE/PENDING/ACCEPTED/DECLINED)를 함께 돌려줍니다. "
                     + "없는 사용자는 USER400-1, 소유한 지도가 없으면 빈 목록입니다. "
-                    + "thumbnailUrl은 지도 대표 사진 주소이고 없으면 null입니다 (#197)."
+                    + "thumbnailUrl은 지도 공개 설정이 생기기 전까지 사진이 있어도 항상 null입니다(필드는 유지, 본인 ownerId로 조회해도 null). "
+                    + "지도 사진 주소는 내 지도 목록(GET /api/map)에서만 받습니다 (#197, #209)."
     )
     @GetMapping("/owners/{ownerId}/maps")
     public ApiResponse<MapResponseDTO.OwnerMaps> searchOwnerMaps(

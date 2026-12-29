@@ -231,7 +231,8 @@ public class MapResponseDTO {
         @Schema(description = "조회한 사용자가 소유자에게 보낸 참여 요청(POST /api/map/{mapId}/share) 상태. 요청이 없으면 NONE")
         private MapJoinRequestStatus requestStatus;
 
-        @Schema(description = THUMBNAIL_URL_DESCRIPTION, nullable = true, example = "/api/reviews/images/map_3f2c9a1e-0000-0000-0000-000000000000.jpg")
+        @Schema(description = "지도 대표 사진 주소. 지도 공개 설정이 생기기 전까지는 사진이 있어도 항상 null입니다(필드는 유지). "
+                + "사진 주소는 내 지도 목록(GET /api/map)의 thumbnailUrl로만 받습니다 (#197, #209)", nullable = true)
         private String thumbnailUrl;
     }
 
