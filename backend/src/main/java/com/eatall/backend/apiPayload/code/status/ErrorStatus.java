@@ -128,6 +128,10 @@ public enum ErrorStatus implements BaseErrorCode {
     CHAT_MESSAGE_EMPTY(HttpStatus.BAD_REQUEST, "CHAT400-1", "메시지 내용은 비어 있을 수 없습니다."),
     CHAT_ROOM_CLOSED(HttpStatus.BAD_REQUEST, "CHAT400-2", "종료된 채팅방에는 메시지를 보낼 수 없습니다."),
 
+    //공지사항 관련 (#199)
+    NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTICE404-1", "해당하는 공지사항을 찾을 수 없습니다."),
+    NOTICE_ADMIN_ONLY(HttpStatus.FORBIDDEN, "NOTICE403-1", "관리자만 공지사항을 작성·수정·삭제할 수 있습니다."),
+
     //WebSocket 관련
     WEBSOCKET_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "WEBSOCKET401-1", "유효한 WebSocket 인증 토큰이 없습니다."),
     WEBSOCKET_AUTHENTICATION_REQUIRED(HttpStatus.UNAUTHORIZED, "WEBSOCKET401-2", "WebSocket 인증 정보가 없습니다."),

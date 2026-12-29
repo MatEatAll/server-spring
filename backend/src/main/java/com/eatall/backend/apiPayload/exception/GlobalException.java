@@ -97,6 +97,12 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
+    // 공지사항 (#199): NOTICE404-1, NOTICE403-1
+    @ExceptionHandler(NoticeExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleNoticeException(NoticeExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
     @ExceptionHandler(WebSocketExceptionHandler.class)
     public ApiResponse<ErrorStatus> handleWebSocketException(WebSocketExceptionHandler handler) {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
