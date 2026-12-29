@@ -70,6 +70,10 @@ class 지도_테스트 {
     @Mock
     private MapInvitationRepository mapInvitationRepository;
 
+    // #198: 참여 요청 수락 시 요청자 알림을 보내므로 목으로 둔다
+    @Mock
+    private FcmService fcmService;
+
     private User normalUser;
 
     @BeforeEach

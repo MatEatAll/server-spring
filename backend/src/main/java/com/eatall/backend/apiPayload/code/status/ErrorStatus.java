@@ -95,6 +95,8 @@ public enum ErrorStatus implements BaseErrorCode {
     MAP_INVITATION_ALREADY_PROCESSED(HttpStatus.INTERNAL_SERVER_ERROR, "MAP_INVITATION400-2", "이미 처리된 지도 초대입니다."),
     MAP_INVITATION_ALREADY_EXISTS(HttpStatus.CONFLICT, "MAP_INVITATION400-3", "해당 지도에 이미 초대되었습니다."),
     CANT_INVITE_SELF(HttpStatus.INTERNAL_SERVER_ERROR, "MAP_INVITATION400-4", "자기 자신은 초대할 수 없습니다."),
+    // 거절된 참여 요청을 거절 뒤 24시간 안에 다시 보냄 (#198). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
+    MAP_JOIN_REQUEST_RETRY_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "MAP_INVITATION400-5", "거절된 참여 요청은 하루가 지난 뒤 다시 보낼 수 있습니다."),
 
     //관리자 관련
     ADMIN_NOT_EXISTS(HttpStatus.NOT_FOUND, "ADMIN400-1", "해당하는 관리자를 찾을 수 없습니다."),

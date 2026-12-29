@@ -32,6 +32,14 @@ public class NotificationMessageFactory {
                     "문의 답변이 등록되었어요",
                     targetName + " 문의에 대한 답변이 도착했어요."
             );
+            case MAP_JOIN_REQUEST -> new NotificationMessage(
+                    actorName + "님의 참여 요청",
+                    targetName + " 지도에 참여를 요청했어요."
+            );
+            case MAP_JOIN_ACCEPTED -> new NotificationMessage(
+                    actorName + "님이 참여 요청을 수락했어요",
+                    targetName + " 지도에 참여했어요."
+            );
         };
     }
 }

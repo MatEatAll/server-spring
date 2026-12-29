@@ -227,4 +227,28 @@ public class MapConverter {
                 .invitations(invitations)
                 .build();
     }
+
+    /**
+     * 받은 참여 요청 한 건 DTO (#198). 지도·요청자는 JOIN FETCH로 이미 읽혀 있어야 한다.
+     * 요청 시각은 마지막 변경 시각(updatedAt, 되살림 반영), 비어 있으면 생성 시각.
+     */
+    public static MapResponseDTO.ReceivedJoinRequest toReceivedJoinRequestDTO(MapInvitation joinRequest) {
+        Map map = joinRequest.getMap();
+        User requester = joinRequest.getSender();
+        return MapResponseDTO.ReceivedJoinRequest.builder()
+                .mapInvitationId(joinRequest.getId())
+                .mapId(map.getId())
+                .title(map.getTitle())
+                .requesterId(requester.getId())
+                .requesterNickname(requester.getNickname())
+                .requesterProfileImage(UserConverter.toProfileImageInfo(requester))
+                .requestedAt(joinRequest.getUpdatedAt() != null ? joinRequest.getUpdatedAt() : joinRequest.getCreatedAt())
+                .build();
+    }
+
+    public static MapResponseDTO.ReceivedJoinRequests toReceivedJoinRequestsDTO(List<MapResponseDTO.ReceivedJoinRequest> joinRequests) {
+        return MapResponseDTO.ReceivedJoinRequests.builder()
+                .joinRequests(joinRequests)
+                .build();
+    }
 }

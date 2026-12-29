@@ -291,4 +291,45 @@ public class MapResponseDTO {
     public static class ReceivedInvitations {
         private List<ReceivedInvitation> invitations;
     }
+
+    /**
+     * 지도 소유자가 받은 대기 중 참여 요청 한 건 (#198)
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_ReceivedJoinRequest")
+    public static class ReceivedJoinRequest {
+        @Schema(description = "참여 요청 id. 수락 GET /api/map/{mapInvitationId}/accept, 거절 GET /api/map/{mapInvitationId}/reject에 쓴다", example = "31")
+        private Long mapInvitationId;
+        private Long mapId;
+
+        @Schema(description = "지도 이름", example = "성수 맛집")
+        private String title;
+
+        @Schema(description = "요청한 사람 id")
+        private Long requesterId;
+
+        @Schema(description = "요청한 사람 닉네임")
+        private String requesterNickname;
+
+        @Schema(description = "요청한 사람 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
+        private UserResponseDTO.ProfileImageInfo requesterProfileImage;
+
+        @Schema(description = "마지막으로 요청한 시각 (ISO-8601, 시간대 없음). 거절·강퇴 뒤 다시 요청하면 그 시각", example = "2026-12-29T10:15:30")
+        private LocalDateTime requestedAt;
+    }
+
+    /**
+     * 지도 소유자가 받은 대기 중 참여 요청 목록 응답 DTO (#198). 요청 시각 최신순
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_ReceivedJoinRequests")
+    public static class ReceivedJoinRequests {
+        private List<ReceivedJoinRequest> joinRequests;
+    }
 }
