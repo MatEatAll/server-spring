@@ -22,6 +22,9 @@ import lombok.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Arrays;
 import java.util.List;
@@ -39,6 +42,7 @@ public class MapService {
     private final MapParticipationRepository mapParticipationRepository;
     private final MapInvitationRepository mapInvitationRepository;
     private final FcmService fcmService;
+    private final FileService fileService;
 
     public MapResponseDTO.Create createMap(MapRequestDTO.Create requestDto){
         User user = getAuthenticatedUser();
@@ -77,8 +81,100 @@ public class MapService {
         }
 
         Map map = mapParticipation.getMap();
+        String thumbnailUrl = map.getThumbnailUrl();
 
         mapRepository.delete(map);
+
+        // 대표 사진 파일은 지도 삭제가 커밋된 뒤에 지운다. 롤백되면 남긴다 (#197)
+        deleteThumbnailFilesAfterTransaction(mapId, thumbnailUrl, null);
+    }
+
+    /**
+     * 지도 대표 사진 올리기·바꾸기 (#197)
+     * 지도 소유자(OWNER)만 할 수 있다. 검사 순서: 지도 없음 MAP400-1 → 비참여 MAP_PARTICIPANT400-1 → 소유자 아님 MAP400-3 → 파일 없음 FILE400-3.
+     * 파일은 검사를 모두 통과한 뒤에 저장하고(남의 지도에 파일이 쌓이지 않게), 옛 파일은 커밋 뒤에 지운다(롤백되면 새 파일을 지운다).
+     */
+    public MapResponseDTO.Thumbnail updateThumbnail(Long mapId, MultipartFile image) {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        Map map = validateOwner(mapId, userId).getMap();
+
+        if (image == null || image.isEmpty()) {
+            throw new FileExceptionHandler(ErrorStatus.EMPTY_FILE);
+        }
+
+        String newUrl = fileService.saveMapThumbnail(image);
+        String oldUrl = map.getThumbnailUrl();
+        map.updateThumbnailUrl(newUrl);
+
+        deleteThumbnailFilesAfterTransaction(mapId, oldUrl, newUrl);
+
+        log.debug("[MapService - updateThumbnail] 사용자(ID: {})가 지도(ID: {}) 대표 사진 변경 (옛 사진 있음: {})", userId, mapId, oldUrl != null);
+        return MapConverter.toThumbnailDTO(map);
+    }
+
+    /**
+     * 지도 대표 사진 지우기 (#197). 소유자만, 사진이 없어도 성공(멱등). 파일은 커밋 뒤에 지운다.
+     */
+    public MapResponseDTO.Thumbnail deleteThumbnail(Long mapId) {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        Map map = validateOwner(mapId, userId).getMap();
+
+        String oldUrl = map.getThumbnailUrl();
+        if (oldUrl != null) {
+            map.updateThumbnailUrl(null);
+            deleteThumbnailFilesAfterTransaction(mapId, oldUrl, null);
+        }
+
+        log.debug("[MapService - deleteThumbnail] 사용자(ID: {})가 지도(ID: {}) 대표 사진 삭제 (사진 있었음: {})", userId, mapId, oldUrl != null);
+        return MapConverter.toThumbnailDTO(map);
+    }
+
+    /**
+     * 커밋되면 onCommit 파일을, 롤백되면 onRollback 파일을 지운다(리뷰 수정 #135와 같은 방식).
+     * 트랜잭션 동기화가 없으면(단위 테스트 등) 바로 onCommit 파일을 지운다.
+     */
+    private void deleteThumbnailFilesAfterTransaction(Long mapId, String onCommit, String onRollback) {
+        if (onCommit == null && onRollback == null) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteThumbnailFile(mapId, onCommit);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_COMMITTED) {
+                    deleteThumbnailFile(mapId, onCommit);
+                } else if (status == STATUS_ROLLED_BACK) {
+                    deleteThumbnailFile(mapId, onRollback);
+                }
+            }
+        });
+    }
+
+    /**
+     * 지도 대표 사진 파일 하나를 지운다. 실패해도 요청은 성공으로 두고 WARN 로그만 남긴다(디스크에 고아 파일만 남음).
+     * 서버가 저장한 지도 사진(파일명 map_ 접두어)만 지워, 다른 주소가 들어 있어도 리뷰 사진을 지우지 않는다.
+     */
+    private void deleteThumbnailFile(Long mapId, String url) {
+        if (url == null) {
+            return;
+        }
+        String fileName = url.substring(url.lastIndexOf('/') + 1);
+        if (!fileName.startsWith(FileService.MAP_THUMBNAIL_FILE_PREFIX)) {
+            log.warn("[MapService] 지도 사진 파일이 아니어서 지우지 않음 mapId={}, file={}", mapId, fileName);
+            return;
+        }
+        boolean deleted;
+        try {
+            deleted = fileService.deleteFile(url);
+        } catch (RuntimeException e) {
+            deleted = false;
+        }
+        if (!deleted) {
+            log.warn("[MapService] 지도 썸네일 파일 삭제 실패 mapId={}, file={}", mapId, fileName);
+        }
     }
 
     public MapResponseDTO.UpdateTitle updateTitle(MapRequestDTO.UpdateTitle requestDto, Long mapId){
@@ -345,7 +441,8 @@ public class MapService {
     @Transactional(readOnly = true)
     public MapResponseDTO.SearchMaps searchMapList(){
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        List<MapParticipation> mapParticipations = mapParticipationRepository.findAllByUserId(userId);
+        // 지도를 함께 읽어 지도마다 지도 행을 다시 조회하지 않는다 (#197 N+1 수정, thumbnailUrl도 같은 행)
+        List<MapParticipation> mapParticipations = mapParticipationRepository.findAllWithMapByUserId(userId);
 
         // 해당 지도 ID들만 뽑아서 집계
         List<Long> mapIds = mapParticipations.stream()

@@ -42,6 +42,11 @@ public class Map extends BaseEntity {
     @Column(name = "default_authority", nullable = false)
     private MapAuthority default_authority;
 
+    // 지도 대표 사진 주소 (#197). 없으면 null. 기존 행에 영향이 없도록 null 허용 칸으로 추가한다.
+    // 길이는 대표 실행용 SQL(VARCHAR(255) NULL)과 같아야 ddl-auto: update가 칸을 다시 바꾸지 않는다.
+    @Column(name = "thumbnail_url", length = 255)
+    private String thumbnailUrl;
+
     @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapParticipation> participations = new ArrayList<>();
@@ -70,5 +75,9 @@ public class Map extends BaseEntity {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public void updateThumbnailUrl(String thumbnailUrl) {
+        this.thumbnailUrl = thumbnailUrl;
     }
 }

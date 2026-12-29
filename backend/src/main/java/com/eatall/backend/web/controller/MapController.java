@@ -10,7 +10,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "Map", description = "지도 생성, 초대, 멤버 관리 등 지도 관련 API")
 @Slf4j
@@ -31,7 +33,7 @@ public class MapController {
 
     @Operation(
             summary = "지도 삭제",
-            description = "지도를 삭제합니다."
+            description = "지도를 삭제합니다. 지도 대표 사진 파일도 함께 지워집니다 (#197)."
     )
     @DeleteMapping("/{mapId}")
     public ApiResponse<SuccessStatus> deleteMap(@PathVariable Long mapId) {
@@ -61,6 +63,32 @@ public class MapController {
         return ApiResponse.onSuccess(mapService.updateDescription(requestDto, mapId));
     }
 
+    @Operation(
+            summary = "지도 대표 사진 올리기·바꾸기",
+            description = "지도 대표 사진 1장을 올리거나 바꿉니다 (#197). multipart/form-data 파트 image(파일 1개). "
+                    + "지도 소유자(OWNER)만 할 수 있습니다(ALL·EDIT 권한 멤버도 불가). "
+                    + "검사 순서: 비로그인 USER400-4(HTTP 401) → 지도 없음 MAP400-1 → 참여 안 함 MAP_PARTICIPANT400-1 → 소유자 아님 MAP400-3 → "
+                    + "파일 없음·빈 파일 FILE400-3 → 확장자 없음 FILE400-6 → 허용 형식(jpg·jpeg·png·gif·webp, 확장자 소문자) 아님 FILE400-5. "
+                    + "한 장 최대 10MB, 넘으면 HTTP 413 + FILE400-9. 실패는 위 예외 외에 HTTP 200 + isSuccess false. "
+                    + "응답 thumbnailUrl은 리뷰 사진과 같은 주소(GET /api/reviews/images/{filename})이고 로그인 토큰을 붙여 엽니다. "
+                    + "바꾸면 옛 사진 파일은 지워져 옛 주소는 열리지 않습니다."
+    )
+    @PutMapping(value = "/{mapId}/thumbnail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<MapResponseDTO.Thumbnail> updateThumbnail(
+            @PathVariable Long mapId,
+            @RequestPart(value = "image", required = false) MultipartFile image) {
+        return ApiResponse.onSuccess(mapService.updateThumbnail(mapId, image));
+    }
+
+    @Operation(
+            summary = "지도 대표 사진 지우기",
+            description = "지도 대표 사진을 지웁니다 (#197). 지도 소유자(OWNER)만 할 수 있고 오류 코드는 올리기와 같습니다(MAP400-1, MAP_PARTICIPANT400-1, MAP400-3). "
+                    + "사진이 원래 없어도 성공합니다. 응답 thumbnailUrl은 null이고, 옛 사진 파일은 지워집니다."
+    )
+    @DeleteMapping("/{mapId}/thumbnail")
+    public ApiResponse<MapResponseDTO.Thumbnail> deleteThumbnail(@PathVariable Long mapId) {
+        return ApiResponse.onSuccess(mapService.deleteThumbnail(mapId));
+    }
 
     @Operation(
             summary = "사용자 초대",
@@ -146,7 +174,8 @@ public class MapController {
             summary = "특정 소유자의 지도 목록 조회",
             description = "ownerId 사용자가 소유(OWNER)한 지도 목록을 최신 생성 순으로 조회합니다. 로그인한 사용자만 호출할 수 있습니다(비로그인 USER400-4). "
                     + "각 지도에 조회자의 참여 여부(joined)와 조회자가 보낸 참여 요청 상태(requestStatus: NONE/PENDING/ACCEPTED/DECLINED)를 함께 돌려줍니다. "
-                    + "없는 사용자는 USER400-1, 소유한 지도가 없으면 빈 목록입니다."
+                    + "없는 사용자는 USER400-1, 소유한 지도가 없으면 빈 목록입니다. "
+                    + "thumbnailUrl은 지도 대표 사진 주소이고 없으면 null입니다 (#197)."
     )
     @GetMapping("/owners/{ownerId}/maps")
     public ApiResponse<MapResponseDTO.OwnerMaps> searchOwnerMaps(
@@ -169,7 +198,8 @@ public class MapController {
             summary = "유저의 지도 목록 조회",
             description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다. "
                     + "각 지도의 nickname·profileImage는 지도 소유자 정보입니다(내가 만든 지도면 내 정보, host로 구분). "
-                    + "소유자가 없는 지도(탈퇴 등)는 nickname '존재하지 않는 회원입니다', profileImage null."
+                    + "소유자가 없는 지도(탈퇴 등)는 nickname '존재하지 않는 회원입니다', profileImage null. "
+                    + "thumbnailUrl은 지도 대표 사진 주소이고 없으면 null입니다 (#197)."
     )
     @GetMapping
     public ApiResponse<MapResponseDTO.SearchMaps> searchMapList(){

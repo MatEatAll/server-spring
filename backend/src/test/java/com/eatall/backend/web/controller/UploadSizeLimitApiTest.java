@@ -3,12 +3,14 @@ package com.eatall.backend.web.controller;
 import com.eatall.backend.config.UploadLimitSettings;
 import com.eatall.backend.config.jwt.JwtTokenProvider;
 import com.eatall.backend.service.FileService;
+import com.eatall.backend.service.MapService;
 import com.eatall.backend.service.ReviewService;
 import com.eatall.backend.service.UserService;
 import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
 import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
 import com.eatall.backend.web.dto.userdto.UserRequestDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
+import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -87,6 +89,8 @@ class UploadSizeLimitApiTest {
     private FileService fileService;
     @MockitoBean
     private UserService userService;
+    @MockitoBean
+    private MapService mapService;
 
     private RestClient client() {
         return RestClient.builder()
@@ -242,6 +246,37 @@ class UploadSizeLimitApiTest {
 
         한도_초과_JSON_응답(response);
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    @DisplayName("지도 대표 사진(#197): 약 3MB 한 장은 거절되지 않고 서비스에 그대로 전달된다")
+    void 지도_썸네일_3MB_성공() throws Exception {
+        List<Long> receivedSizes = new java.util.ArrayList<>();
+        given(mapService.updateThumbnail(eq(7L), any(MultipartFile.class))).willAnswer(invocation -> {
+            MultipartFile file = invocation.getArgument(1);
+            receivedSizes.add(file.getSize());
+            return MapResponseDTO.Thumbnail.builder().mapId(7L).thumbnailUrl("/api/reviews/images/map_x.jpg").build();
+        });
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("image", image("map.jpg", 3 * MB));
+
+        ResponseEntity<String> response = send(HttpMethod.PUT, "/api/map/7/thumbnail", body);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(json(response).get("isSuccess").asBoolean()).isTrue();
+        assertThat(receivedSizes).containsExactly(3L * MB);
+    }
+
+    @Test
+    @DisplayName("지도 대표 사진(#197): 파일당 한도(10MB)를 넘으면 리뷰와 같은 HTTP 413 + FILE400-9, 서비스는 불리지 않는다")
+    void 지도_썸네일_10MB_초과는_413_FILE400_9() throws Exception {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("image", image("map.jpg", 10 * MB + 1));
+
+        ResponseEntity<String> response = send(HttpMethod.PUT, "/api/map/7/thumbnail", body);
+
+        한도_초과_JSON_응답(response);
+        verifyNoInteractions(mapService);
     }
 
     @Test

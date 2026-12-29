@@ -21,6 +21,10 @@ public interface MapParticipationRepository extends JpaRepository<MapParticipati
     List<MapParticipation> findAllWithUserByMapId(@org.springframework.data.repository.query.Param("mapId") Long mapId);
     List<MapParticipation> findAllByUserId(Long userId);
 
+    // 사용자의 참여 행을 지도와 함께 한 번에 조회 (#197). 내 지도 목록에서 지도마다 지도 행을 다시 읽지 않게(N+1 방지)
+    @Query("SELECT mp FROM MapParticipation mp JOIN FETCH mp.map WHERE mp.user.id = :userId")
+    List<MapParticipation> findAllWithMapByUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
+
     // 여러 지도의 특정 역할(예: OWNER) 참여 행을 사용자와 함께 한 번에 조회 (#182, 지도 수만큼 쿼리가 늘지 않게)
     @Query("SELECT mp FROM MapParticipation mp JOIN FETCH mp.user WHERE mp.map.id IN :mapIds AND mp.role = :role ORDER BY mp.id")
     List<MapParticipation> findAllWithUserByMapIdInAndRole(

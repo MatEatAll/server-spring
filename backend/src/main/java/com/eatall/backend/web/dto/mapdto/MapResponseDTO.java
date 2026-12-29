@@ -13,6 +13,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 public class MapResponseDTO {
 
+    static final String THUMBNAIL_URL_DESCRIPTION = "지도 대표 사진 주소. 없으면 null. 리뷰 사진과 같은 주소(GET /api/reviews/images/{filename})로, "
+            + "리뷰 사진처럼 로그인 토큰을 붙여 엽니다. 사진을 바꾸거나 지우면 옛 주소는 열리지 않습니다 (#197)";
+
     /** 지도 생성 결과 응답 DTO */
     @Getter
     @NoArgsConstructor
@@ -184,6 +187,9 @@ public class MapResponseDTO {
 
         @Schema(description = "로그인한 사용자의 이 지도 권한 (READ/EDIT/ALL). 저장된 값이 없으면 null (#137)", example = "ALL")
         private MapAuthority myAuthority;
+
+        @Schema(description = THUMBNAIL_URL_DESCRIPTION, nullable = true, example = "/api/reviews/images/map_3f2c9a1e-0000-0000-0000-000000000000.jpg")
+        private String thumbnailUrl;
     }
 
     /**
@@ -224,6 +230,24 @@ public class MapResponseDTO {
 
         @Schema(description = "조회한 사용자가 소유자에게 보낸 참여 요청(POST /api/map/{mapId}/share) 상태. 요청이 없으면 NONE")
         private MapJoinRequestStatus requestStatus;
+
+        @Schema(description = THUMBNAIL_URL_DESCRIPTION, nullable = true, example = "/api/reviews/images/map_3f2c9a1e-0000-0000-0000-000000000000.jpg")
+        private String thumbnailUrl;
+    }
+
+    /**
+     * 지도 대표 사진 올리기·지우기 응답 DTO (#197)
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_Thumbnail")
+    public static class Thumbnail {
+        private Long mapId;
+
+        @Schema(description = THUMBNAIL_URL_DESCRIPTION, nullable = true, example = "/api/reviews/images/map_3f2c9a1e-0000-0000-0000-000000000000.jpg")
+        private String thumbnailUrl;
     }
 
     /**
