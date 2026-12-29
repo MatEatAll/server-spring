@@ -50,7 +50,9 @@ public class MarkerController {
     }
 
     @Operation(summary = "마커 생성", description = "음식점 검색 결과를 바탕으로 특정 지도에 새로운 마커를 생성합니다. "
-            + "그 지도의 권한이 EDIT·ALL인 멤버만 등록할 수 있고, READ 멤버는 MAP400-2를 받습니다.")
+            + "그 지도의 권한이 EDIT·ALL인 멤버만 등록할 수 있고, READ 멤버는 MAP400-2를 받습니다. "
+            + "같은 지도에 같은 주소이면서 이름이 같은 활성 마커가 있으면 MARKER400-2입니다. "
+            + "이름은 띄어쓰기·대소문자·HTML 문자(&amp; 등)를 무시하고 비교하며, 같은 주소라도 이름이 다르면 등록됩니다.")
     @PostMapping
     public ApiResponse<MarkerResponseDTO.Create> createMarker(
             @Valid @RequestBody MarkerRequestDTO.Create request) {
@@ -59,14 +61,18 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "마커 중복 체크", description = "같은 지도에 동일한 주소의 활성 마커가 이미 존재하는지 확인합니다.")
+    @Operation(summary = "마커 중복 체크", description = "같은 지도에 같은 주소의 활성 마커가 이미 있는지 확인합니다. "
+            + "name(가게 이름, 선택)을 함께 보내면 마커 등록과 같은 기준(같은 주소 + 띄어쓰기·대소문자·HTML 문자를 무시한 같은 이름)으로 확인합니다. "
+            + "name이 없거나 비어 있으면 이전처럼 주소만 확인하므로, true여도 이름이 다르면 실제 등록은 성공할 수 있습니다.")
     @GetMapping("/map/{mapId}/duplicate-check")
     public ApiResponse<Boolean> checkDuplicate(
             @Parameter(description = "지도 ID") @PathVariable Long mapId,
-            @Parameter(description = "도로명 주소") @RequestParam String roadAddress) {
+            @Parameter(description = "도로명 주소") @RequestParam String roadAddress,
+            @Parameter(description = "가게 이름 (선택, 마커 등록 요청의 title과 같은 값)", example = "스타벅스 롯데백화점점")
+            @RequestParam(required = false) String name) {
 
-        log.info("[MarkerController - checkDuplicate] - 지도 ID {} 에서 주소 '{}' 중복 체크", mapId, roadAddress);
-        boolean isDuplicate = markerService.isDuplicatedMarkerAddress(mapId, roadAddress);
+        log.info("[MarkerController - checkDuplicate] - 지도 ID {} 에서 주소 '{}' 이름 '{}' 중복 체크", mapId, roadAddress, name);
+        boolean isDuplicate = markerService.isDuplicatedMarkerAddress(mapId, roadAddress, name);
         return ApiResponse.onSuccess(isDuplicate);
     }
 
@@ -120,7 +126,7 @@ public class MarkerController {
 
     @Operation(summary = "마커 복구", description = "삭제된 마커를 복구합니다. 삭제 후 30일 내에만 가능합니다. "
             + "그 지도에서 ALL 권한을 가진 참여자만 복구할 수 있습니다(등록자·삭제자 여부와 무관, 권한 부족 MAP400-2, 비참여 MAP403-1). "
-            + "같은 지도의 같은 주소에 활성 마커가 있으면 MARKER400-5.")
+            + "같은 지도의 같은 주소에 이름이 같은(띄어쓰기·대소문자·HTML 문자 무시) 활성 마커가 있으면 MARKER400-5.")
     @PostMapping("/{markerId}/restore")
     public ApiResponse<MarkerResponseDTO.Restore> restoreMarker(@PathVariable Long markerId) {
         log.info("[MarkerController - restoreMarker] - 마커 ID {}의 복구 요청", markerId);

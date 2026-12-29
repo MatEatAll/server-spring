@@ -25,6 +25,7 @@ import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
 import com.eatall.backend.web.dto.restaurantdto.RestaurantSearchResponseDTO;
 import com.eatall.backend.service.validator.MapValidator;
 import com.eatall.backend.util.HtmlTextUtil;
+import com.eatall.backend.util.MarkerNameMatcher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -64,8 +65,8 @@ public class MarkerService {
         String markerAddress = HtmlTextUtil.unescapeOnce(requestDto.getMarkerAddress());
         String markerName = HtmlTextUtil.unescapeOnce(requestDto.getTitle());
 
-        // 중복 마커 체크 (같은 지도에 같은 주소의 마커가 있는지)
-        validateDuplicateMarker(requestDto.getMapId(), markerAddress);
+        // 중복 마커 체크: 같은 지도 + 같은 주소 + 맞춘 이름(띄어쓰기·대소문자·HTML 문자 무시)의 활성 마커가 있는지 (#196)
+        validateDuplicateMarker(requestDto.getMapId(), markerAddress, markerName);
 
         Marker marker = Marker.builder()
                 .map(map)
@@ -118,17 +119,39 @@ public class MarkerService {
         return naverSearchService.searchRestaurants(query);
     }
 
-    // 활성 마커 중복 체크
+    // 활성 마커 중복 체크 (주소만): 이름 없이 부르는 중복 체크 API용으로 남겨 둔다
     @Transactional(readOnly = true)
     public boolean isDuplicatedMarker(Long mapId, String roadAddress) {
         return markerRepository.existsActiveByMapIdAndRoadAddress(mapId, roadAddress);
     }
 
+    // 활성 마커 중복 체크 (주소 + 이름, #196): 등록·되돌리기·이름을 받은 중복 체크 API가 같은 기준을 쓴다.
+    // 주소는 DB에서 지금처럼 같은 값으로 거르고, 이름은 MarkerNameMatcher로 맞춰 비교한다.
+    @Transactional(readOnly = true)
+    public boolean isDuplicatedMarker(Long mapId, String roadAddress, String name) {
+        List<String> activeNames = markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, roadAddress);
+        if (activeNames.isEmpty()) {
+            return false;
+        }
+        String key = MarkerNameMatcher.toMatchKey(name);
+        return activeNames.stream().anyMatch(activeName -> MarkerNameMatcher.toMatchKey(activeName).equals(key));
+    }
+
     // 마커 중복 체크 API용: 요청 주소를 마커 저장 때와 같은 방식으로 맞춘 뒤 검사
+    // name이 없거나 비면 지금처럼 주소만 본다(구버전 앱 호환). 있으면 등록과 같은 기준(주소 + 맞춘 이름) (#196)
+    @Transactional(readOnly = true)
+    public boolean isDuplicatedMarkerAddress(Long mapId, String roadAddress, String name) {
+        String normalized = roadAddress == null ? null : HtmlTextUtil.unescapeOnce(roadAddress.trim());
+        if (name == null || name.isBlank()) {
+            return isDuplicatedMarker(mapId, normalized);
+        }
+        return isDuplicatedMarker(mapId, normalized, name);
+    }
+
+    // 마커 중복 체크 API용 (이름 없음): 주소만 본다
     @Transactional(readOnly = true)
     public boolean isDuplicatedMarkerAddress(Long mapId, String roadAddress) {
-        String normalized = roadAddress == null ? null : HtmlTextUtil.unescapeOnce(roadAddress.trim());
-        return isDuplicatedMarker(mapId, normalized);
+        return isDuplicatedMarkerAddress(mapId, roadAddress, null);
     }
 
     // 지도별 활성 마커 목록 조회
@@ -230,8 +253,8 @@ public class MarkerService {
             throw new MarkerExceptionHandler(ErrorStatus.MARKER_RESTORE_PERIOD_EXPIRED);
         }
 
-        // 복구 시점에 같은 도로명 주소에 활성 마커가 있는지 확인
-        if (isDuplicatedMarker(marker.getMap().getId(), marker.getRoadAddress())) {
+        // 복구 시점에 같은 주소 + 맞춘 이름의 활성 마커가 있는지 확인 (#196, 등록과 같은 기준)
+        if (isDuplicatedMarker(marker.getMap().getId(), marker.getRoadAddress(), marker.getName())) {
             throw new MarkerExceptionHandler(ErrorStatus.MARKER_RESTORE_DUPLICATE_ADDRESS);
         }
 
@@ -305,9 +328,9 @@ public class MarkerService {
         return markerResult;
     }
 
-    // 중복 마커 검증
-    private void validateDuplicateMarker(Long mapId, String roadAddress) {
-        if (isDuplicatedMarker(mapId, roadAddress)) {
+    // 중복 마커 검증 (같은 지도 + 같은 주소 + 맞춘 이름, #196)
+    private void validateDuplicateMarker(Long mapId, String roadAddress, String name) {
+        if (isDuplicatedMarker(mapId, roadAddress, name)) {
             throw new MarkerExceptionHandler(ErrorStatus.MARKER_DUPLICATE);
         }
     }

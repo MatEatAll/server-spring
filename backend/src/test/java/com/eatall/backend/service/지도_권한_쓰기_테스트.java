@@ -127,7 +127,7 @@ class 지도_권한_쓰기_테스트 {
 
         assertErrorCode(e, ErrorStatus.MAP_FORBIDDEN_AUTHORITY);
         verify(markerRepository, never()).save(any(Marker.class));
-        verify(markerRepository, never()).existsActiveByMapIdAndRoadAddress(anyLong(), any());
+        verify(markerRepository, never()).findActiveNamesByMapIdAndRoadAddress(anyLong(), any());
         verifyNoInteractions(fcmService);
     }
 
@@ -136,7 +136,7 @@ class 지도_권한_쓰기_테스트 {
     @DisplayName("EDIT·ALL 멤버의 마커 등록은 지금처럼 성공한다")
     void EDIT_ALL_멤버_마커_등록_성공(MapAuthority authority) {
         givenMapParticipation(authority);
-        given(markerRepository.existsActiveByMapIdAndRoadAddress(MAP_ID, "서울시 강남구")).willReturn(false);
+        given(markerRepository.findActiveNamesByMapIdAndRoadAddress(MAP_ID, "서울시 강남구")).willReturn(List.of());
 
         assertNotNull(markerService.createMarker(markerRequest()));
 
@@ -147,7 +147,7 @@ class 지도_권한_쓰기_테스트 {
     @DisplayName("권한 값이 비어 있는 예전 참여자의 마커 등록은 지금처럼 허용한다")
     void 권한_없는_예전_참여자_마커_등록_허용() {
         givenMapParticipation(null);
-        given(markerRepository.existsActiveByMapIdAndRoadAddress(MAP_ID, "서울시 강남구")).willReturn(false);
+        given(markerRepository.findActiveNamesByMapIdAndRoadAddress(MAP_ID, "서울시 강남구")).willReturn(List.of());
 
         assertNotNull(markerService.createMarker(markerRequest()));
 

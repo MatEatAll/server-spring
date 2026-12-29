@@ -33,6 +33,7 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -125,8 +126,8 @@ class 마커_테스트 {
                 given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
                 given(mapRepository.findByIdWithUserParticipation(mapId, userId))
                                 .willReturn(Optional.of(new MapWithParticipationDto(testMap, participation)));
-                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
-                                .willReturn(false);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
+                                .willReturn(List.of());
 
                 // when
                 MarkerResponseDTO.Create responseDto = markerService.createMarker(requestDto);
@@ -161,8 +162,8 @@ class 마커_테스트 {
                 given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
                 given(mapRepository.findByIdWithUserParticipation(mapId, userId))
                                 .willReturn(Optional.of(new MapWithParticipationDto(map, participation)));
-                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
-                                .willReturn(false);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
+                                .willReturn(List.of());
 
                 markerService.createMarker(requestDto);
 
@@ -203,9 +204,9 @@ class 마커_테스트 {
                 given(mapRepository.findByIdWithUserParticipation(mapId, userId))
                                 .willReturn(Optional.of(new MapWithParticipationDto(testMap, participation)));
 
-                // Mocking: 동일한 주소에 이미 마커가 존재함
-                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
-                                .willReturn(true);
+                // Mocking: 동일한 주소에 같은 이름의 활성 마커가 이미 존재함 (#196: 중복 기준 주소 + 이름)
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, requestDto.getRoadAddress()))
+                                .willReturn(List.of("다른 이름의 치킨집"));
 
                 // when & then
                 MarkerExceptionHandler exception = Assertions.assertThrows(MarkerExceptionHandler.class, () -> {
@@ -311,8 +312,8 @@ class 마커_테스트 {
                 given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
                 given(mapRepository.findByIdWithUserParticipation(mapId, userId))
                                 .willReturn(Optional.of(new MapWithParticipationDto(testMap, participation)));
-                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "서울특별시 종로구 종로1가"))
-                                .willReturn(false);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, "서울특별시 종로구 종로1가"))
+                                .willReturn(List.of());
 
                 markerService.createMarker(requestDto);
 
@@ -360,8 +361,8 @@ class 마커_테스트 {
                 Long mapId = 1L;
                 setAuthenticatedUserId(userId);
                 givenMarkerCreatable(userId, mapId);
-                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "부산광역시 부산진구 A&B로 1"))
-                                .willReturn(false);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, "부산광역시 부산진구 A&B로 1"))
+                                .willReturn(List.of());
 
                 MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
                                 .mapId(mapId)
@@ -388,8 +389,8 @@ class 마커_테스트 {
                 Long mapId = 1L;
                 setAuthenticatedUserId(userId);
                 givenMarkerCreatable(userId, mapId);
-                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "서울특별시 A&B동 1-2"))
-                                .willReturn(false);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, "서울특별시 A&B동 1-2"))
+                                .willReturn(List.of());
 
                 MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
                                 .mapId(mapId)
@@ -416,8 +417,8 @@ class 마커_테스트 {
                 Long mapId = 1L;
                 setAuthenticatedUserId(userId);
                 givenMarkerCreatable(userId, mapId);
-                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "서울 A&B로 1"))
-                                .willReturn(true);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, "서울 A&B로 1"))
+                                .willReturn(List.of("가게"));
 
                 MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
                                 .mapId(mapId).title("가게").category(FoodType.WESTERN)
@@ -437,5 +438,113 @@ class 마커_테스트 {
 
                 Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, " 서울 A&amp;B로 1 "));
                 Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, "서울 A&B로 1"));
+        }
+
+        // ===== #196 중복 기준: 같은 지도 + 같은 주소 + 맞춘 이름 =====
+
+        @DisplayName("같은 주소에 다른 이름의 활성 마커만 있으면 등록에 성공한다 (#196)")
+        @Test
+        void 같은_주소_다른_이름_등록_성공_테스트() {
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+                givenMarkerCreatable(userId, mapId);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, "서울 중구 남대문로 81"))
+                                .willReturn(List.of("스타벅스 롯데백화점점", "Cafe ABC"));
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId).title("투썸플레이스 롯데백화점점").category(FoodType.WESTERN)
+                                .roadAddress("서울 중구 남대문로 81").mapx(1L).mapy(1L).build();
+
+                markerService.createMarker(requestDto);
+
+                ArgumentCaptor<Marker> saved = ArgumentCaptor.forClass(Marker.class);
+                verify(markerRepository, times(1)).save(saved.capture());
+                Assertions.assertEquals("투썸플레이스 롯데백화점점", saved.getValue().getName());
+                verify(markerRepository, never()).existsActiveByMapIdAndRoadAddress(any(), any());
+        }
+
+        @DisplayName("같은 주소에서 띄어쓰기·대소문자·&amp;만 다른 이름은 MARKER400-2로 막고 저장하지 않는다 (#196)")
+        @Test
+        void 같은_주소_맞춘_이름_같으면_거절_테스트() {
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+                givenMarkerCreatable(userId, mapId);
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(mapId, "서울 중구 남대문로 81"))
+                                .willReturn(List.of("피자&amp;파스타 CAFE"));
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId).title(" 피자 &amp; 파스타 cafe").category(FoodType.WESTERN)
+                                .roadAddress("서울 중구 남대문로 81").mapx(1L).mapy(1L).build();
+
+                MarkerExceptionHandler ex = Assertions.assertThrows(MarkerExceptionHandler.class,
+                                () -> markerService.createMarker(requestDto));
+                Assertions.assertEquals(ErrorStatus.MARKER_DUPLICATE.getReason().getCode(),
+                                ex.getErrorReason().getCode());
+                verify(markerRepository, never()).save(any(Marker.class));
+        }
+
+        private Marker givenRestorableMarker(Long userId, String name, String roadAddress) {
+                Map map = Map.builder().id(7L).title("복구 지도").build();
+                Marker marker = Marker.builder().id(20L).map(map).user(normalUser)
+                                .name(name).roadAddress(roadAddress).isDeleted(false).build();
+                marker.softDelete();
+                MapParticipation participation = MapParticipation.builder().authority(MapAuthority.ALL).build();
+                given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+                given(markerRepository.findById(20L)).willReturn(Optional.of(marker));
+                given(mapRepository.findByIdWithUserParticipation(7L, userId))
+                                .willReturn(Optional.of(new MapWithParticipationDto(map, participation)));
+                return marker;
+        }
+
+        @DisplayName("되돌리기: 같은 주소에 다른 이름의 활성 마커가 있어도 성공한다 (#196)")
+        @Test
+        void 같은_주소_다른_이름_활성_있어도_되돌리기_성공_테스트() {
+                setAuthenticatedUserId(1L);
+                Marker marker = givenRestorableMarker(1L, "스타벅스 롯데백화점점", "서울 중구 남대문로 81");
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(7L, "서울 중구 남대문로 81"))
+                                .willReturn(List.of("투썸플레이스 롯데백화점점"));
+
+                markerService.restoreMarker(20L);
+
+                Assertions.assertFalse(marker.getIsDeleted());
+        }
+
+        @DisplayName("되돌리기: 같은 주소에 맞춘 이름이 같은 활성 마커가 있으면 MARKER400-5 (#196)")
+        @Test
+        void 같은_주소_같은_이름_활성_있으면_되돌리기_거절_테스트() {
+                setAuthenticatedUserId(1L);
+                Marker marker = givenRestorableMarker(1L, "스타벅스 롯데점", "서울 중구 남대문로 81");
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(7L, "서울 중구 남대문로 81"))
+                                .willReturn(List.of("스타벅스롯데점"));
+
+                MarkerExceptionHandler ex = Assertions.assertThrows(MarkerExceptionHandler.class,
+                                () -> markerService.restoreMarker(20L));
+                Assertions.assertEquals(ErrorStatus.MARKER_RESTORE_DUPLICATE_ADDRESS.getReason().getCode(),
+                                ex.getErrorReason().getCode());
+                Assertions.assertTrue(marker.getIsDeleted());
+        }
+
+        @DisplayName("중복 체크 API: name이 없거나 비면 지금처럼 주소만 보는 쿼리를 쓴다 (#196)")
+        @Test
+        void 마커_중복_체크_이름_없으면_주소만_테스트() {
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(1L, "서울 A&B로 1")).willReturn(true);
+
+                Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, " 서울 A&amp;B로 1 ", null));
+                Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, "서울 A&B로 1", ""));
+                Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, "서울 A&B로 1", " \t "));
+                verify(markerRepository, never()).findActiveNamesByMapIdAndRoadAddress(any(), any());
+        }
+
+        @DisplayName("중복 체크 API: name이 있으면 등록과 같은 기준(주소 + 맞춘 이름)으로 본다 (#196)")
+        @Test
+        void 마커_중복_체크_이름_있으면_주소와_이름_테스트() {
+                given(markerRepository.findActiveNamesByMapIdAndRoadAddress(1L, "서울 A&B로 1"))
+                                .willReturn(List.of("Cafe ABC"));
+
+                Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, " 서울 A&amp;B로 1 ", "cafe abc"));
+                Assertions.assertFalse(markerService.isDuplicatedMarkerAddress(1L, "서울 A&B로 1", "카페 에이비씨"));
+                verify(markerRepository, never()).existsActiveByMapIdAndRoadAddress(any(), any());
         }
 }
