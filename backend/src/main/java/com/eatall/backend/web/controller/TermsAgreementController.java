@@ -9,6 +9,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 약관 동의 저장·조회 (#204). /api/user/** 아래라 로그인이 필요하다(SecurityConfig 변경 없음).
  * 가입·로그인(/api/user/authorize)과는 따로 부른다.
  */
+@Slf4j
 @Tag(name = "User", description = "유저 관련 API")
 @RestController
 @RequestMapping("/api/user/terms-agreements")
@@ -32,7 +35,7 @@ public class TermsAgreementController {
 
             - 종류 `type`: `TERMS_OF_SERVICE`(이용약관), `PRIVACY_POLICY`(개인정보 처리방침), `AGE_OVER_14`(만 14세 이상 확인). 대소문자 무관.
             - 판 `version`: 앱이 정한 문자열(예: `2027-01-01`, `1.0`), 1~50자, 앞뒤 공백은 빼고 저장.
-            - 같은 종류·판을 다시 보내면 새로 저장하지 않고 **처음 동의 시각을 그대로** 줍니다(여러 번 보내도 안전).
+            - 같은 종류·판을 다시 보내면 새로 저장하지 않고 **처음 동의 시각을 그대로** 줍니다(여러 번 보내도 안전, 거의 동시에 두 번 보내도 둘 다 성공).
             - 판이 다르면 이력으로 새로 저장하고, 응답·조회는 종류별 **가장 최근 1개**만 줍니다.
             - 응답은 `GET /api/user/terms-agreements`와 같습니다(이번에 보내지 않은 종류의 기존 동의도 포함).
             - 동의가 없어도 가입·로그인·다른 API는 막지 않습니다(동의 강제는 앱 화면이 합니다).
@@ -47,7 +50,14 @@ public class TermsAgreementController {
     public ApiResponse<TermsAgreementResponseDTO.Agreements> agree(
             @Valid @RequestBody TermsAgreementRequestDTO.Agree request) {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
-        return ApiResponse.onSuccess(termsAgreementService.agree(userId, request));
+        try {
+            return ApiResponse.onSuccess(termsAgreementService.agree(userId, request));
+        } catch (DataIntegrityViolationException e) {
+            // 같은 (사용자, 종류, 판)을 거의 동시에 두 번 보내면 늦은 쪽이 유일 제약에 걸린다(앞 트랜잭션은 롤백됨).
+            // 새 트랜잭션으로 한 번만 다시 저장하면 앞 요청이 커밋한 행을 보고 멱등 처리한다. 또 실패하면 그대로 낸다.
+            log.info("[TermsAgreementController - agree] 동시 저장 충돌, 한 번 더 저장. userId: {}", userId);
+            return ApiResponse.onSuccess(termsAgreementService.agree(userId, request));
+        }
     }
 
     @Operation(summary = "내 약관 동의 조회", description = """
