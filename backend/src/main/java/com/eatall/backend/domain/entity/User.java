@@ -86,4 +86,9 @@ public class User extends BaseEntity {
     @OneToMany(mappedBy = "receiver", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Notification> notifications = new ArrayList<>();
+
+    // 약관 동의 기록(#204). 탈퇴(users 삭제) 때 함께 지운다. 저장은 UserTermsAgreementRepository로 한다.
+    @OneToMany(mappedBy = "user", cascade = CascadeType.REMOVE, orphanRemoval = true)
+    @Builder.Default
+    private List<UserTermsAgreement> termsAgreements = new ArrayList<>();
 }

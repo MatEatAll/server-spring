@@ -62,6 +62,9 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_PROFILE_IMAGE_REQUEST(HttpStatus.BAD_REQUEST, "USER400-5", "프로필 이미지는 커스텀 이미지 또는 실제 이미지 중 하나만 선택해야 합니다."),
     USER_NOT_REGISTERED(HttpStatus.NOT_FOUND, "USER404-1", "가입되지 않은 회원입니다. 닉네임을 입력해 주세요."),
 
+    // 약관 동의 관련 (#204)
+    TERMS_TYPE_INVALID(HttpStatus.BAD_REQUEST, "TERMS400-1", "약관 종류가 올바르지 않습니다."),
+
     // 마커 관련 에러
     MAP_NOT_FOUND(HttpStatus.NOT_FOUND, "MAP404-1", "지도를 찾을 수 없습니다."),
     MARKER_NOT_FOUND(HttpStatus.NOT_FOUND, "MARKER404-1", "마커를 찾을 수 없습니다."),
