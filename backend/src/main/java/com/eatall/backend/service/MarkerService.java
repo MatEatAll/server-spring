@@ -24,6 +24,7 @@ import com.eatall.backend.web.dto.markerdto.MarkerRequestDTO;
 import com.eatall.backend.web.dto.markerdto.MarkerResponseDTO;
 import com.eatall.backend.web.dto.restaurantdto.RestaurantSearchResponseDTO;
 import com.eatall.backend.service.validator.MapValidator;
+import com.eatall.backend.util.HtmlTextUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -59,7 +60,9 @@ public class MarkerService {
         mapValidator.validateMapWriteAuthority(mapResult.getParticipation());
 
         // 도로명 주소가 없는 장소는 지번 주소를 마커 주소로 사용 (#153)
-        String markerAddress = requestDto.getMarkerAddress();
+        // 가게 이름·주소의 HTML 문자(&amp; 등)는 한 번만 풀어서 저장한다 (#189)
+        String markerAddress = HtmlTextUtil.unescapeOnce(requestDto.getMarkerAddress());
+        String markerName = HtmlTextUtil.unescapeOnce(requestDto.getTitle());
 
         // 중복 마커 체크 (같은 지도에 같은 주소의 마커가 있는지)
         validateDuplicateMarker(requestDto.getMapId(), markerAddress);
@@ -67,7 +70,7 @@ public class MarkerService {
         Marker marker = Marker.builder()
                 .map(map)
                 .user(user)
-                .name(requestDto.getTitle()) // HTML 태그 제거한 음식점 이름
+                .name(markerName) // HTML 문자를 푼 음식점 이름 (#189)
                 .foodCategory(requestDto.getCategory())
                 .roadAddress(markerAddress)
                 .isDeleted(false) // 첫 생성시 명시적으로 설정
@@ -119,6 +122,13 @@ public class MarkerService {
     @Transactional(readOnly = true)
     public boolean isDuplicatedMarker(Long mapId, String roadAddress) {
         return markerRepository.existsActiveByMapIdAndRoadAddress(mapId, roadAddress);
+    }
+
+    // 마커 중복 체크 API용: 요청 주소를 마커 저장 때와 같은 방식으로 맞춘 뒤 검사
+    @Transactional(readOnly = true)
+    public boolean isDuplicatedMarkerAddress(Long mapId, String roadAddress) {
+        String normalized = roadAddress == null ? null : HtmlTextUtil.unescapeOnce(roadAddress.trim());
+        return isDuplicatedMarker(mapId, normalized);
     }
 
     // 지도별 활성 마커 목록 조회

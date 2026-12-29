@@ -339,4 +339,103 @@ class 마커_테스트 {
                 Assertions.assertFalse(validator.validate(noAddress).isEmpty());
                 Assertions.assertEquals("서울특별시 종로구 종로1가", jibunOnly.getMarkerAddress());
         }
+
+        // ===== #189 마커 등록 이름·주소의 HTML 문자를 한 번 풀어서 저장 =====
+
+        private void givenMarkerCreatable(Long userId, Long mapId) {
+                MapParticipation participation = MapParticipation.builder()
+                                .user(normalUser)
+                                .map(testMap)
+                                .authority(MapAuthority.ALL)
+                                .build();
+                given(userRepository.findById(userId)).willReturn(Optional.of(normalUser));
+                given(mapRepository.findByIdWithUserParticipation(mapId, userId))
+                                .willReturn(Optional.of(new MapWithParticipationDto(testMap, participation)));
+        }
+
+        @DisplayName("마커 등록 이름·도로명 주소의 &amp; 등은 풀어서 저장하고 중복 검사도 푼 주소로 한다 (#189)")
+        @Test
+        void 마커_등록_HTML_문자_풀어서_저장_테스트() {
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+                givenMarkerCreatable(userId, mapId);
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "부산광역시 부산진구 A&B로 1"))
+                                .willReturn(false);
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId)
+                                .title("EU 피자&amp;파스타 &#39;서면&apos;본점")
+                                .category(FoodType.WESTERN)
+                                .roadAddress(" 부산광역시 부산진구 A&amp;B로 1 ")
+                                .mapx(1290590000L)
+                                .mapy(351550000L)
+                                .build();
+
+                MarkerResponseDTO.Create response = markerService.createMarker(requestDto);
+
+                ArgumentCaptor<Marker> saved = ArgumentCaptor.forClass(Marker.class);
+                verify(markerRepository, times(1)).save(saved.capture());
+                Assertions.assertEquals("EU 피자&파스타 '서면'본점", saved.getValue().getName());
+                Assertions.assertEquals("부산광역시 부산진구 A&B로 1", saved.getValue().getRoadAddress());
+                Assertions.assertEquals("EU 피자&파스타 '서면'본점", response.getName());
+        }
+
+        @DisplayName("마커 등록 지번 주소(도로명 없음)의 HTML 문자도 풀고, 이미 &인 이름은 그대로 저장한다 (#189)")
+        @Test
+        void 마커_등록_지번_주소_HTML_문자_두번_풀지_않음_테스트() {
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+                givenMarkerCreatable(userId, mapId);
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "서울특별시 A&B동 1-2"))
+                                .willReturn(false);
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId)
+                                .title("EU 피자&파스타 서면본점")
+                                .category(FoodType.WESTERN)
+                                .roadAddress("")
+                                .address("서울특별시 A&amp;B동 1-2")
+                                .mapx(1L)
+                                .mapy(1L)
+                                .build();
+
+                markerService.createMarker(requestDto);
+
+                ArgumentCaptor<Marker> saved = ArgumentCaptor.forClass(Marker.class);
+                verify(markerRepository, times(1)).save(saved.capture());
+                Assertions.assertEquals("EU 피자&파스타 서면본점", saved.getValue().getName());
+                Assertions.assertEquals("서울특별시 A&B동 1-2", saved.getValue().getRoadAddress());
+        }
+
+        @DisplayName("이미 같은 주소(&로 저장)의 마커가 있으면 &amp;로 온 등록 요청도 중복으로 막는다 (#189)")
+        @Test
+        void 마커_등록_HTML_문자_주소_중복_테스트() {
+                Long userId = 1L;
+                Long mapId = 1L;
+                setAuthenticatedUserId(userId);
+                givenMarkerCreatable(userId, mapId);
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(mapId, "서울 A&B로 1"))
+                                .willReturn(true);
+
+                MarkerRequestDTO.Create requestDto = MarkerRequestDTO.Create.builder()
+                                .mapId(mapId).title("가게").category(FoodType.WESTERN)
+                                .roadAddress("서울 A&amp;B로 1").mapx(1L).mapy(1L).build();
+
+                MarkerExceptionHandler ex = Assertions.assertThrows(MarkerExceptionHandler.class,
+                                () -> markerService.createMarker(requestDto));
+                Assertions.assertEquals(ErrorStatus.MARKER_DUPLICATE.getReason().getCode(),
+                                ex.getErrorReason().getCode());
+                verify(markerRepository, never()).save(any(Marker.class));
+        }
+
+        @DisplayName("마커 중복 체크 API용 검사는 주소의 HTML 문자를 풀고 앞뒤 공백을 지운 값으로 찾는다 (#189)")
+        @Test
+        void 마커_중복_체크_주소_HTML_문자_풀기_테스트() {
+                given(markerRepository.existsActiveByMapIdAndRoadAddress(1L, "서울 A&B로 1")).willReturn(true);
+
+                Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, " 서울 A&amp;B로 1 "));
+                Assertions.assertTrue(markerService.isDuplicatedMarkerAddress(1L, "서울 A&B로 1"));
+        }
 }

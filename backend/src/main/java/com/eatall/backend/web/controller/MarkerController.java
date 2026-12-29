@@ -66,7 +66,7 @@ public class MarkerController {
             @Parameter(description = "도로명 주소") @RequestParam String roadAddress) {
 
         log.info("[MarkerController - checkDuplicate] - 지도 ID {} 에서 주소 '{}' 중복 체크", mapId, roadAddress);
-        boolean isDuplicate = markerService.isDuplicatedMarker(mapId, roadAddress);
+        boolean isDuplicate = markerService.isDuplicatedMarkerAddress(mapId, roadAddress);
         return ApiResponse.onSuccess(isDuplicate);
     }
 
