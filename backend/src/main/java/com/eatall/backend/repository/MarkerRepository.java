@@ -5,6 +5,7 @@ import com.eatall.backend.domain.enums.FoodType;
 import com.eatall.backend.domain.dto.projection.MarkerWithParticipationDto;
 import com.eatall.backend.domain.enums.MapAuthority;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -23,9 +24,10 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     List<Marker> findActiveByMapId(@Param("mapId") Long mapId);
 
     // 마커 조회시 리뷰까지 한번에 조회
+    // 등록자가 탈퇴한 마커(user null)도 목록에 남도록 작성자는 LEFT JOIN으로 읽는다(#212)
     @Query("SELECT DISTINCT m FROM Marker m " +
             "LEFT JOIN FETCH m.reviews " +
-            "JOIN FETCH m.user " +
+            "LEFT JOIN FETCH m.user " +
             "WHERE m.map.id = :mapId AND m.isDeleted = false")
     List<Marker> findActiveByMapIdWithReviews(@Param("mapId") Long mapId);
 
@@ -104,6 +106,13 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
         GROUP BY r.marker.id
     """)
     List<MarkerReviewCount> countReviewsByMarkerIds(@Param("markerIds") List<Long> markerIds);
+
+    // ======================== 회원 탈퇴 ========================
+
+    // 회원 탈퇴 전 정리(#212): 그 회원이 등록한 마커(지운 마커 포함)를 지우지 않고 등록자만 비운다
+    @Modifying
+    @Query("UPDATE Marker m SET m.user = null WHERE m.user.id = :userId")
+    int clearUserByUserId(@Param("userId") Long userId);
 
     interface MarkerReviewCount {
         Long getMarkerId();

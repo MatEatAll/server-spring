@@ -62,6 +62,9 @@ class 회원_테스트 {
     @Mock
     private FileService fileService;
 
+    @Mock
+    private UserWithdrawalCleaner userWithdrawalCleaner;
+
     private User testUser;
 
     @BeforeEach
@@ -318,6 +321,11 @@ class 회원_테스트 {
 
         // 3. 프로필 이미지 삭제 호출 확인 (UPLOADED 타입인 경우로 가정)
         verify(fileService, times(1)).deleteProfileImage(any(String.class));
+
+        // 4. 리뷰·마커 작성자 비우기·문의 채팅 정리를 사용자 삭제 전에 부른다 (#212)
+        org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(userWithdrawalCleaner, userRepository);
+        inOrder.verify(userWithdrawalCleaner).detachContents(userId);
+        inOrder.verify(userRepository).delete(testUser);
     }
 
     @Test

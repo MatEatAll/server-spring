@@ -3,6 +3,7 @@ package com.eatall.backend.repository;
 import com.eatall.backend.domain.entity.Review;
 import com.eatall.backend.domain.dto.projection.ReviewWithParticipationDto;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -54,4 +55,13 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
      */
     @Query("SELECT COUNT(r) FROM Review r WHERE r.marker.id = :markerId AND r.disliked = true")
     Long countDislikedByMarkerId(@Param("markerId") Long markerId);
+
+    /**
+     * 회원 탈퇴 전 정리(#212): 그 회원이 쓴 리뷰를 지우지 않고 작성자만 비운다(지운 마커 위 리뷰 포함).
+     * 리뷰 응답은 작성자가 없으면 userId null, userNickname "존재하지 않는 회원입니다", profileImage null로 나간다.
+     * @return 작성자를 비운 리뷰 수
+     */
+    @Modifying
+    @Query("UPDATE Review r SET r.user = null WHERE r.user.id = :userId")
+    int clearUserByUserId(@Param("userId") Long userId);
 }

@@ -104,7 +104,23 @@ public class UserController {
             return ApiResponse.onSuccess(SuccessStatus._OK);
         }
 
-    @Operation(summary = "회원 탈퇴", description = "계정을 영구 삭제하고 탈퇴 처리를 합니다.")
+    @Operation(summary = "회원 탈퇴", description = """
+            계정을 영구 삭제하고 탈퇴 처리를 합니다. 요청 본문·파라미터는 없습니다.
+
+            **지워지는 것**
+            - 회원 정보, 알림 수신 토큰(FCM), 리프레시 토큰
+            - 지도 참여 정보, 보낸·받은 지도 초대와 참여 요청, 내가 받은 알림
+            - 내가 연 1:1 문의 채팅방과 그 안의 메시지·읽음 표시 전부(관리자 답장 포함)
+            - 업로드한 프로필 사진 파일(커밋 뒤 삭제, 카카오·네이버 사진 주소는 서버 파일이 아니므로 해당 없음)
+
+            **남는 것 (작성자 없이)**
+            - 내가 쓴 리뷰(사진·태그 포함)와 내가 등록한 마커(삭제된 마커 포함). 다른 회원에게는
+              리뷰 `userId` null, `userNickname` "존재하지 않는 회원입니다", `profileImage` null,
+              마커 `createUserId` null, `createUserName` "존재하지 않는 회원입니다"로 보입니다.
+              작성자 없는 리뷰는 누구도 수정·삭제할 수 없습니다(`REVIEW400-1`).
+            - 내가 만든 지도와 그 마커·리뷰(다른 멤버가 있으면 계속 봅니다. 주인 넘기기는 없습니다)
+            - 다른 회원에게 이미 보낸 알림 문구 속 닉네임
+            """)
     @DeleteMapping("/withdraw")
     public ApiResponse<?> withdraw() {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
