@@ -402,7 +402,7 @@ class 지도_테스트 {
         Map ownedMap = mapOf(10L, "내 지도");
         Map joinedMap = mapOf(20L, "참여 지도");
 
-        given(mapParticipationRepository.findAllByUserId(userId)).willReturn(List.of(
+        given(mapParticipationRepository.findAllWithMapByUserId(userId)).willReturn(List.of(
                 participationOf(ownedMap, normalUser, MapRole.OWNER, MapAuthority.ALL),
                 participationOf(joinedMap, normalUser, MapRole.MEMBER, MapAuthority.READ)
         ));
@@ -422,7 +422,7 @@ class 지도_테스트 {
         Assertions.assertEquals("2026.12.01", joined.getCreatedAt());
 
         // 참여 행 목록 1회 + 집계 1회만. 지도별 참여 행 재조회 없음
-        verify(mapParticipationRepository, times(1)).findAllByUserId(userId);
+        verify(mapParticipationRepository, times(1)).findAllWithMapByUserId(userId);
         verify(mapParticipationRepository, times(1)).countMapStatsByMapIds(any());
         verify(mapParticipationRepository, never()).findByMapIdAndUserId(anyLong(), anyLong());
         verify(mapParticipationRepository, never()).findAllByMapId(anyLong());
@@ -444,7 +444,7 @@ class 지도_테스트 {
         Map joinedB = mapOf(30L, "B 지도");
         Map orphan = mapOf(40L, "주인 없는 지도");
 
-        given(mapParticipationRepository.findAllByUserId(userId)).willReturn(List.of(
+        given(mapParticipationRepository.findAllWithMapByUserId(userId)).willReturn(List.of(
                 participationOf(ownedMap, normalUser, MapRole.OWNER, MapAuthority.ALL),
                 participationOf(joinedA, normalUser, MapRole.MEMBER, MapAuthority.READ),
                 participationOf(joinedB, normalUser, MapRole.MEMBER, MapAuthority.EDIT),

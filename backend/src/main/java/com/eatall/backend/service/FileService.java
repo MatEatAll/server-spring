@@ -87,10 +87,24 @@ public class FileService {
         return saveImage(file, profileUploadPath, profileBaseUrl);
     }
 
+    /**
+     * 지도 대표 사진 저장 (#197). 리뷰 사진과 같은 폴더·주소(file.review-upload.*)에 저장하고,
+     * 운영에서 리뷰 사진과 구분할 수 있게 파일명 앞에 MAP_THUMBNAIL_FILE_PREFIX를 붙인다. 검사 규칙은 리뷰 사진과 같다.
+     */
+    public String saveMapThumbnail(MultipartFile file) {
+        return saveImage(file, uploadPath, baseUrl, MAP_THUMBNAIL_FILE_PREFIX);
+    }
+
+    public static final String MAP_THUMBNAIL_FILE_PREFIX = "map_";
+
     private String saveImage(MultipartFile file, String targetPath, String targetBaseUrl) {
+        return saveImage(file, targetPath, targetBaseUrl, "");
+    }
+
+    private String saveImage(MultipartFile file, String targetPath, String targetBaseUrl, String fileNamePrefix) {
         validateFile(file);
 
-        String fileName = generateFileName(file.getOriginalFilename());
+        String fileName = fileNamePrefix + generateFileName(file.getOriginalFilename());
         String filePath = targetPath + File.separator + fileName;
 
         try {

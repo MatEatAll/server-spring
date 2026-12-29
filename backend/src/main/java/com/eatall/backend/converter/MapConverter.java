@@ -157,6 +157,7 @@ public class MapConverter {
                 .groupCategory(map.getGroup_category())
                 .createdAt(map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
                 )
+                .thumbnailUrl(map.getThumbnailUrl())
                 .build();
     }
 
@@ -183,6 +184,17 @@ public class MapConverter {
                         : map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd")))
                 .joined(joined)
                 .requestStatus(requestStatus)
+                .thumbnailUrl(map.getThumbnailUrl())
+                .build();
+    }
+
+    /**
+     * 지도 대표 사진 올리기·지우기 응답 DTO (#197)
+     */
+    public static MapResponseDTO.Thumbnail toThumbnailDTO(Map map) {
+        return MapResponseDTO.Thumbnail.builder()
+                .mapId(map.getId())
+                .thumbnailUrl(map.getThumbnailUrl())
                 .build();
     }
 
