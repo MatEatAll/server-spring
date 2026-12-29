@@ -103,6 +103,9 @@ public class MarkerResponseDTO {
         private Long mapId;
         @Schema(description = "마커가 속한 지도 이름 (조회 시점의 지도 이름)", example = "회사 점심 지도")
         private String mapTitle;
+        @Schema(description = "음식 종류 (지도 마커 목록 GET /api/markers/map/{mapId}의 foodCategory와 같은 값·형식, enum 이름). 없으면 null",
+                nullable = true, example = "KOREAN")
+        private FoodType foodCategory;
     }
 
 

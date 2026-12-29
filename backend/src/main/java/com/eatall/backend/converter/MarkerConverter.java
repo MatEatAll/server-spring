@@ -108,6 +108,7 @@ public class MarkerConverter {
                 .reviewCount(reviewCount)
                 .mapId(map != null ? map.getId() : null)
                 .mapTitle(map != null ? map.getTitle() : null)
+                .foodCategory(marker.getFoodCategory())
                 .build();
     }
 
