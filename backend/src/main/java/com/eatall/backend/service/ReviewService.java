@@ -67,6 +67,9 @@ public class ReviewService {
         MarkerWithParticipationDto markerResult = getMarkerAndValidateParticipation(request.getMarkerId(), currentUser);
         Marker marker = markerResult.getMarker();
 
+        // 리뷰 작성 권한: 지도 권한 EDIT·ALL (READ는 MAP400-2, #190)
+        mapValidator.validateMapWriteAuthority(markerResult.getParticipation());
+
         // 리뷰 엔티티 생성 및 저장
         Review review = Review.builder()
                 .marker(marker)

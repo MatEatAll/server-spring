@@ -64,7 +64,8 @@ public class ReviewController {
 
     @Operation(summary = "리뷰 생성 (이미지 업로드 포함)", description = "특정 마커에 대한 새로운 리뷰를 이미지와 함께 생성합니다. "
             + "업로드 한도: 사진 한 장 최대 10MB, 요청 전체(review 파트 + 사진 합계) 최대 110MB. "
-            + "넘으면 HTTP 413 + FILE400-9(JSON).")
+            + "넘으면 HTTP 413 + FILE400-9(JSON). "
+            + "마커가 있는 지도의 권한이 EDIT·ALL인 멤버만 작성할 수 있고, READ 멤버는 MAP400-2를 받습니다.")
     @PostMapping
     public ApiResponse<ReviewResponseDTO.Create> createReviewWithFiles(
             @Parameter(description = "리뷰 데이터 (JSON)")
