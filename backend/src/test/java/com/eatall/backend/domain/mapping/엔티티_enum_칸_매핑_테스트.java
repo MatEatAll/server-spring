@@ -108,6 +108,43 @@ class 엔티티_enum_칸_매핑_테스트 {
     }
 
     @Test
+    @DisplayName("MySQL에서 공지 새 칸은 null 허용 varchar이고 content는 여전히 text NOT NULL이다 (#214)")
+    void 공지_칸_정의() {
+        Column type = column("notices", "type");
+        Column appVersion = column("notices", "app_version");
+        Column content = column("notices", "content");
+
+        assertThat(type.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("varchar(10)");
+        assertThat(type.isNullable()).isTrue();
+        assertThat(appVersion.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("varchar(20)");
+        assertThat(appVersion.isNullable()).isTrue();
+        // ddl-auto: update는 기존 칸의 null 허용 여부를 바꾸지 않는다 → 매핑만 nullable로 바꾸면 운영과 어긋난다(#214 설계 §4-2)
+        assertThat(content.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("text");
+        assertThat(content.isNullable()).isFalse();
+    }
+
+    @Test
+    @DisplayName("MySQL에서 notice_changes 칸 정의 (#214)")
+    void 공지_변화_칸_정의() {
+        assertThat(column("notice_changes", "notice_id").isNullable()).isFalse();
+        assertThat(column("notice_changes", "sort_order").isNullable()).isFalse();
+        Column kind = column("notice_changes", "kind");
+        assertThat(kind.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("varchar(10)");
+        assertThat(kind.isNullable()).isFalse();
+        Column text = column("notice_changes", "text");
+        assertThat(text.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("varchar(40)");
+        assertThat(text.isNullable()).isFalse();
+        Column note = column("notice_changes", "note");
+        assertThat(note.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("varchar(40)");
+        assertThat(note.isNullable()).isTrue();
+        for (String name : new String[]{"image_url", "image_dark_url"}) {
+            Column image = column("notice_changes", name);
+            assertThat(image.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("varchar(255)");
+            assertThat(image.isNullable()).isTrue();
+        }
+    }
+
+    @Test
     @DisplayName("허용 목록 밖에 MySQL enum 칸이 새로 생기지 않는다")
     void 새_enum_칸_금지() {
         Set<String> enumColumns = new TreeSet<>();

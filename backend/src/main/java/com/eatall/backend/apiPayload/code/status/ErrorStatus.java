@@ -149,6 +149,13 @@ public enum ErrorStatus implements BaseErrorCode {
     //공지사항 관련 (#199)
     NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "NOTICE404-1", "해당하는 공지사항을 찾을 수 없습니다."),
     NOTICE_ADMIN_ONLY(HttpStatus.FORBIDDEN, "NOTICE403-1", "관리자만 공지사항을 작성·수정·삭제할 수 있습니다."),
+    // #214 공지 종류·변화 목록·그림
+    NOTICE_IMAGE_URL_INVALID(HttpStatus.BAD_REQUEST, "NOTICE400-1", "공지 그림 주소가 올바르지 않습니다. 그림을 다시 올려 주세요."),
+    NOTICE_CHANGES_REQUIRED(HttpStatus.BAD_REQUEST, "NOTICE400-2", "업데이트 공지에는 변화를 1개 이상 넣어 주세요."),
+    NOTICE_CHANGES_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "NOTICE400-3", "일반 공지에는 변화 목록을 넣을 수 없습니다."),
+    // 일반 공지의 빈 제목·빈 본문: #199 때 @NotBlank가 주던 코드·문구를 그대로 준다(같은 코드 두 뜻 선례: MARKER400-2)
+    NOTICE_TITLE_REQUIRED(HttpStatus.BAD_REQUEST, "VALIDATION400-2", "공지 제목을 입력해 주세요."),
+    NOTICE_CONTENT_REQUIRED(HttpStatus.BAD_REQUEST, "VALIDATION400-2", "공지 본문을 입력해 주세요."),
 
     //WebSocket 관련
     WEBSOCKET_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "WEBSOCKET401-1", "유효한 WebSocket 인증 토큰이 없습니다."),
