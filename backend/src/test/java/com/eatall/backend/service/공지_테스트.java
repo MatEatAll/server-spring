@@ -5,6 +5,10 @@ import com.eatall.backend.apiPayload.exception.handler.NoticeExceptionHandler;
 import com.eatall.backend.domain.entity.Notice;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.RoleType;
+import com.eatall.backend.domain.entity.NoticeChange;
+import com.eatall.backend.domain.enums.NoticeChangeKind;
+import com.eatall.backend.domain.enums.NoticeType;
+import com.eatall.backend.repository.NoticeChangeRepository;
 import com.eatall.backend.repository.NoticeRepository;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.noticedto.NoticeRequestDTO;
@@ -39,6 +43,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
@@ -57,6 +62,10 @@ class 공지_테스트 {
     private NoticeRepository noticeRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private NoticeChangeRepository noticeChangeRepository;
+    @Mock
+    private FileService fileService;
 
     @AfterEach
     void tearDown() {
@@ -257,6 +266,121 @@ class 공지_테스트 {
         assertThat(result.getTotalElements()).isZero();
         assertThat(result.getTotalPages()).isZero();
         assertThat(result.isHasNext()).isFalse();
+    }
+
+    // ---- #214 공지 종류·변화 목록·그림 ----
+
+    @DisplayName("일반 사용자는 공지 그림을 올릴 수 없다 (NOTICE403-1, 파일을 저장하지 않음)")
+    @Test
+    void 일반_사용자_그림_올리기_거절() {
+        loginAs(USER_ID, RoleType.ROLE_USER);
+
+        assertNoticeError(() -> noticeService.uploadImage(null), ErrorStatus.NOTICE_ADMIN_ONLY);
+        verifyNoInteractions(fileService);
+    }
+
+    @DisplayName("UPDATE 저장: text·note·appVersion 앞뒤 공백 제거, 빈 note·appVersion은 null, content null은 빈 문자열, 빈 제목은 첫 변화 text")
+    @Test
+    void 업데이트_저장_값_정리() {
+        loginAs(ADMIN_ID, RoleType.ROLE_ADMIN);
+        given(fileService.isStoredNoticeImageUrl("/img/notice_a.png")).willReturn(true);
+        given(noticeRepository.save(any(Notice.class))).willAnswer(invocation -> invocation.getArgument(0));
+        NoticeRequestDTO.Upsert request = upsert(null, null);
+        request.setType("UPDATE");
+        request.setAppVersion("   ");
+        request.setChanges(List.of(
+                change("NEW", "  첫 변화 ", "   ", "/img/notice_a.png", null),
+                change("FIXED", "둘째", " 덧붙임 ", null, null)));
+
+        NoticeResponseDTO.Detail result = noticeService.createNotice(request);
+
+        ArgumentCaptor<Notice> captor = ArgumentCaptor.forClass(Notice.class);
+        verify(noticeRepository).save(captor.capture());
+        Notice saved = captor.getValue();
+        assertThat(saved.getType()).isEqualTo(NoticeType.UPDATE);
+        assertThat(saved.getTitle()).isEqualTo("첫 변화");
+        assertThat(saved.getContent()).isEmpty();
+        assertThat(saved.getAppVersion()).isNull();
+        assertThat(saved.getChanges()).extracting(NoticeChange::getSortOrder).containsExactly(0, 1);
+        assertThat(saved.getChanges()).extracting(NoticeChange::getText).containsExactly("첫 변화", "둘째");
+        assertThat(saved.getChanges()).extracting(NoticeChange::getNote).containsExactly(null, "덧붙임");
+        assertThat(saved.getChanges()).extracting(NoticeChange::getKind).containsExactly(NoticeChangeKind.NEW, NoticeChangeKind.FIXED);
+        assertThat(result.getType()).isEqualTo(NoticeType.UPDATE);
+        assertThat(result.getContent()).isEmpty();
+        assertThat(result.getChanges()).hasSize(2);
+    }
+
+    @DisplayName("수정 때 빠진 공지 그림만 지우고, 남긴 그림·다른 공지가 쓰는 그림·notice_ 아닌 주소는 지우지 않는다 (트랜잭션 없으면 바로)")
+    @Test
+    void 수정_때_빠진_그림만_지운다() {
+        loginAs(ADMIN_ID, RoleType.ROLE_ADMIN);
+        Notice notice = notice(12L, "옛 제목", "");
+        notice.update(NoticeType.UPDATE, "옛 제목", "", null);
+        notice.replaceChanges(List.of(
+                NoticeChange.builder().sortOrder(0).kind(NoticeChangeKind.NEW).text("a")
+                        .imageUrl("/img/notice_keep.png").imageDarkUrl("/img/notice_drop.png").build(),
+                NoticeChange.builder().sortOrder(1).kind(NoticeChangeKind.NEW).text("b")
+                        .imageUrl("/img/notice_shared.png").imageDarkUrl("/img/legacy.png").build()));
+        given(noticeRepository.findByIdAndDeletedAtIsNull(12L)).willReturn(Optional.of(notice));
+        given(noticeRepository.saveAndFlush(notice)).willReturn(notice);
+        given(fileService.isStoredNoticeImageUrl("/img/notice_keep.png")).willReturn(true);
+        given(noticeChangeRepository.countImageReferences("/img/notice_shared.png")).willReturn(1L);
+        given(noticeChangeRepository.countImageReferences("/img/notice_drop.png")).willReturn(0L);
+        NoticeRequestDTO.Upsert request = upsert("새 제목", null);
+        request.setType("UPDATE");
+        request.setChanges(List.of(change("NEW", "a", null, "/img/notice_keep.png", null)));
+
+        noticeService.updateNotice(12L, request);
+
+        verify(fileService).deleteFile("/img/notice_drop.png");
+        verify(fileService, never()).deleteFile("/img/notice_keep.png");
+        verify(fileService, never()).deleteFile("/img/notice_shared.png");
+        verify(fileService, never()).deleteFile("/img/legacy.png");
+        assertThat(notice.getChanges()).hasSize(1);
+        assertThat(notice.getTitle()).isEqualTo("새 제목");
+    }
+
+    @DisplayName("그림 주소 검사에 실패하면 NOTICE400-1이고 저장하지 않는다")
+    @Test
+    void 그림_주소_검사_실패() {
+        loginAs(ADMIN_ID, RoleType.ROLE_ADMIN);
+        given(fileService.isStoredNoticeImageUrl(anyString())).willReturn(false);
+        NoticeRequestDTO.Upsert request = upsert(null, null);
+        request.setType("UPDATE");
+        request.setChanges(List.of(change("NEW", "a", null, null, "https://example.com/x.png")));
+
+        assertNoticeError(() -> noticeService.createNotice(request), ErrorStatus.NOTICE_IMAGE_URL_INVALID);
+        verify(noticeRepository, never()).save(any());
+    }
+
+    @DisplayName("목록 changeCount는 페이지 안 공지 id로 한 번에 센다 (변화 없는 공지는 0, type null은 NOTICE)")
+    @Test
+    void 목록_변화_개수_묶음_집계() {
+        setAuthenticatedUserId(USER_ID);
+        Notice update = notice(12L, "업데이트", "");
+        update.update(NoticeType.UPDATE, "업데이트", "", "1.4.0");
+        Notice legacy = notice(11L, "옛 공지", "본문");
+        given(noticeRepository.findAllByDeletedAtIsNull(any(Pageable.class)))
+                .willAnswer(invocation -> new PageImpl<>(List.of(update, legacy), invocation.getArgument(0), 2));
+        given(noticeChangeRepository.countByNoticeIds(List.of(12L, 11L)))
+                .willReturn(List.<Object[]>of(new Object[]{12L, 3L}));
+
+        NoticeResponseDTO.NoticeList result = noticeService.getNotices(0, 20);
+
+        assertThat(result.getNotices()).extracting(NoticeResponseDTO.Summary::getType).containsExactly(NoticeType.UPDATE, NoticeType.NOTICE);
+        assertThat(result.getNotices()).extracting(NoticeResponseDTO.Summary::getChangeCount).containsExactly(3, 0);
+        assertThat(result.getNotices()).extracting(NoticeResponseDTO.Summary::getAppVersion).containsExactly("1.4.0", null);
+        verify(noticeChangeRepository).countByNoticeIds(List.of(12L, 11L));
+    }
+
+    private NoticeRequestDTO.Change change(String kind, String text, String note, String imageUrl, String imageDarkUrl) {
+        NoticeRequestDTO.Change change = new NoticeRequestDTO.Change();
+        change.setKind(kind);
+        change.setText(text);
+        change.setNote(note);
+        change.setImageUrl(imageUrl);
+        change.setImageDarkUrl(imageDarkUrl);
+        return change;
     }
 
     private void assertNoticeError(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, ErrorStatus expected) {

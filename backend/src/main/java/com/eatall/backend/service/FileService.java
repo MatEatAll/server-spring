@@ -20,6 +20,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -96,6 +97,37 @@ public class FileService {
     }
 
     public static final String MAP_THUMBNAIL_FILE_PREFIX = "map_";
+
+    /**
+     * 공지 변화 그림 저장 (#214). 지도 사진과 같이 리뷰 사진 폴더·주소에 저장하고 파일명 앞에 NOTICE_IMAGE_FILE_PREFIX를 붙인다.
+     * 검사 규칙(크기·확장자)은 리뷰 사진과 같다.
+     */
+    public String saveNoticeImage(MultipartFile file) {
+        return saveImage(file, uploadPath, baseUrl, NOTICE_IMAGE_FILE_PREFIX);
+    }
+
+    public static final String NOTICE_IMAGE_FILE_PREFIX = "notice_";
+
+    // saveImage가 만드는 이름: 접두어 + UUID + "." + 소문자 확장자 (슬래시·".." 없음)
+    private static final Pattern NOTICE_IMAGE_FILE_NAME = Pattern.compile(
+            Pattern.quote(NOTICE_IMAGE_FILE_PREFIX) + "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.[a-z0-9]{1,10}");
+
+    /**
+     * 이 서버가 올린 공지 그림 주소인지 본다 (#214): 리뷰 사진 base-url + "/" + notice_UUID.확장자 형식이고 그 파일이 저장소에 있어야 true.
+     * 다른 사이트 주소, 리뷰·지도 사진 주소, 오타·경로 조작 주소는 false.
+     */
+    public boolean isStoredNoticeImageUrl(String url) {
+        if (url == null || !url.startsWith(baseUrl + "/")) {
+            return false;
+        }
+        String fileName = url.substring(baseUrl.length() + 1);
+        if (!NOTICE_IMAGE_FILE_NAME.matcher(fileName).matches()) {
+            return false;
+        }
+        Path uploadDir = Paths.get(uploadPath).toAbsolutePath().normalize();
+        Path filePath = uploadDir.resolve(fileName).normalize();
+        return filePath.startsWith(uploadDir) && Files.isRegularFile(filePath);
+    }
 
     private String saveImage(MultipartFile file, String targetPath, String targetBaseUrl) {
         return saveImage(file, targetPath, targetBaseUrl, "");
