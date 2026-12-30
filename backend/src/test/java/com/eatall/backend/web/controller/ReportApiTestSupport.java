@@ -20,8 +20,11 @@ import com.eatall.backend.service.FcmService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.test.context.TestSecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -58,6 +61,18 @@ abstract class ReportApiTestSupport {
     FcmService fcmService;
 
     final String suffix = UUID.randomUUID().toString().substring(0, 8);
+
+    /**
+     * 앞에서 같은 스레드로 돈 테스트가 SecurityContextHolder에 남긴 인증을 지운다.
+     * spring-security-test는 MockMvc 요청마다 TestSecurityContextHolder의 인증을 넣는데,
+     * 그 값이 비어 있으면 SecurityContextHolder에서 가져온다. 남은 인증이 있으면
+     * 토큰 없는 요청도 인증된 것으로 처리되어 401 단언이 200이 된다(#204 QA D1).
+     */
+    @BeforeEach
+    void clearLeftoverAuthentication() {
+        SecurityContextHolder.clearContext();
+        TestSecurityContextHolder.clearContext();
+    }
 
     // ---- 요청 ----
 

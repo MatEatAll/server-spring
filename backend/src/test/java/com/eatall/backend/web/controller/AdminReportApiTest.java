@@ -15,6 +15,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -73,6 +75,18 @@ class AdminReportApiTest extends ReportApiTestSupport {
         mockMvc.perform(post(ADMIN_REPORTS + "/" + reportId + "/resolve").contentType("application/json")
                         .content("{\"action\":\"DISMISS\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("앞 테스트가 SecurityContextHolder에 남긴 인증이 있어도, 정리 뒤 토큰 없는 요청은 401 COMMON401")
+    void 남은_인증이_있어도_토큰_없으면_401() throws Exception {
+        // 전체 실행에서 Mockito 단위 테스트(채팅_테스트 등)가 지우지 않고 남긴 인증을 흉내 낸다
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("1", "", List.of()));
+        clearLeftoverAuthentication();
+
+        mockMvc.perform(get(ADMIN_REPORTS)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("COMMON401"));
     }
 
     @Test

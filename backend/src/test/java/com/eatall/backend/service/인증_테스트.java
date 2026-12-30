@@ -14,6 +14,7 @@ import com.eatall.backend.web.dto.adminDto.AdminRequestDTO;
 import com.eatall.backend.web.dto.adminDto.AdminResponseDTO;
 import com.eatall.backend.web.dto.tokendto.TokenRequestDTO;
 import com.eatall.backend.web.dto.tokendto.TokenResponseDTO;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -64,6 +65,12 @@ class 인증_테스트 {
 
     private User adminUser;
     private User normalUser;
+
+    /** checkAdminAndUserRole이 넣은 인증이 같은 스레드의 다음 테스트로 새지 않게 지운다 */
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
 
     @BeforeEach
     void setUp() {
