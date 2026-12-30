@@ -214,6 +214,46 @@ class WithdrawWithContentsApiTest {
         assertThat(count("SELECT COUNT(*) FROM chat_rooms WHERE id = ?", f.roomId)).isZero();
     }
 
+    @Test
+    @DisplayName("#201 초대 링크를 만든 소유자와 강퇴 기록이 있는 회원도 탈퇴가 성공하고, 그 링크·강퇴 기록만 지워진다")
+    void 초대_링크와_강퇴_기록이_있는_회원_탈퇴_성공() throws Exception {
+        Long[] ids = inTx(() -> {
+            User owner = saveUser("linkowner", RoleType.ROLE_USER, null);
+            User kicked = saveUser("kicked", RoleType.ROLE_USER, null);
+            Map map = saveMap("링크 지도", owner);
+            entityManager.persist(MapParticipation.builder()
+                    .map(map).user(kicked).role(MapRole.MEMBER).authority(MapAuthority.READ).build());
+            return new Long[]{owner.getId(), kicked.getId(), map.getId()};
+        });
+        Long owner = ids[0];
+        Long kicked = ids[1];
+        Long mapId = ids[2];
+
+        mockMvc.perform(post("/api/map/" + mapId + "/invite-link").header("Authorization", bearer(owner, "ROLE_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.active").value(true));
+        mockMvc.perform(delete("/api/map/" + mapId + "/members")
+                        .header("Authorization", bearer(owner, "ROLE_USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userIds\":[" + kicked + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true));
+        assertThat(count("SELECT COUNT(*) FROM map_invite_link WHERE created_by_id = ?", owner)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM map_member_ban WHERE user_id = ?", kicked)).isOne();
+
+        // 강퇴된 회원 탈퇴 → 그 사람의 강퇴 기록만 지워진다
+        withdraw(kicked);
+        assertThat(count("SELECT COUNT(*) FROM users WHERE id = ?", kicked)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM map_member_ban WHERE user_id = ?", kicked)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM map_invite_link WHERE created_by_id = ?", owner)).isOne();
+
+        // 링크를 만든 소유자 탈퇴 → 그 링크가 지워지고 지도는 남는다(#212와 같음)
+        withdraw(owner);
+        assertThat(count("SELECT COUNT(*) FROM users WHERE id = ?", owner)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM map_invite_link WHERE map_id = ?", mapId)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM map WHERE id = ?", mapId)).isOne();
+    }
+
     // ---- 완료 기준 2: 탈퇴 뒤 조회 API가 500 없이 작성자 없는 값으로 응답한다 ----
 
     @Test

@@ -177,4 +177,26 @@ class ApiAccessLogFilterTest {
 
         assertThat(appender.list).isEmpty();
     }
+
+    // #201 지도 초대 링크 값은 경로에 들어 있어 로그에는 앞 6자만 남긴다
+    @Test
+    void masksInviteLinkTokenInUri() throws Exception {
+        String token = "q3Zc9yS1mVb0eXk2pR7tLwA4hN8uJ6dF5gHs-ZxY_Qo";
+        filter.doFilter(new MockHttpServletRequest("GET", "/api/map/invite-links/" + token), new MockHttpServletResponse(), new MockFilterChain());
+        filter.doFilter(new MockHttpServletRequest("POST", "/api/map/invite-links/" + token + "/join"), new MockHttpServletResponse(), new MockFilterChain());
+
+        assertThat(appender.list).hasSize(2);
+        assertThat(appender.list.get(0).getFormattedMessage())
+                .contains("uri=/api/map/invite-links/q3Zc9y*** ")
+                .doesNotContain(token);
+        assertThat(appender.list.get(1).getFormattedMessage())
+                .contains("uri=/api/map/invite-links/q3Zc9y***/join ")
+                .doesNotContain(token);
+    }
+
+    @Test
+    void keepsOtherMapUrisAsIs() {
+        assertThat(ApiAccessLogFilter.maskUri("/api/map/12/invite-link")).isEqualTo("/api/map/12/invite-link");
+        assertThat(ApiAccessLogFilter.maskUri("/api/map/12/members")).isEqualTo("/api/map/12/members");
+    }
 }

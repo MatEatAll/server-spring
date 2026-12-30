@@ -101,6 +101,12 @@ public enum ErrorStatus implements BaseErrorCode {
     // 거절된 참여 요청을 거절 뒤 24시간 안에 다시 보냄 (#198). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
     MAP_JOIN_REQUEST_RETRY_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "MAP_INVITATION400-5", "거절된 참여 요청은 하루가 지난 뒤 다시 보낼 수 있습니다."),
 
+    //지도 초대 링크 관련 (#201). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
+    MAP_INVITE_LINK_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP_INVITE_LINK400-1", "존재하지 않는 초대 링크입니다."),
+    MAP_INVITE_LINK_EXPIRED(HttpStatus.GONE, "MAP_INVITE_LINK400-2", "만료된 초대 링크입니다."),
+    MAP_INVITE_LINK_DISABLED(HttpStatus.GONE, "MAP_INVITE_LINK400-3", "사용이 중지된 초대 링크입니다."),
+    MAP_INVITE_LINK_BANNED(HttpStatus.FORBIDDEN, "MAP_INVITE_LINK400-4", "이 지도에 링크로 참여할 수 없습니다."),
+
     //관리자 관련
     ADMIN_NOT_EXISTS(HttpStatus.NOT_FOUND, "ADMIN400-1", "해당하는 관리자를 찾을 수 없습니다."),
     ADMIN_INVALID_PASSWORD(HttpStatus.BAD_REQUEST, "ADMIN400-2", "관리자 계정 비밀번호가 일치하지 않습니다."),

@@ -40,6 +40,9 @@ public class ApiAccessLogFilter extends OncePerRequestFilter {
     // 이미지 조회 응답은 본문을 담지 않고 그대로 흘려보낸다
     private static final Pattern BINARY_RESPONSE_URI = Pattern.compile(".*/(images|profile-images)/.*");
 
+    // 지도 초대 링크 값(#201)은 경로에 들어 있다. 링크를 가진 사람은 누구나 지도 정보를 볼 수 있으므로 로그에는 앞 6자만 남긴다
+    private static final Pattern INVITE_LINK_TOKEN_URI = Pattern.compile("^(/api/map/invite-links/)([^/]{1,6})[^/]*");
+
     private static final Logger log = LoggerFactory.getLogger("API_ACCESS");
 
     private final boolean bodyLoggingEnabled;
@@ -109,7 +112,7 @@ public class ApiAccessLogFilter extends OncePerRequestFilter {
         Object userId = request.getAttribute(USER_ID_ATTRIBUTE);
         String base = String.format(
                 "method=%s uri=%s status=%d duration=%dms requestId=%s userId=%s code=%s success=%s platform=%s appVersion=%s message=\"%s\"",
-                request.getMethod(), request.getRequestURI(), status, elapsed, requestId, userId == null ? "-" : userId,
+                request.getMethod(), maskUri(request.getRequestURI()), status, elapsed, requestId, userId == null ? "-" : userId,
                 ApiResultAttributes.code(request), ApiResultAttributes.success(request),
                 ApiResultAttributes.platform(request), ApiResultAttributes.appVersion(request),
                 ApiResultAttributes.message(request));
@@ -121,6 +124,13 @@ public class ApiAccessLogFilter extends OncePerRequestFilter {
                 bodyFormatter.maskQuery(request.getQueryString()),
                 requestBody(cachedRequest),
                 responseBody(cachedResponse));
+    }
+
+    static String maskUri(String uri) {
+        if (uri == null) {
+            return null;
+        }
+        return INVITE_LINK_TOKEN_URI.matcher(uri).replaceFirst("$1$2***");
     }
 
     private String requestBody(ContentCachingRequestWrapper request) {
