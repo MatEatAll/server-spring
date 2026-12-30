@@ -97,6 +97,17 @@ class 엔티티_enum_칸_매핑_테스트 {
     }
 
     @Test
+    @DisplayName("MySQL에서 user_terms_agreement.terms_type 칸은 varchar(30)이고 null을 허용하지 않는다 (#204)")
+    void 약관_종류_칸은_varchar30() {
+        Column termsType = column("user_terms_agreement", "terms_type");
+
+        assertThat(termsType.getSqlType(metadata).toLowerCase(Locale.ROOT)).isEqualTo("varchar(30)");
+        assertThat(termsType.isNullable()).isFalse();
+        assertThat(column("user_terms_agreement", "version").getSqlType(metadata).toLowerCase(Locale.ROOT))
+                .isEqualTo("varchar(50)");
+    }
+
+    @Test
     @DisplayName("허용 목록 밖에 MySQL enum 칸이 새로 생기지 않는다")
     void 새_enum_칸_금지() {
         Set<String> enumColumns = new TreeSet<>();

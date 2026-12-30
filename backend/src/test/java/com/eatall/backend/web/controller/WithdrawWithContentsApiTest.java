@@ -39,12 +39,14 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
  * #212-1 리뷰·마커·문의 채팅이 있는 회원의 탈퇴(DELETE /api/user/withdraw, 파라미터 없음 = 예전 앱).
+ * #204 약관 동의 기록(user_terms_agreement)이 있는 회원의 탈퇴도 함께 확인한다.
  * 탈퇴는 커밋 때 외래 키를 검사하므로 클래스에 @Transactional을 두지 않는다(붙이면 테스트 트랜잭션에 합쳐져
  * 커밋·flush가 일어나지 않아 거절이 재현되지 않는다). 데이터는 실제로 커밋하고 @AfterEach에서 지운다.
  */
@@ -93,6 +95,7 @@ class WithdrawWithContentsApiTest {
             jdbcTemplate.update("DELETE FROM map WHERE id = ?", mapId);
         }
         for (Long userId : userIds) {
+            jdbcTemplate.update("DELETE FROM user_terms_agreement WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM users WHERE id = ?", userId);
         }
     }
@@ -186,6 +189,29 @@ class WithdrawWithContentsApiTest {
                 .andExpect(jsonPath("$.isSuccess").value(true));
 
         assertThat(count("SELECT COUNT(*) FROM users WHERE id = ?", lonely)).isZero();
+    }
+
+    @Test
+    @DisplayName("약관 동의 기록(#204)이 있는 회원도 리뷰·마커·문의 채팅과 함께 탈퇴가 성공하고 그 회원의 동의 행만 지워진다")
+    void 약관_동의_기록이_있는_회원_탈퇴_성공() throws Exception {
+        Fixture f = fixture();
+        agree(f.leaver, "[{\"type\":\"TERMS_OF_SERVICE\",\"version\":\"1\"},"
+                + "{\"type\":\"PRIVACY_POLICY\",\"version\":\"1\"}]");
+        agree(f.leaver, "[{\"type\":\"TERMS_OF_SERVICE\",\"version\":\"2\"}]");
+        agree(f.other, "[{\"type\":\"TERMS_OF_SERVICE\",\"version\":\"1\"}]");
+        assertThat(count("SELECT COUNT(*) FROM user_terms_agreement WHERE user_id = ?", f.leaver)).isEqualTo(3);
+
+        mockMvc.perform(delete(WITHDRAW).header("Authorization", bearer(f.leaver, "ROLE_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value("OK200"));
+
+        assertThat(count("SELECT COUNT(*) FROM users WHERE id = ?", f.leaver)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM user_terms_agreement WHERE user_id = ?", f.leaver)).isZero();
+        // 다른 회원의 동의 기록과 #212 정리 결과는 그대로
+        assertThat(count("SELECT COUNT(*) FROM user_terms_agreement WHERE user_id = ?", f.other)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM marker WHERE id = ? AND user_id IS NULL", f.leaverMarker)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM chat_rooms WHERE id = ?", f.roomId)).isZero();
     }
 
     // ---- 완료 기준 2: 탈퇴 뒤 조회 API가 500 없이 작성자 없는 값으로 응답한다 ----
@@ -300,6 +326,15 @@ class WithdrawWithContentsApiTest {
 
     private void withdraw(Long userId) throws Exception {
         mockMvc.perform(delete(WITHDRAW).header("Authorization", bearer(userId, "ROLE_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true));
+    }
+
+    private void agree(Long userId, String agreementsJson) throws Exception {
+        mockMvc.perform(post("/api/user/terms-agreements")
+                        .header("Authorization", bearer(userId, "ROLE_USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agreements\":" + agreementsJson + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true));
     }
