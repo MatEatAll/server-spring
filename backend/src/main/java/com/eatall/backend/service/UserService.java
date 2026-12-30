@@ -39,6 +39,7 @@ public class UserService {
     private final NaverLoginService naverLoginService;
     private final UserRepository userRepository;
     private final FileService fileService;
+    private final UserWithdrawalCleaner userWithdrawalCleaner;
 
     private final RedisUtil redisUtil;
     private final RSAKeyManager rsaKeyManager;
@@ -301,9 +302,13 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
 
-        // 삭제할 이미지 경로 저장 (로컬 파일인 경우만)
+        // 프로필 사진 주소. 우리 서버가 저장한 파일인지는 FileService.deleteProfileImage가
+        // file.profile-upload.base-url 접두어로 판단한다(프로필 수정과 같은 기준, #212).
+        // 카카오·네이버 등 외부 주소는 거기서 걸러져 아무 파일도 지우지 않는다.
         String profileImage = user.getProfileImage();
-        boolean isLocalFile = profileImage != null && !profileImage.startsWith("http");
+
+        // 리뷰·마커는 작성자 없이 남기고, 문의 채팅은 지운다(#212). users 삭제 전에 해야 외래 키에 걸리지 않는다.
+        userWithdrawalCleaner.detachContents(userId);
 
         // Redis 리프레시 토큰 삭제
         String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(userId.toString());
@@ -312,21 +317,38 @@ public class UserService {
         // 사용자 삭제 (JPA Cascade에 의해 MapParticipation, MapInvitation, Notification 자동 삭제)
         userRepository.delete(user);
 
-        // 트랜잭션이 성공적으로 커밋된 후에 물리 파일 삭제 수행
-        if (isLocalFile) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    try {
-                        fileService.deleteProfileImage(profileImage);
-                        log.info("회원 탈퇴 후 프로필 이미지 물리 삭제 완료 - userId: {}, file: {}", userId, profileImage);
-                    } catch (Exception e) {
-                        log.warn("회원 탈퇴 후 프로필 이미지 물리 삭제 실패 - userId: {}, error: {}", userId, e.getMessage());
-                    }
-                }
-            });
+        // 트랜잭션이 성공적으로 커밋된 후에 물리 파일 삭제 수행 (롤백되면 지우지 않음)
+        if (profileImage != null) {
+            deleteProfileImageAfterCommit(userId, profileImage);
         }
-        
+
         log.info("회원 탈퇴 처리 완료 (DB 삭제) - userId: {}", userId);
+    }
+
+    /**
+     * 커밋 뒤 프로필 사진 파일을 지운다. 트랜잭션 동기화가 없으면(단위 테스트 등) 바로 지운다
+     * (MapService.deleteThumbnailFilesAfterTransaction과 같은 방식).
+     */
+    private void deleteProfileImageAfterCommit(Long userId, String profileImage) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteWithdrawnProfileImage(userId, profileImage);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                deleteWithdrawnProfileImage(userId, profileImage);
+            }
+        });
+    }
+
+    private void deleteWithdrawnProfileImage(Long userId, String profileImage) {
+        try {
+            if (fileService.deleteProfileImage(profileImage)) {
+                log.info("회원 탈퇴 후 프로필 이미지 물리 삭제 완료 - userId: {}, file: {}", userId, profileImage);
+            }
+        } catch (Exception e) {
+            log.warn("회원 탈퇴 후 프로필 이미지 물리 삭제 실패 - userId: {}, error: {}", userId, e.getMessage());
+        }
     }
 }

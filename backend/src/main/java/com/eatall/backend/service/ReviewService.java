@@ -184,8 +184,8 @@ public class ReviewService {
         ReviewWithParticipationDto reviewResult = getReviewAndValidateParticipation(reviewId, currentUser);
         Review original = reviewResult.getReview();
 
-        // 작성자 검증
-        if (!original.getUser().getId().equals(currentUser.getId())) {
+        // 작성자 검증 (작성자가 탈퇴해 비어 있는 리뷰는 아무도 고칠 수 없다, #212)
+        if (!isWrittenBy(original, currentUser)) {
             throw new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND);
         }
 
@@ -302,7 +302,8 @@ public class ReviewService {
         ReviewWithParticipationDto reviewResult = getReviewAndValidateParticipation(reviewId, currentUser);
         Review review = reviewResult.getReview();
 
-        if (!review.getUser().getId().equals(currentUser.getId())) {
+        // 작성자 검증 (작성자가 탈퇴해 비어 있는 리뷰는 아무도 지울 수 없다, #212)
+        if (!isWrittenBy(review, currentUser)) {
             throw new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND);
         }
 
@@ -442,5 +443,10 @@ public class ReviewService {
         for (String filename : filenames) {
             fileService.deleteFile(filename);
         }
+    }
+
+    // 작성자 비교. 작성자가 탈퇴한 리뷰(user null)는 누구의 것도 아니다(#212, 전에는 NPE로 500)
+    private boolean isWrittenBy(Review review, User user) {
+        return review.getUser() != null && review.getUser().getId().equals(user.getId());
     }
 }
