@@ -62,6 +62,8 @@ public class AdminReportController {
             **오류** (HTTP 200 + isSuccess:false): 관리자 아님 `REPORT403-1`(신고 존재 여부와 무관하게 먼저), `action` 누락 `VALIDATION400-1`,
             없는 조치 `REPORT400-1`, 없는 신고 `REPORT404-2`, 이미 처리된 신고 `REPORT400-4`, 이 대상에 쓸 수 없는 조치 `REPORT400-5`,
             `memo` 500자·`pictureUrls` 20개 초과 `VALIDATION400-4`.
+            검사 순서: 요청 본문 형식 검사(`VALIDATION400-1`·`VALIDATION400-4`)가 가장 먼저이고, 그다음 관리자 확인(`REPORT403-1`), 그 뒤 나머지입니다.
+            따라서 관리자가 아닌 사용자가 `action` 없이 보내면 `VALIDATION400-1`을 받습니다(신고 존재 여부는 드러나지 않음).
             """)
     @PostMapping("/{reportId}/resolve")
     public ApiResponse<ReportResponseDTO.Resolve> resolve(@PathVariable("reportId") Long reportId,
