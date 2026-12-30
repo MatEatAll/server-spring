@@ -271,8 +271,9 @@ public class MapService {
      * - 참여 요청(requestMapShare): 보낸 사람=요청자, 받는 사람=지도 소유자 → 받는 사람(소유자)이 수락하고 보낸 사람(요청자)이 참여자가 된다.
      * 수락은 받는 사람만 할 수 있다(그 외 사용자는 MAP_INVITATION_NOT_EXISTS).
      * 새 참여자의 권한은 지도의 기본 권한(default_authority)을 따른다.
+     * 새로 만든 참여 행을 돌려준다(#201: 컨트롤러는 MapMemberBanService를 거쳐 불러 강퇴 기록을 지운다).
      */
-    public void acceptInvitation(Long mapInvitationId){
+    public MapParticipation acceptInvitation(Long mapInvitationId){
         User currentUser = getAuthenticatedUser();
 
         // 현재 로그인한 유저가 받은 초대·참여 요청인지 확인 (초대받은 사람 또는 참여 요청을 받은 지도 소유자)
@@ -315,6 +316,7 @@ public class MapService {
         if (joinRequest) {
             notifyJoinRequestAccepted(mapInvitation, currentUser);
         }
+        return participation;
     }
 
     /**
@@ -327,7 +329,8 @@ public class MapService {
                 .orElse(false);
     }
 
-    private MapAuthority defaultAuthorityOf(Map map) {
+    // 초대·참여 요청 수락과 초대 링크 참여(#201)가 같은 규칙을 쓴다
+    static MapAuthority defaultAuthorityOf(Map map) {
         MapAuthority defaultAuthority = map.getDefault_authority();
         if (defaultAuthority == null) {
             // default_authority는 NOT NULL 컬럼이라 정상 데이터에서는 오지 않는다. 방어적으로 가장 낮은 권한을 준다.
@@ -393,6 +396,9 @@ public class MapService {
     }
 
 
+    /**
+     * 멤버 강퇴. 컨트롤러는 MapMemberBanService.removeMembers를 거쳐 불러 강퇴 기록(#201)을 같은 트랜잭션에 남긴다.
+     */
     public MapResponseDTO.RemoveMembers removeMembers(Long mapId, MapRequestDTO.RemoveMembers requestDto){
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
 

@@ -2,6 +2,8 @@ package com.eatall.backend.web.controller;
 
 import com.eatall.backend.apiPayload.ApiResponse;
 import com.eatall.backend.apiPayload.code.status.SuccessStatus;
+import com.eatall.backend.service.MapInviteLinkService;
+import com.eatall.backend.service.MapMemberBanService;
 import com.eatall.backend.service.MapService;
 import com.eatall.backend.web.dto.mapdto.MapRequestDTO;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
@@ -21,6 +23,8 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class MapController {
     private final MapService mapService;
+    private final MapInviteLinkService mapInviteLinkService;
+    private final MapMemberBanService mapMemberBanService;
 
     @Operation(
             summary = "지도 생성",
@@ -105,13 +109,14 @@ public class MapController {
     @Operation(
             summary = "초대 수락",
             description = "지도 초대를 수락합니다. 소유자가 받은 참여 요청(POST /{mapId}/share)을 수락할 때도 씁니다(요청자가 참여하고 요청자에게 MAP_JOIN_ACCEPTED 알림). "
-                    + "수락하면 반대 방향의 대기 중 초대·참여 요청도 ACCEPTED로 닫힙니다. 이미 처리된 기록 MAP_INVITATION400-2, 받은 기록이 없거나 취소됨 MAP_INVITATION400-1."
+                    + "수락하면 반대 방향의 대기 중 초대·참여 요청도 ACCEPTED로 닫힙니다. 이미 처리된 기록 MAP_INVITATION400-2, 받은 기록이 없거나 취소됨 MAP_INVITATION400-1. "
+                    + "강퇴된 사람이 다시 수락으로 들어오면 강퇴 기록이 지워져 그 뒤로는 초대 링크로도 참여할 수 있습니다 (#201)."
     )
     @GetMapping("/{mapInvitationId}/accept")
     public ApiResponse<SuccessStatus> acceptInvitation(
             @PathVariable Long mapInvitationId){
 
-        mapService.acceptInvitation(mapInvitationId);
+        mapMemberBanService.acceptInvitation(mapInvitationId);
         return ApiResponse.onSuccess(SuccessStatus._OK);
     }
 
@@ -139,13 +144,15 @@ public class MapController {
 
     @Operation(
             summary = "참여자 제거",
-            description = "지도의 참여자를 제거합니다. 지도 관리자(OWNER)만 요청할 수 있으며, 관리자가 아니면 MAP400-3을 반환합니다."
+            description = "지도의 참여자를 제거합니다. 지도 관리자(OWNER)만 요청할 수 있으며, 관리자가 아니면 MAP400-3을 반환합니다. "
+                    + "제거된 사람은 강퇴 기록이 남아 초대 링크로는 다시 참여할 수 없습니다(MAP_INVITE_LINK400-4). "
+                    + "소유자의 직접 초대·참여 요청 수락으로는 다시 들어올 수 있고, 그때 강퇴 기록이 지워집니다 (#201)."
     )
     @DeleteMapping("/{mapId}/members")
     public ApiResponse<MapResponseDTO.RemoveMembers> removeMembers(
             @PathVariable Long mapId,
             @RequestBody MapRequestDTO.RemoveMembers requestDto) {
-        return ApiResponse.onSuccess(mapService.removeMembers(mapId, requestDto));
+        return ApiResponse.onSuccess(mapMemberBanService.removeMembers(mapId, requestDto));
     }
 
     @Operation(
@@ -241,5 +248,71 @@ public class MapController {
     @GetMapping("/join-requests/received")
     public ApiResponse<MapResponseDTO.ReceivedJoinRequests> searchReceivedJoinRequests(){
         return ApiResponse.onSuccess(mapService.searchReceivedJoinRequests());
+    }
+
+    // ===== #201 링크로 지도 초대 =====
+
+    @Operation(
+            summary = "지도 초대 링크 만들기",
+            description = "지도 초대 링크를 만듭니다 (#201). 지도 소유자(OWNER)만 할 수 있습니다. 요청 본문 없음. "
+                    + "지금 쓸 수 있는 링크가 있으면 새로 만들지 않고 그 링크를 그대로 돌려줍니다(끝나는 시각도 그대로, 늘어나지 않음). "
+                    + "링크를 끈 뒤나 만료된 뒤에 부르면 새 링크(새 token)를 만듭니다. 유효 기간은 만든 때부터 7일(서버 설정 값). "
+                    + "token은 43자 무작위 값이고 지도 번호를 담지 않습니다. inviteUrl = 서버 설정 주소(기본 https://mateatall.com/invite/) + token. "
+                    + "검사 순서: 비로그인 USER400-4(HTTP 401) → 지도 없음 MAP400-1 → 참여 안 함 MAP_PARTICIPANT400-1 → 소유자 아님 MAP400-3. "
+                    + "실패는 USER400-4 외에는 HTTP 200 + isSuccess false."
+    )
+    @PostMapping("/{mapId}/invite-link")
+    public ApiResponse<MapResponseDTO.InviteLink> createInviteLink(@PathVariable Long mapId) {
+        return ApiResponse.onSuccess(mapInviteLinkService.createInviteLink(mapId));
+    }
+
+    @Operation(
+            summary = "지금 쓸 수 있는 지도 초대 링크 조회",
+            description = "지도 소유자(OWNER)가 지금 쓸 수 있는 초대 링크와 끝나는 시각을 봅니다 (#201). "
+                    + "쓸 수 있는 링크가 없으면(만든 적 없음·끔·만료) 오류가 아니라 active false이고 token·inviteUrl·expiresAt·createdAt은 null입니다. "
+                    + "오류 코드는 만들기와 같습니다(USER400-4, MAP400-1, MAP_PARTICIPANT400-1, MAP400-3)."
+    )
+    @GetMapping("/{mapId}/invite-link")
+    public ApiResponse<MapResponseDTO.InviteLink> getActiveInviteLink(@PathVariable Long mapId) {
+        return ApiResponse.onSuccess(mapInviteLinkService.getActiveInviteLink(mapId));
+    }
+
+    @Operation(
+            summary = "지도 초대 링크 끄기",
+            description = "지도 소유자(OWNER)가 지금 쓸 수 있는 초대 링크를 끕니다 (#201). 끈 링크로는 정보 조회·참여가 안 됩니다(MAP_INVITE_LINK400-3). "
+                    + "쓸 수 있는 링크가 없어도 성공합니다. 응답은 active false. 끈 뒤 만들기를 부르면 새 링크가 생깁니다. "
+                    + "오류 코드는 만들기와 같습니다(USER400-4, MAP400-1, MAP_PARTICIPANT400-1, MAP400-3)."
+    )
+    @DeleteMapping("/{mapId}/invite-link")
+    public ApiResponse<MapResponseDTO.InviteLink> disableInviteLink(@PathVariable Long mapId) {
+        return ApiResponse.onSuccess(mapInviteLinkService.disableInviteLink(mapId));
+    }
+
+    @Operation(
+            summary = "초대 링크로 지도 정보 조회 (로그인 없이 가능)",
+            description = "초대 링크 token으로 지도 이름·설명, 소유자 닉네임·프로필 이미지, 마커 수, 멤버 수(소유자 포함), 링크 끝나는 시각을 봅니다 (#201). "
+                    + "로그인 토큰 없이 부를 수 있고, 로그인해서 불러도 같은 응답입니다(토큰을 붙이면 만료·잘못된 토큰은 HTTP 401 TOKEN401-x). "
+                    + "지도 번호·지도 사진 주소·소유자 id·멤버 목록은 주지 않습니다. "
+                    + "없는 링크 MAP_INVITE_LINK400-1, 꺼진 링크 MAP_INVITE_LINK400-3, 만료된 링크 MAP_INVITE_LINK400-2(꺼짐을 먼저 봄). "
+                    + "이 세 경우 result가 없습니다(지도 정보 없음). 실패는 HTTP 200 + isSuccess false."
+    )
+    @GetMapping("/invite-links/{token}")
+    public ApiResponse<MapResponseDTO.InviteLinkInfo> getInviteLinkInfo(@PathVariable String token) {
+        return ApiResponse.onSuccess(mapInviteLinkService.getInviteLinkInfo(token));
+    }
+
+    @Operation(
+            summary = "초대 링크로 지도 참여",
+            description = "로그인한 사용자가 초대 링크로 지도에 참여합니다 (#201). 요청 본문 없음. 역할은 MEMBER, 권한은 지도 기본 권한(default_authority)입니다. "
+                    + "성공 result: mapId, authority. "
+                    + "검사 순서: 비로그인 USER400-4(HTTP 401) → 없는 사용자 USER400-1 → 없는 링크 MAP_INVITE_LINK400-1 → 꺼진 링크 MAP_INVITE_LINK400-3 → "
+                    + "만료된 링크 MAP_INVITE_LINK400-2 → 이미 참여 중(소유자 포함) MAP_PARTICIPANT400-2, 이때만 실패 응답에 result.mapId가 있습니다 → "
+                    + "이 지도에서 강퇴된 사람 MAP_INVITE_LINK400-4(소유자 직접 초대 수락·참여 요청으로는 다시 들어올 수 있음). "
+                    + "참여하면 그 사람과 소유자 사이의 대기 중 초대·참여 요청은 ACCEPTED로 닫혀 받은 목록에서 빠집니다. 소유자에게 알림은 보내지 않습니다. "
+                    + "실패는 USER400-4 외에는 HTTP 200 + isSuccess false."
+    )
+    @PostMapping("/invite-links/{token}/join")
+    public ApiResponse<MapResponseDTO.InviteLinkJoin> joinByInviteLink(@PathVariable String token) {
+        return ApiResponse.onSuccess(mapInviteLinkService.joinByInviteLink(token));
     }
 }

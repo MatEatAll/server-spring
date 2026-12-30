@@ -69,6 +69,13 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
+    // 지도 초대 링크 (#201): MAP_INVITE_LINK400-1~4, 링크 참여 때 이미 멤버면 MAP_PARTICIPANT400-2 + result.mapId.
+    // 다른 실패와 달리 result를 담을 수 있다(없으면 null → result 키 생략)
+    @ExceptionHandler(MapInviteLinkExceptionHandler.class)
+    public ApiResponse<Object> handleMapInviteLinkException(MapInviteLinkExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), handler.getResult());
+    }
+
     // 마커 관련 예외 처리 추가
     @ExceptionHandler(MarkerExceptionHandler.class)
     public ApiResponse<ErrorStatus> handleMarkerException(MarkerExceptionHandler handler) {

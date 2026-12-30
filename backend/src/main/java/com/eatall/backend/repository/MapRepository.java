@@ -2,7 +2,9 @@ package com.eatall.backend.repository;
 
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.enums.MapRole;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -28,4 +30,9 @@ public interface MapRepository extends JpaRepository<Map, Long> {
         ORDER BY m.createdAt DESC, m.id DESC
     """)
     List<Map> findMapsByParticipantRoleLatestFirst(@Param("userId") Long userId, @Param("role") MapRole role);
+
+    // 지도 행을 잠그고 읽는다 (#201). 초대 링크 만들기(지도당 쓸 수 있는 링크 하나)와 링크 참여(같은 사람 중복 참여 방지)를 차례로 처리한다
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT m FROM Map m WHERE m.id = :mapId")
+    Optional<Map> findByIdForUpdate(@Param("mapId") Long mapId);
 }

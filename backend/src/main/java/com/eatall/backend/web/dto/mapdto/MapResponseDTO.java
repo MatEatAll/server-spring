@@ -357,4 +357,93 @@ public class MapResponseDTO {
     public static class ReceivedJoinRequests {
         private List<ReceivedJoinRequest> joinRequests;
     }
+
+    /**
+     * 지도 초대 링크 (#201). 만들기·지금 링크 조회·끄기 응답.
+     * 쓸 수 있는 링크가 없으면(끔·만료·만든 적 없음) active=false이고 나머지는 null이다.
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_InviteLink")
+    public static class InviteLink {
+        @Schema(description = "지금 쓸 수 있는 링크가 있으면 true. false면 token·inviteUrl·expiresAt·createdAt은 null", example = "true")
+        private Boolean active;
+
+        @Schema(description = "링크 값(43자, A-Z a-z 0-9 - _). 지도 번호를 담지 않는다. 정보 조회·참여 API 경로에 쓴다",
+                nullable = true, example = "q3Zc9yS1mVb0eXk2pR7tLwA4hN8uJ6dF5gHs-ZxY_Qo")
+        private String token;
+
+        @Schema(description = "공유할 링크 주소 = 서버 설정 값(기본 https://mateatall.com/invite/) + token. 앱 링크 설정이 정해지면 앞부분이 바뀔 수 있다",
+                nullable = true, example = "https://mateatall.com/invite/q3Zc9yS1mVb0eXk2pR7tLwA4hN8uJ6dF5gHs-ZxY_Qo")
+        private String inviteUrl;
+
+        @Schema(description = "끝나는 시각 (ISO-8601, 시간대 없음). 만든 시각 + 7일(서버 설정), 다시 만들기를 불러도 늘어나지 않는다",
+                nullable = true, example = "2027-01-06T21:00:00")
+        private LocalDateTime expiresAt;
+
+        @Schema(description = "링크를 만든 시각 (ISO-8601, 시간대 없음, 소수 초가 붙을 수 있음)", nullable = true, example = "2026-12-30T21:00:00")
+        private LocalDateTime createdAt;
+    }
+
+    /**
+     * 초대 링크로 본 지도 정보 (#201). 로그인 없이 볼 수 있으므로 지도 번호·지도 사진 주소·소유자 id·멤버 목록·권한은 넣지 않는다.
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_InviteLinkInfo")
+    public static class InviteLinkInfo {
+        @Schema(description = "지도 이름", example = "성수 맛집")
+        private String mapTitle;
+
+        @Schema(description = "지도 설명. 없으면 null", nullable = true, example = "회사 근처 점심")
+        private String mapDescription;
+
+        @Schema(description = "지도 소유자 닉네임. 소유자가 없으면 '존재하지 않는 회원입니다'", example = "먹보")
+        private String ownerNickname;
+
+        @Schema(description = "지도 소유자 프로필 이미지 정보(지도 목록과 같은 모양). 소유자가 없으면 null", nullable = true)
+        private UserResponseDTO.ProfileImageInfo ownerProfileImage;
+
+        @Schema(description = "삭제되지 않은 마커 수", example = "12")
+        private Long markerCount;
+
+        @Schema(description = "지도 참여자 수 (소유자 포함)", example = "3")
+        private Long participantCount;
+
+        @Schema(description = "링크가 끝나는 시각 (ISO-8601, 시간대 없음)", example = "2027-01-06T21:00:00")
+        private LocalDateTime expiresAt;
+    }
+
+    /**
+     * 초대 링크로 참여 성공 응답 (#201)
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_InviteLinkJoin")
+    public static class InviteLinkJoin {
+        @Schema(description = "참여한 지도 id", example = "42")
+        private Long mapId;
+
+        @Schema(description = "받은 권한 = 지도 기본 권한 (READ/EDIT/ALL)", example = "READ")
+        private MapAuthority authority;
+    }
+
+    /**
+     * 초대 링크 참여 때 이미 멤버인 경우 실패 응답(MAP_PARTICIPANT400-2)의 result (#201). 로그인한 본인에게만 지도 번호를 준다.
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_InviteLinkAlreadyMember")
+    public static class InviteLinkAlreadyMember {
+        @Schema(description = "이미 참여 중인 지도 id", example = "42")
+        private Long mapId;
+    }
 }
