@@ -184,7 +184,9 @@ public class MapConverter {
                         : map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd")))
                 .joined(joined)
                 .requestStatus(requestStatus)
-                .thumbnailUrl(map.getThumbnailUrl())
+                // 지도 공개 설정이 생기기 전까지 다른 사람에게 사진 주소를 보여 주지 않는다 (#209).
+                // 필드는 구버전 앱 호환을 위해 남기고 값만 null. 내 지도 목록(toSearchMapDTO)은 그대로 사진 주소를 준다.
+                .thumbnailUrl(null)
                 .build();
     }
 

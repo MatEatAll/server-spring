@@ -143,6 +143,7 @@ class 소유자_지도_목록_테스트 {
 
         Map newer = mapOf(31L, "성수 카페 지도", LocalDateTime.of(2026, 11, 30, 12, 0));
         Map older = mapOf(27L, "회사 근처 점심", LocalDateTime.of(2026, 10, 2, 9, 0));
+        newer.updateThumbnailUrl("/api/reviews/images/map_newer.jpg");
         List<Long> mapIds = List.of(31L, 27L);
 
         given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
@@ -174,6 +175,8 @@ class 소유자_지도_목록_테스트 {
         Assertions.assertEquals("2026.11.30", first.getCreatedAt());
         Assertions.assertFalse(first.isJoined());
         Assertions.assertEquals(MapJoinRequestStatus.NONE, first.getRequestStatus());
+        // #209: 지도에 사진이 있어도 공개 설정 전까지 소유자 지도 목록에는 사진 주소를 주지 않는다
+        Assertions.assertNull(first.getThumbnailUrl());
 
         MapResponseDTO.OwnerMap second = result.getMaps().get(1);
         Assertions.assertEquals(27L, second.getMapId());
