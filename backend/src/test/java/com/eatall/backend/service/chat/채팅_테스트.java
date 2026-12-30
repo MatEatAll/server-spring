@@ -113,7 +113,7 @@ class 채팅_테스트 {
                 .build();
 
         given(userRepository.findById(2L)).willReturn(Optional.of(admin));
-        given(chatRoomRepository.findAllByCustomerIdOrderByUpdatedAtDesc(eq(1L), any(Pageable.class)))
+        given(chatRoomRepository.findAllByOrderByUpdatedAtDesc(any(Pageable.class)))
                 .willReturn(new PageImpl<>(List.of(room)));
 
         Page<ChatRoomResponse> responses =

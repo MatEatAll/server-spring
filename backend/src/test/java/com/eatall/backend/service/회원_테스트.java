@@ -25,6 +25,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Collections;
 import java.util.Optional;
@@ -159,6 +160,12 @@ class 회원_테스트 {
         given(kakaoService.getUserInfo("kakao-token")).willReturn(userInfo);
         given(userRepository.findByEmail("kakao@example.com")).willReturn(Optional.empty());
         given(userRepository.existsByNickname("kakaoUser")).willReturn(false);
+        // 실제 DB처럼 저장할 때 회원 id를 채운다
+        given(userRepository.save(any(User.class))).willAnswer(invocation -> {
+            User savedUser = invocation.getArgument(0);
+            ReflectionTestUtils.setField(savedUser, "id", 1L);
+            return savedUser;
+        });
         given(jwtTokenProvider.generateToken(any(Long.class), any())).willReturn(jwtToken);
         given(redisTtlProperties.getRefreshTokenDays()).willReturn(7L);
 

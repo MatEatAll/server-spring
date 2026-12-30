@@ -36,7 +36,10 @@ social:
     client-secret: Adiy9BZ_Mg
 
 file:
-  upload:
+  profile-upload:
+    path: ${user.dir}/uploads/test-profiles
+    base-url: /api/user/profile-images
+  review-upload:
     path: ${user.dir}/uploads/test-images
     base-url: /api/reviews/images
     allowed-extensions: jpg, jpeg, png, gif, webp
