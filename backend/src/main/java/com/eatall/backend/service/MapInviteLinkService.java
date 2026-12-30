@@ -179,6 +179,15 @@ public class MapInviteLinkService {
             throw new MapInviteLinkExceptionHandler(ErrorStatus.MAP_INVITE_LINK_BANNED);
         }
 
+        // 지도 소유자가 나를 차단했으면 링크로도 들어올 수 없다 (#204). 참여 요청(/share)과 같은 조건이고,
+        // 코드는 링크 화면이 이미 처리하는 '링크로 참여할 수 없음'(강퇴와 같은 400-4)을 써서 차단 사실을 따로 드러내지 않는다
+        Optional<Long> ownerId = mapParticipationRepository.findByMapIdAndRole(mapId, MapRole.OWNER)
+                .map(owner -> owner.getUser().getId());
+        if (ownerId.isPresent() && userRepository.isBlocking(ownerId.get(), userId)) {
+            log.info("[MapInviteLinkService - joinByInviteLink] 소유자가 차단한 사용자(ID: {})의 지도(ID: {}) 링크 참여 거절", userId, mapId);
+            throw new MapInviteLinkExceptionHandler(ErrorStatus.MAP_INVITE_LINK_BANNED);
+        }
+
         MapAuthority authority = MapService.defaultAuthorityOf(map);
         mapParticipationRepository.save(MapParticipation.builder()
                 .map(map)
@@ -187,7 +196,7 @@ public class MapInviteLinkService {
                 .role(MapRole.MEMBER)
                 .build());
 
-        closePendingRecords(mapId, userId);
+        ownerId.ifPresent(id -> closePendingRecords(mapId, id, userId));
 
         log.info("[MapInviteLinkService - joinByInviteLink] 사용자(ID: {})가 초대 링크({}…)로 지도(ID: {})에 {} 권한으로 참여",
                 userId, tokenPrefix(token), mapId, authority);
@@ -219,13 +228,9 @@ public class MapInviteLinkService {
      * 링크로 참여한 사람과 소유자 사이의 대기 중 초대·참여 요청(양방향)을 ACCEPTED로 닫는다.
      * 닫지 않으면 받은 초대·참여 요청 목록에 남고, 나중에 강퇴되면 옛 대기 기록이 다시 나타난다(#198과 같은 이유).
      */
-    private void closePendingRecords(Long mapId, Long userId) {
-        mapParticipationRepository.findByMapIdAndRole(mapId, MapRole.OWNER)
-                .map(owner -> owner.getUser().getId())
-                .ifPresent(ownerId -> {
-                    closeIfPending(mapId, ownerId, userId);
-                    closeIfPending(mapId, userId, ownerId);
-                });
+    private void closePendingRecords(Long mapId, Long ownerId, Long userId) {
+        closeIfPending(mapId, ownerId, userId);
+        closeIfPending(mapId, userId, ownerId);
     }
 
     private void closeIfPending(Long mapId, Long senderId, Long receiverId) {

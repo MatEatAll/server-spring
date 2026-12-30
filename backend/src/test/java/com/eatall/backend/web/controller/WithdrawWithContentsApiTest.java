@@ -95,6 +95,9 @@ class WithdrawWithContentsApiTest {
             jdbcTemplate.update("DELETE FROM map WHERE id = ?", mapId);
         }
         for (Long userId : userIds) {
+            jdbcTemplate.update("DELETE FROM user_block WHERE blocker_id = ? OR blocked_id = ?", userId, userId);
+        }
+        for (Long userId : userIds) {
             jdbcTemplate.update("DELETE FROM user_terms_agreement WHERE user_id = ?", userId);
             jdbcTemplate.update("DELETE FROM users WHERE id = ?", userId);
         }
@@ -254,6 +257,29 @@ class WithdrawWithContentsApiTest {
         assertThat(count("SELECT COUNT(*) FROM map WHERE id = ?", mapId)).isOne();
     }
 
+    @Test
+    @DisplayName("#204 차단한 기록·차단당한 기록이 모두 있는 회원도 리뷰·마커·문의 채팅과 함께 탈퇴가 성공하고, 그 회원이 낀 차단 행만 지워진다")
+    void 차단_기록이_있는_회원_탈퇴_성공() throws Exception {
+        Fixture f = fixture();
+        Long third = inTx(() -> saveUser("third", RoleType.ROLE_USER, null).getId());
+        blockByApi(f.leaver, f.other);   // 탈퇴자가 차단한 행
+        blockByApi(f.other, f.leaver);   // 탈퇴자가 차단당한 행
+        blockByApi(f.other, third);      // 탈퇴자와 관계없는 행
+        assertThat(count("SELECT COUNT(*) FROM user_block WHERE blocker_id = ? OR blocked_id = ?", f.leaver, f.leaver)).isEqualTo(2);
+
+        mockMvc.perform(delete(WITHDRAW).header("Authorization", bearer(f.leaver, "ROLE_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value("OK200"));
+
+        assertThat(count("SELECT COUNT(*) FROM users WHERE id = ?", f.leaver)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM user_block WHERE blocker_id = ? OR blocked_id = ?", f.leaver, f.leaver)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM user_block WHERE blocker_id = ? AND blocked_id = ?", f.other, third)).isOne();
+        // #212 정리 결과는 그대로
+        assertThat(count("SELECT COUNT(*) FROM marker WHERE id = ? AND user_id IS NULL", f.leaverMarker)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM chat_rooms WHERE id = ?", f.roomId)).isZero();
+    }
+
     // ---- 완료 기준 2: 탈퇴 뒤 조회 API가 500 없이 작성자 없는 값으로 응답한다 ----
 
     @Test
@@ -375,6 +401,13 @@ class WithdrawWithContentsApiTest {
                         .header("Authorization", bearer(userId, "ROLE_USER"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agreements\":" + agreementsJson + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true));
+    }
+
+    private void blockByApi(Long blockerId, Long targetId) throws Exception {
+        mockMvc.perform(post("/api/user/blocks/" + targetId)
+                        .header("Authorization", bearer(blockerId, "ROLE_USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true));
     }

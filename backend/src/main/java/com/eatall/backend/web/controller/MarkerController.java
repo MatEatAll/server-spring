@@ -76,7 +76,8 @@ public class MarkerController {
         return ApiResponse.onSuccess(isDuplicate);
     }
 
-    @Operation(summary = "지도별 마커 목록 조회", description = "특정 지도의 모든 활성 마커를 조회합니다.")
+    @Operation(summary = "지도별 마커 목록 조회", description = "특정 지도의 모든 활성 마커를 조회합니다. "
+            + "내가 차단한 사람이 만든 마커는 createUserName이 '차단한 사용자'입니다(createUserId·reviewCount는 그대로, #204).")
     @GetMapping("/map/{mapId}")
     public ApiResponse<List<MarkerResponseDTO.Info>> getMarkersByMap(
             @Parameter(description = "지도 ID") @PathVariable Long mapId) {
@@ -86,7 +87,8 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "마커 상세 조회", description = "특정 활성 마커의 상세 정보를 조회합니다.")
+    @Operation(summary = "마커 상세 조회", description = "특정 활성 마커의 상세 정보를 조회합니다. "
+            + "내가 차단한 사람이 만든 마커는 createUserName이 '차단한 사용자'입니다(createUserId·reviewCount는 그대로, #204).")
     @GetMapping("/{markerId}")
     public ApiResponse<MarkerResponseDTO.Info> getMarker(
             @Parameter(description = "마커 ID") @PathVariable Long markerId) {
@@ -105,7 +107,8 @@ public class MarkerController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "지도별 음식 카테고리 마커 조회", description = "특정 지도에서 특정 음식 카테고리의 활성 마커들을 조회합니다.")
+    @Operation(summary = "지도별 음식 카테고리 마커 조회", description = "특정 지도에서 특정 음식 카테고리의 활성 마커들을 조회합니다. "
+            + "내가 차단한 사람이 만든 마커는 createUserName이 '차단한 사용자'입니다(createUserId·reviewCount는 그대로, #204).")
     @GetMapping("/map/{mapId}/category/{foodCategoryCode}")
     public ApiResponse<List<MarkerResponseDTO.Info>> getMarkersByCategory(
             @Parameter(description = "지도 ID") @PathVariable Long mapId,

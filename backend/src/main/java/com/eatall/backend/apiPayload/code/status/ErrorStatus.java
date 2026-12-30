@@ -65,6 +65,9 @@ public enum ErrorStatus implements BaseErrorCode {
     // 약관 동의 관련 (#204)
     TERMS_TYPE_INVALID(HttpStatus.BAD_REQUEST, "TERMS400-1", "약관 종류가 올바르지 않습니다."),
 
+    // 사용자 차단 관련 (#204). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
+    BLOCK_SELF(HttpStatus.BAD_REQUEST, "BLOCK400-1", "자기 자신은 차단할 수 없습니다."),
+
     // 마커 관련 에러
     MAP_NOT_FOUND(HttpStatus.NOT_FOUND, "MAP404-1", "지도를 찾을 수 없습니다."),
     MARKER_NOT_FOUND(HttpStatus.NOT_FOUND, "MARKER404-1", "마커를 찾을 수 없습니다."),
@@ -100,11 +103,15 @@ public enum ErrorStatus implements BaseErrorCode {
     CANT_INVITE_SELF(HttpStatus.INTERNAL_SERVER_ERROR, "MAP_INVITATION400-4", "자기 자신은 초대할 수 없습니다."),
     // 거절된 참여 요청을 거절 뒤 24시간 안에 다시 보냄 (#198). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
     MAP_JOIN_REQUEST_RETRY_TOO_SOON(HttpStatus.TOO_MANY_REQUESTS, "MAP_INVITATION400-5", "거절된 참여 요청은 하루가 지난 뒤 다시 보낼 수 있습니다."),
+    // 받는 사람이 보내는 사람을 차단함 (#204): 초대받을 사람이 소유자를 차단, 지도 소유자가 요청자를 차단, 수락하는 사람이 상대를 차단.
+    // 차단 사실을 직접 말하지 않는 문구. HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
+    MAP_INVITATION_BLOCKED(HttpStatus.FORBIDDEN, "MAP_INVITATION400-6", "초대하거나 참여를 요청할 수 없는 사용자입니다."),
 
     //지도 초대 링크 관련 (#201). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
     MAP_INVITE_LINK_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP_INVITE_LINK400-1", "존재하지 않는 초대 링크입니다."),
     MAP_INVITE_LINK_EXPIRED(HttpStatus.GONE, "MAP_INVITE_LINK400-2", "만료된 초대 링크입니다."),
     MAP_INVITE_LINK_DISABLED(HttpStatus.GONE, "MAP_INVITE_LINK400-3", "사용이 중지된 초대 링크입니다."),
+    // 강퇴된 사람(#201)과 지도 소유자가 차단한 사람(#204) 모두 이 코드(차단 사실을 따로 드러내지 않음)
     MAP_INVITE_LINK_BANNED(HttpStatus.FORBIDDEN, "MAP_INVITE_LINK400-4", "이 지도에 링크로 참여할 수 없습니다."),
 
     //관리자 관련

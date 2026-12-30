@@ -20,6 +20,9 @@ public interface MapInvitationRepository extends JpaRepository<MapInvitation, Lo
     // 보낸 사람 → 받는 사람의 초대·참여 요청 중 주어진 지도들에 해당하는 것을 한 번에 조회 (#136)
     List<MapInvitation> findAllBySenderIdAndReceiverIdAndMapIdIn(Long senderId, Long receiverId, List<Long> mapIds);
 
+    // 보낸 사람 → 받는 사람의 기록 중 주어진 상태인 것 (#204: 차단 때 상대가 나에게 보낸 대기 초대·참여 요청을 닫는다)
+    List<MapInvitation> findAllBySenderIdAndReceiverIdAndStatus(Long senderId, Long receiverId, InvitationStatus status);
+
     /**
      * 사용자가 받은 초대 중 주어진 상태인 것을 지도·보낸 사람과 함께 받은 시각 최신순으로 조회 (#177)
      * 받는 사람이 이미 참여 중인(OWNER 포함) 지도의 것은 뺀다 → 소유자로서 받은 참여 요청과 이미 멤버라 수락할 수 없는 초대가 빠진다.

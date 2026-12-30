@@ -19,6 +19,15 @@ public interface MapParticipationRepository extends JpaRepository<MapParticipati
     // 지도 참여자와 사용자를 함께 조회. @Async 알림처럼 영속성 컨텍스트 밖에서 사용자 필드를 읽는 곳에서 쓴다 (#177)
     @Query("SELECT mp FROM MapParticipation mp JOIN FETCH mp.user WHERE mp.map.id = :mapId")
     List<MapParticipation> findAllWithUserByMapId(@org.springframework.data.repository.query.Param("mapId") Long mapId);
+
+    // 지도 멤버 중 blockedUserId를 차단한 사람의 id (#204). 그 사람의 마커·리뷰 알림을 이 멤버들에게 보내지 않는다
+    @Query("""
+            SELECT mp.user.id FROM MapParticipation mp
+            WHERE mp.map.id = :mapId
+              AND EXISTS (SELECT b.id FROM UserBlock b WHERE b.blocker = mp.user AND b.blocked.id = :blockedUserId)
+            """)
+    List<Long> findUserIdsBlockingInMap(@org.springframework.data.repository.query.Param("mapId") Long mapId,
+                                        @org.springframework.data.repository.query.Param("blockedUserId") Long blockedUserId);
     List<MapParticipation> findAllByUserId(Long userId);
 
     // 사용자의 참여 행을 지도와 함께 한 번에 조회 (#197). 내 지도 목록에서 지도마다 지도 행을 다시 읽지 않게(N+1 방지)

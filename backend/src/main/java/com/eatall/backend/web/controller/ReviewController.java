@@ -99,7 +99,8 @@ public class ReviewController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "리뷰 상세 조회", description = "특정 리뷰의 상세 정보를 조회합니다.")
+    @Operation(summary = "리뷰 상세 조회", description = "특정 리뷰의 상세 정보를 조회합니다. "
+            + "내가 차단한 사람이 쓴 리뷰는 없는 리뷰와 같게 REVIEW400-1입니다 (#204).")
     @GetMapping("/{reviewId}")
     public ApiResponse<ReviewResponseDTO.Info> getReview(
             @Parameter(description = "리뷰 ID", example = "1")
@@ -111,7 +112,9 @@ public class ReviewController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "마커별 리뷰 목록 조회", description = "특정 마커의 모든 리뷰를 조회합니다.")
+    @Operation(summary = "마커별 리뷰 목록 조회", description = "특정 마커의 모든 리뷰를 조회합니다. "
+            + "내가 차단한 사람이 쓴 리뷰는 reviews와 totalReviews에서 빠집니다(작성자가 탈퇴한 리뷰는 그대로). "
+            + "마커 응답의 reviewCount는 차단과 관계없이 전체 수라 이 목록 개수와 다를 수 있습니다 (#204).")
     @GetMapping("/marker/{markerId}")
     public ApiResponse<ReviewResponseDTO.MarkerReviews> getReviewsByMarker(
             @Parameter(description = "마커 ID", example = "1")

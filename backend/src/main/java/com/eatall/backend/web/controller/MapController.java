@@ -96,7 +96,8 @@ public class MapController {
 
     @Operation(
             summary = "사용자 초대",
-            description = "해당 지도에 사용자를 초대합니다."
+            description = "해당 지도에 사용자를 초대합니다. "
+                    + "받는 사람 중 나(소유자)를 차단한 사람이 있으면 MAP_INVITATION400-6이고 아무도 초대되지 않습니다(전체 롤백, #204)."
     )
     @PostMapping("/{mapId}/invitation")
     public ApiResponse<MapResponseDTO.InviteUsers> inviteUsers(
@@ -110,7 +111,8 @@ public class MapController {
             summary = "초대 수락",
             description = "지도 초대를 수락합니다. 소유자가 받은 참여 요청(POST /{mapId}/share)을 수락할 때도 씁니다(요청자가 참여하고 요청자에게 MAP_JOIN_ACCEPTED 알림). "
                     + "수락하면 반대 방향의 대기 중 초대·참여 요청도 ACCEPTED로 닫힙니다. 이미 처리된 기록 MAP_INVITATION400-2, 받은 기록이 없거나 취소됨 MAP_INVITATION400-1. "
-                    + "강퇴된 사람이 다시 수락으로 들어오면 강퇴 기록이 지워져 그 뒤로는 초대 링크로도 참여할 수 있습니다 (#201)."
+                    + "강퇴된 사람이 다시 수락으로 들어오면 강퇴 기록이 지워져 그 뒤로는 초대 링크로도 참여할 수 있습니다 (#201). "
+                    + "내가 차단한 사람이 보낸 초대·참여 요청은 수락할 수 없습니다 MAP_INVITATION400-6(차단할 때 대기 기록이 거절로 닫히므로 보통은 생기지 않음, #204)."
     )
     @GetMapping("/{mapInvitationId}/accept")
     public ApiResponse<SuccessStatus> acceptInvitation(
@@ -134,7 +136,9 @@ public class MapController {
 
     @Operation(
             summary = "참여자 조회",
-            description = "지도의 참여자 목록을 조회합니다."
+            description = "지도의 참여자 목록을 조회합니다. "
+                    + "내가 차단한 멤버는 nickname '차단한 사용자', profileImage null로 가려서 주고 blockedByMe true입니다(userId·authority는 그대로, 멤버는 그대로 유지). "
+                    + "그 밖의 항목은 blockedByMe false (#204)."
     )
     @GetMapping("/{mapId}/members")
     public ApiResponse<MapResponseDTO.SearchMembers> searchMembers(
@@ -207,7 +211,8 @@ public class MapController {
             description = "유저가 소유하거나 참여 중인 지도 목록을 조회합니다. "
                     + "각 지도의 nickname·profileImage는 지도 소유자 정보입니다(내가 만든 지도면 내 정보, host로 구분). "
                     + "소유자가 없는 지도(탈퇴 등)는 nickname '존재하지 않는 회원입니다', profileImage null. "
-                    + "thumbnailUrl은 지도 대표 사진 주소이고 없으면 null입니다 (#197)."
+                    + "thumbnailUrl은 지도 대표 사진 주소이고 없으면 null입니다 (#197). "
+                    + "내가 차단한 사람이 소유자인 지도는 nickname '차단한 사용자', profileImage null입니다 (#204)."
     )
     @GetMapping
     public ApiResponse<MapResponseDTO.SearchMaps> searchMapList(){
@@ -218,6 +223,7 @@ public class MapController {
             summary = "지도 참여 요청",
             description = "지도 소유자에게 이 지도에 참여하고 싶다고 요청합니다(소유자에게 MAP_JOIN_REQUEST 알림). "
                     + "자기 지도 MAP_INVITATION400-4, 이미 참여 중 MAP_PARTICIPANT400-2, 대기 중 요청 있음 MAP_INVITATION400-3, "
+                    + "지도 소유자가 나를 차단함 MAP_INVITATION400-6(#204, 대기·24시간 검사보다 먼저), "
                     + "거절된 지 24시간 안 MAP_INVITATION400-5. 거절 24시간 뒤·강퇴 뒤에는 같은 요청 번호로 다시 요청됩니다."
     )
     @PostMapping("/{mapId}/share")
@@ -307,7 +313,8 @@ public class MapController {
                     + "성공 result: mapId, authority. "
                     + "검사 순서: 비로그인 USER400-4(HTTP 401) → 없는 사용자 USER400-1 → 없는 링크 MAP_INVITE_LINK400-1 → 꺼진 링크 MAP_INVITE_LINK400-3 → "
                     + "만료된 링크 MAP_INVITE_LINK400-2 → 이미 참여 중(소유자 포함) MAP_PARTICIPANT400-2, 이때만 실패 응답에 result.mapId가 있습니다 → "
-                    + "이 지도에서 강퇴된 사람 MAP_INVITE_LINK400-4(소유자 직접 초대 수락·참여 요청으로는 다시 들어올 수 있음). "
+                    + "이 지도에서 강퇴된 사람 MAP_INVITE_LINK400-4(소유자 직접 초대 수락·참여 요청으로는 다시 들어올 수 있음) → "
+                    + "지도 소유자가 나를 차단함 MAP_INVITE_LINK400-4(#204, 강퇴와 같은 코드. 이때는 참여 요청도 MAP_INVITATION400-6으로 막힘). "
                     + "참여하면 그 사람과 소유자 사이의 대기 중 초대·참여 요청은 ACCEPTED로 닫혀 받은 목록에서 빠집니다. 소유자에게 알림은 보내지 않습니다. "
                     + "실패는 USER400-4 외에는 HTTP 200 + isSuccess false."
     )

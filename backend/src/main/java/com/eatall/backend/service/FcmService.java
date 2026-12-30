@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -119,9 +120,15 @@ public class FcmService {
                                           Long eventId, Map<String, String> extraData) {
         List<MapParticipation> participations = mapParticipationRepository.findAllWithUserByMapId(mapId);
 
+        // 행위자(마커·리뷰 작성자)를 차단한 멤버에게는 보내지 않는다 (#204 R5). 알림 종류·데이터 키는 그대로
+        Set<Long> blockerIds = actorUserId == null
+                ? Set.of()
+                : new HashSet<>(mapParticipationRepository.findUserIdsBlockingInMap(mapId, actorUserId));
+
         participations.stream()
                 .map(MapParticipation::getUser)
                 .filter(user -> !user.getId().equals(actorUserId))
+                .filter(user -> !blockerIds.contains(user.getId()))
                 .forEach(user -> {
                     try {
                         sendToUserInternal(user, type, actorName, targetName, eventId, extraData);
