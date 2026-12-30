@@ -68,6 +68,11 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     @Query("SELECT COUNT(m) > 0 FROM Marker m WHERE m.map.id = :mapId AND m.roadAddress = :roadAddress AND m.isDeleted = false")
     boolean existsActiveByMapIdAndRoadAddress(@Param("mapId") Long mapId, @Param("roadAddress") String roadAddress);
 
+    // 특정 지도에서 같은 저장 주소인 활성 마커의 이름 목록 (중복 판정용, #196).
+    // 거르는 조건은 existsActiveByMapIdAndRoadAddress와 같고, 이름 비교는 서비스에서 MarkerNameMatcher로 한다.
+    @Query("SELECT m.name FROM Marker m WHERE m.map.id = :mapId AND m.roadAddress = :roadAddress AND m.isDeleted = false")
+    List<String> findActiveNamesByMapIdAndRoadAddress(@Param("mapId") Long mapId, @Param("roadAddress") String roadAddress);
+
     // ======================== 삭제된 마커 관련 ========================
 
     // 사용자가 지금 주어진 권한(복구와 같은 ALL)으로 참여한 지도의 삭제된 마커 조회 (30일 내 복구 가능한 것만, #185).
