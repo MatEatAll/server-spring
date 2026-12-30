@@ -162,7 +162,7 @@ public class MarkerService {
         getMapAndValidateParticipation(mapId, user);
 
         List<Marker> markers = markerRepository.findActiveByMapIdWithReviews(mapId);
-        return MarkerConverter.toInfoDTOList(markers);
+        return MarkerConverter.toInfoDTOList(markers, blockedUserIdsOf(user));
     }
 
     // 활성 마커 상세 조회
@@ -170,7 +170,7 @@ public class MarkerService {
     public MarkerResponseDTO.Info getMarker(Long markerId) {
         User user = getAuthenticatedUser();
         MarkerWithParticipationDto markerResult = getMarkerAndValidateParticipation(markerId, user);
-        return MarkerConverter.toInfoDTO(markerResult.getMarker());
+        return MarkerConverter.toInfoDTO(markerResult.getMarker(), blockedUserIdsOf(user));
     }
 
     // 활성 마커 삭제
@@ -228,7 +228,7 @@ public class MarkerService {
 
         List<Marker> markers = markerRepository.findActiveByMapIdAndFoodCategory(mapId, foodType);
 
-        return MarkerConverter.toInfoDTOList(markers);
+        return MarkerConverter.toInfoDTOList(markers, blockedUserIdsOf(user));
     }
 
     // 마커 복구
@@ -289,6 +289,11 @@ public class MarkerService {
     }
 
     // 인증된 사용자 조회
+    // 조회자가 차단한 사용자 id (#204). 그 사람이 만든 마커의 createUserName을 가린다
+    private java.util.Set<Long> blockedUserIdsOf(User viewer) {
+        return new java.util.HashSet<>(userRepository.findBlockedUserIdsByBlockerId(viewer.getId()));
+    }
+
     private User getAuthenticatedUser() {
         Long userId = AuthenticationUtil.getAuthenticatedUserId();
         return userRepository.findById(userId)

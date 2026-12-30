@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class MarkerConverter {
@@ -29,6 +30,14 @@ public class MarkerConverter {
     }
 
     public static MarkerResponseDTO.Info toInfoDTO(Marker marker) {
+        return toInfoDTO(marker, Set.of());
+    }
+
+    /**
+     * 마커 응답 변환 (#204). 만든 사람이 조회자가 차단한 사용자(blockedUserIds)면 createUserName을 '차단한 사용자'로 가린다.
+     * createUserId와 리뷰 수·좋아요·싫어요 수는 그대로다(PL 결정 5).
+     */
+    public static MarkerResponseDTO.Info toInfoDTO(Marker marker, Set<Long> blockedUserIds) {
         List<Review> reviews = marker.getReviews(); // Review 엔티티에 대한 getter가 있다고 가정
         long reviewCount = reviews.size();
 
@@ -50,7 +59,7 @@ public class MarkerConverter {
                 .mapX(marker.getMapX())
                 .mapY(marker.getMapY())
                 .createUserId(marker.getUser() != null ? marker.getUser().getId() : null)
-                .createUserName(marker.getUser() != null ? marker.getUser().getNickname() : UserConstant.WITHDRAWN_USER_NICKNAME)
+                .createUserName(createUserNameOf(marker, blockedUserIds))
                 .reviewCount(reviewCount)
                 .totalLikeCount(totalLikeCount)
                 .totalDislikeCount(totalDislikeCount)
@@ -60,9 +69,24 @@ public class MarkerConverter {
     }
 
     public static List<MarkerResponseDTO.Info> toInfoDTOList(List<Marker> markers) {
+        return toInfoDTOList(markers, Set.of());
+    }
+
+    public static List<MarkerResponseDTO.Info> toInfoDTOList(List<Marker> markers, Set<Long> blockedUserIds) {
         return markers.stream()
-                .map(MarkerConverter::toInfoDTO)
+                .map(marker -> toInfoDTO(marker, blockedUserIds))
                 .collect(Collectors.toList());
+    }
+
+    // 만든 사람 표시 이름: 탈퇴(user null) → '존재하지 않는 회원입니다', 조회자가 차단한 사람 → '차단한 사용자'(#204), 그 밖 → 닉네임
+    private static String createUserNameOf(Marker marker, Set<Long> blockedUserIds) {
+        if (marker.getUser() == null) {
+            return UserConstant.WITHDRAWN_USER_NICKNAME;
+        }
+        if (blockedUserIds.contains(marker.getUser().getId())) {
+            return UserConstant.BLOCKED_USER_NICKNAME;
+        }
+        return marker.getUser().getNickname();
     }
 
     // 소프트 삭제 응답 변환

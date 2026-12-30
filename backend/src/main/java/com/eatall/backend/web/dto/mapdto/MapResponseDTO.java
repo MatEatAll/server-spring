@@ -102,6 +102,10 @@ public class MapResponseDTO {
 
         @Schema(description = "이 멤버의 지도 권한 (READ/EDIT/ALL). 멤버 삭제 응답의 authority와 같은 값이며, 저장된 값이 없으면 null (#137)", example = "READ")
         private MapAuthority authority;
+
+        @Schema(description = "내가 이 멤버를 차단했는지 (#204). true면 nickname은 '차단한 사용자', profileImage는 null로 가려서 준다(userId·authority는 그대로). "
+                + "내 항목과 차단하지 않은 멤버는 false", example = "false")
+        private boolean blockedByMe;
     }
 
     /** 지도에서 제거된 단일 사용자 정보 DTO */

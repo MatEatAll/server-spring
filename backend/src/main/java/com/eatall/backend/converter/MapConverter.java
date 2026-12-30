@@ -1,5 +1,6 @@
 package com.eatall.backend.converter;
 
+import com.eatall.backend.domain.constant.UserConstant;
 import com.eatall.backend.domain.entity.Map;
 import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.MapJoinRequestStatus;
@@ -11,6 +12,7 @@ import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 public class MapConverter {
@@ -71,12 +73,21 @@ public class MapConverter {
      * 지도 참여 멤버 한 명의 정보 DTO 변환
      */
     public static MapResponseDTO.SearchMember toSearchMemberDTO(MapParticipation mapParticipation) {
+        return toSearchMemberDTO(mapParticipation, false);
+    }
+
+    /**
+     * 지도 참여 멤버 한 명의 정보 DTO 변환 (#204). 조회자가 차단한 멤버(blockedByMe)면 닉네임을 '차단한 사용자', 프로필 사진을 null로 가린다.
+     * userId·authority는 그대로 둔다(앱이 차단 풀기 등에 씀).
+     */
+    public static MapResponseDTO.SearchMember toSearchMemberDTO(MapParticipation mapParticipation, boolean blockedByMe) {
         User user = mapParticipation.getUser();
         return MapResponseDTO.SearchMember.builder()
                 .userId(user.getId())
-                .nickname(user.getNickname())
-                .profileImage(UserConverter.toProfileImageInfo(user))
+                .nickname(blockedByMe ? UserConstant.BLOCKED_USER_NICKNAME : user.getNickname())
+                .profileImage(blockedByMe ? null : UserConverter.toProfileImageInfo(user))
                 .authority(mapParticipation.getAuthority())
+                .blockedByMe(blockedByMe)
                 .build();
     }
 
@@ -84,8 +95,16 @@ public class MapConverter {
      * 지도 참여 멤버 전체 정보 DTO 변환
      */
     public static MapResponseDTO.SearchMembers toSearchMembersDTO(Long mapId, List<MapParticipation> mapParticipations) {
+        return toSearchMembersDTO(mapId, mapParticipations, Set.of());
+    }
+
+    /**
+     * 지도 참여 멤버 전체 정보 DTO 변환 (#204). blockedUserIds = 조회자가 차단한 사용자 id
+     */
+    public static MapResponseDTO.SearchMembers toSearchMembersDTO(Long mapId, List<MapParticipation> mapParticipations,
+                                                                  Set<Long> blockedUserIds) {
         List<MapResponseDTO.SearchMember> members = mapParticipations.stream()
-                .map(MapConverter::toSearchMemberDTO)
+                .map(mp -> toSearchMemberDTO(mp, blockedUserIds.contains(mp.getUser().getId())))
                 .collect(Collectors.toList());
 
         return MapResponseDTO.SearchMembers.builder()

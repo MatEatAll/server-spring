@@ -5,6 +5,7 @@ import com.eatall.backend.repository.ChatReadStatusRepository;
 import com.eatall.backend.repository.ChatRoomRepository;
 import com.eatall.backend.repository.MarkerRepository;
 import com.eatall.backend.repository.ReviewRepository;
+import com.eatall.backend.repository.UserBlockRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -29,6 +30,7 @@ public class UserWithdrawalCleaner {
     private final ChatReadStatusRepository chatReadStatusRepository;
     private final ChatMessageRepository chatMessageRepository;
     private final ChatRoomRepository chatRoomRepository;
+    private final UserBlockRepository userBlockRepository;
 
     /**
      * 탈퇴 트랜잭션 안에서만 부른다(users 삭제와 같은 트랜잭션이어야 중간 실패 때 함께 롤백된다).
@@ -43,6 +45,10 @@ public class UserWithdrawalCleaner {
         int roomMessages = chatMessageRepository.deleteAllInRoomsOfCustomer(userId);
         int detachedMessages = chatMessageRepository.clearSenderByUserId(userId);
         int rooms = chatRoomRepository.deleteAllByCustomerIdForWithdrawal(userId);
+
+        // 사용자 차단(#204): 그 회원이 차단한 행·차단당한 행을 지운다(외래 키 ON DELETE CASCADE와 이중 대비)
+        int blocks = userBlockRepository.deleteAllInvolvingUser(userId);
+        log.info("[UserWithdrawalCleaner - detachContents] userId: {}, 지운 차단 행 {}", userId, blocks);
 
         Result result = new Result(reviews, markers, rooms, roomMessages, readStatuses, detachedMessages);
         log.info("[UserWithdrawalCleaner - detachContents] userId: {}, 작성자 비운 리뷰 {}, 마커 {}, "

@@ -27,6 +27,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -222,6 +223,12 @@ public class MapService {
                         throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
                     }
 
+                    // 초대받을 사람이 나(소유자)를 차단했으면 막는다 (#204). 한 명이라도 걸리면 전체 롤백(기존 규칙)
+                    if (userRepository.isBlocking(receiverId, sender.getId())) {
+                        log.info("[MapService - inviteUsers] 초대 대상(ID: {})이 소유자(ID: {})를 차단해 초대 거절", receiverId, sender.getId());
+                        throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_BLOCKED);
+                    }
+
                     // 같은 (지도, 보낸 사람, 받는 사람) 초대 기록이 있으면 (#181)
                     // - PENDING: 답을 기다리는 초대가 있으므로 막는다
                     // - ACCEPTED(뒤에 강퇴·탈퇴)·DECLINED: 유일 제약 때문에 새 행 대신 그 기록을 PENDING으로 되살린다
@@ -284,6 +291,13 @@ public class MapService {
         InvitationStatus status = mapInvitation.getStatus();
         if (status == InvitationStatus.ACCEPTED || status == InvitationStatus.DECLINED) {
             throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_PROCESSED);
+        }
+
+        // 내가 차단한 사람이 보낸 기록은 수락할 수 없다 (#204). 차단 때 대기 기록을 닫으므로 보통은 오지 않는 방어 검사
+        if (userRepository.isBlocking(currentUser.getId(), mapInvitation.getSender().getId())) {
+            log.info("[MapService - acceptInvitation] 사용자(ID: {})가 차단한 사용자(ID: {})의 기록(ID: {}) 수락 거절",
+                    currentUser.getId(), mapInvitation.getSender().getId(), mapInvitation.getId());
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_BLOCKED);
         }
 
         Map map = mapInvitation.getMap();
@@ -372,7 +386,9 @@ public class MapService {
 
         List<MapParticipation> mapParticipations = mapParticipationRepository.findAllByMapId(mapId);
 
-        return MapConverter.toSearchMembersDTO(mapId, mapParticipations);
+        // 내가 차단한 멤버는 이름·사진을 가리고 blockedByMe=true (#204, 설계 B1+N1). 멤버 자체는 그대로 보여 준다
+        Set<Long> blockedUserIds = new HashSet<>(userRepository.findBlockedUserIdsByBlockerId(userId));
+        return MapConverter.toSearchMembersDTO(mapId, mapParticipations, blockedUserIds);
     }
 
     public void updateMembersAuthority(Long mapId, MapRequestDTO.UpdateAuthority requestDto){
@@ -474,6 +490,11 @@ public class MapService {
                                 (first, second) -> first
                         ));
 
+        // 내가 차단한 사람이 소유자인 지도는 소유자 이름·사진을 가린다 (#204)
+        Set<Long> blockedUserIds = mapIds.isEmpty()
+                ? Set.of()
+                : new HashSet<>(userRepository.findBlockedUserIdsByBlockerId(userId));
+
         List<MapResponseDTO.SearchMap> maps = mapParticipations.stream()
                 .map(participation -> {
                     Map map = participation.getMap();
@@ -490,10 +511,15 @@ public class MapService {
                     long markerCount = (stats != null) ? stats.getMarkerCount() : 0L;
                     long participantCount = (stats != null) ? stats.getParticipantCount() : 0L;
 
+                    boolean ownerBlocked = owner != null && !isHost && blockedUserIds.contains(owner.getId());
+                    String ownerNickname = owner == null ? UserConstant.WITHDRAWN_USER_NICKNAME
+                            : ownerBlocked ? UserConstant.BLOCKED_USER_NICKNAME
+                            : owner.getNickname();
+
                     return MapConverter.toMapListDTO(
                             map,
-                            owner != null ? owner.getNickname() : UserConstant.WITHDRAWN_USER_NICKNAME,
-                            owner != null ? UserConverter.toProfileImageInfo(owner) : null,
+                            ownerNickname,
+                            owner != null && !ownerBlocked ? UserConverter.toProfileImageInfo(owner) : null,
                             isHost,
                             participation.getAuthority(), // 이미 불러온 내 참여 행의 권한 재사용 (추가 쿼리 없음, #137)
                             markerCount,
@@ -612,7 +638,8 @@ public class MapService {
     /**
      * 지도 참여 요청 (#166, #198). 보낸 사람=요청자, 받는 사람=지도 소유자.
      * 검사 순서: 지도 없음 MAP400-1 → 소유자 없음 MAP_PARTICIPANT400-1 → 자기 지도 MAP_INVITATION400-4
-     * → 이미 참여 중 MAP_PARTICIPANT400-2 → 대기 중 요청 MAP_INVITATION400-3 → 거절 24시간 안 MAP_INVITATION400-5.
+     * → 이미 참여 중 MAP_PARTICIPANT400-2 → 소유자가 요청자를 차단 MAP_INVITATION400-6(#204)
+     * → 대기 중 요청 MAP_INVITATION400-3 → 거절 24시간 안 MAP_INVITATION400-5.
      * 거절(24시간 지남)·수락 뒤 강퇴된 기록은 새 행 대신 PENDING으로 되살린다(유일 제약 유지). 저장·되살림 뒤 소유자에게 알림.
      */
     public void requestMapShare(Long mapId){
@@ -635,6 +662,13 @@ public class MapService {
         // 이미 참여 중인 지도에는 요청할 수 없다 (#198)
         if (mapParticipationRepository.existsByMapIdAndUserId(mapId, senderId)) {
             throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
+        }
+
+        // 지도 소유자가 요청자를 차단했으면 막는다 (#204). 대기·24시간 검사보다 먼저 봐서
+        // 차단 때 거절로 닫힌 요청을 다시 보내도 400-5가 아니라 같은 코드가 나가게 한다
+        if (userRepository.isBlocking(receiver.getId(), senderId)) {
+            log.info("[MapService - requestMapShare] 소유자(ID: {})가 요청자(ID: {})를 차단해 참여 요청 거절", receiver.getId(), senderId);
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_BLOCKED);
         }
 
         MapInvitation mapInvitation = reviveJoinRequest(mapId, senderId, receiver.getId())

@@ -127,6 +127,12 @@ public class ReviewService {
         ReviewWithParticipationDto reviewResult = getReviewAndValidateParticipation(reviewId, currentUser);
         Review review = reviewResult.getReview();
 
+        // 내가 차단한 사람의 리뷰는 없는 것과 같게 답한다 (#204 R2: 알림·딥링크로 들어와도 안 보이게)
+        if (review.getUser() != null && userRepository.isBlocking(currentUser.getId(), review.getUser().getId())) {
+            log.debug("[ReviewService - getReview] - 차단한 사용자의 리뷰 상세 요청: 리뷰 ID {}, 사용자 ID {}", reviewId, currentUser.getId());
+            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND);
+        }
+
         // 2. 관련 데이터 조회
         List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(reviewId);
         List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(reviewId);
@@ -147,6 +153,19 @@ public class ReviewService {
         // 2. 마커의 리뷰 목록 조회
         List<Review> reviews = reviewRepository.findByMarkerIdOrderByCreatedAtDesc(markerId);
         Long totalReviews = reviewRepository.countByMarkerId(markerId);
+
+        // 내가 차단한 사람의 리뷰를 빼고, totalReviews도 뺀 만큼 줄여 목록 개수와 맞춘다 (#204 R1).
+        // 작성자가 탈퇴한 리뷰(user null)는 그대로 둔다. 차단이 없으면 기존과 같다.
+        Set<Long> blockedUserIds = new HashSet<>(userRepository.findBlockedUserIdsByBlockerId(currentUser.getId()));
+        if (!blockedUserIds.isEmpty()) {
+            List<Review> visible = reviews.stream()
+                    .filter(review -> review.getUser() == null || !blockedUserIds.contains(review.getUser().getId()))
+                    .toList();
+            if (totalReviews != null) {
+                totalReviews = Math.max(0L, totalReviews - (reviews.size() - visible.size()));
+            }
+            reviews = visible;
+        }
         // 3. 각 리뷰의 카테고리와 사진 조회
         List<ReviewResponseDTO.Info> reviewInfos = convertReviewsToInfoDTOs(reviews);
 
