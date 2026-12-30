@@ -80,6 +80,7 @@ class WithdrawWithContentsApiTest {
     private final List<Long> userIds = new ArrayList<>();
     private final List<Long> mapIds = new ArrayList<>();
     private final List<Long> roomIds = new ArrayList<>();
+    private final List<Long> reportIds = new ArrayList<>();
 
     @AfterEach
     void cleanUp() {
@@ -94,7 +95,11 @@ class WithdrawWithContentsApiTest {
             jdbcTemplate.update("DELETE FROM map_participation WHERE map_id = ?", mapId);
             jdbcTemplate.update("DELETE FROM map WHERE id = ?", mapId);
         }
+        for (Long reportId : reportIds) {
+            jdbcTemplate.update("DELETE FROM report WHERE id = ?", reportId);
+        }
         for (Long userId : userIds) {
+            jdbcTemplate.update("DELETE FROM report WHERE reporter_id = ?", userId);
             jdbcTemplate.update("DELETE FROM user_block WHERE blocker_id = ? OR blocked_id = ?", userId, userId);
         }
         for (Long userId : userIds) {
@@ -280,6 +285,30 @@ class WithdrawWithContentsApiTest {
         assertThat(count("SELECT COUNT(*) FROM chat_rooms WHERE id = ?", f.roomId)).isZero();
     }
 
+    @Test
+    @DisplayName("신고 기록(#204)이 있는 회원 탈퇴: 탈퇴자가 한 신고는 신고자만 비워 남기고, 탈퇴자가 신고당한 기록도 남는다")
+    void 신고_기록이_있는_회원_탈퇴_성공() throws Exception {
+        Fixture f = fixture();
+        Long third = inTx(() -> saveUser("third", RoleType.ROLE_USER, null).getId());
+        Long byLeaver = reportByApi(f.leaver, "USER", f.other);          // 탈퇴자가 한 신고
+        Long againstLeaver = reportByApi(f.other, "USER", f.leaver);     // 탈퇴자가 신고당한 기록
+        Long unrelated = reportByApi(f.other, "USER", third);            // 관계없는 신고
+        Long reviewReport = reportByApi(f.leaver, "REVIEW", f.otherReview); // 탈퇴자가 한 리뷰 신고
+
+        mockMvc.perform(delete(WITHDRAW).header("Authorization", bearer(f.leaver, "ROLE_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value("OK200"));
+
+        assertThat(count("SELECT COUNT(*) FROM users WHERE id = ?", f.leaver)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM report WHERE id IN (?, ?) AND reporter_id IS NULL", byLeaver, reviewReport)).isEqualTo(2);
+        assertThat(count("SELECT COUNT(*) FROM report WHERE id = ? AND reporter_id = ? AND target_user_id = ?",
+                againstLeaver, f.other, f.leaver)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM report WHERE id = ? AND reporter_id = ?", unrelated, f.other)).isOne();
+        // #212 정리 결과는 그대로
+        assertThat(count("SELECT COUNT(*) FROM marker WHERE id = ? AND user_id IS NULL", f.leaverMarker)).isOne();
+    }
+
     // ---- 완료 기준 2: 탈퇴 뒤 조회 API가 500 없이 작성자 없는 값으로 응답한다 ----
 
     @Test
@@ -410,6 +439,19 @@ class WithdrawWithContentsApiTest {
                         .header("Authorization", bearer(blockerId, "ROLE_USER")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isSuccess").value(true));
+    }
+
+    private Long reportByApi(Long reporterId, String targetType, Long targetId) throws Exception {
+        String body = mockMvc.perform(post("/api/reports")
+                        .header("Authorization", bearer(reporterId, "ROLE_USER"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"" + targetType + "\",\"targetId\":" + targetId + ",\"reason\":\"SPAM\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andReturn().getResponse().getContentAsString();
+        Long reportId = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).at("/result/reportId").asLong();
+        reportIds.add(reportId);
+        return reportId;
     }
 
     private <T> T inTx(Supplier<T> work) {

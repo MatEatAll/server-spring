@@ -110,6 +110,12 @@ public class GlobalException {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
     }
 
+    // 신고 (#204): REPORT400-1·2·4·5, REPORT404-1·2, REPORT403-1
+    @ExceptionHandler(ReportExceptionHandler.class)
+    public ApiResponse<ErrorStatus> handleReportException(ReportExceptionHandler handler) {
+        return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);
+    }
+
     @ExceptionHandler(WebSocketExceptionHandler.class)
     public ApiResponse<ErrorStatus> handleWebSocketException(WebSocketExceptionHandler handler) {
         return ApiResponse.onFailure(handler.getErrorReason().getCode(), handler.getMessage(), null);

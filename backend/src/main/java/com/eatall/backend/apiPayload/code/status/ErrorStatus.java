@@ -68,6 +68,16 @@ public enum ErrorStatus implements BaseErrorCode {
     // 사용자 차단 관련 (#204). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
     BLOCK_SELF(HttpStatus.BAD_REQUEST, "BLOCK400-1", "자기 자신은 차단할 수 없습니다."),
 
+    // 신고 관련 (#204). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다.
+    // 중복 신고는 오류가 아니라 성공(alreadyReported true, PL 결정 D1)이라 REPORT400-3은 쓰지 않는다
+    REPORT_INVALID_VALUE(HttpStatus.BAD_REQUEST, "REPORT400-1", "신고 종류나 이유가 올바르지 않습니다."),
+    REPORT_SELF(HttpStatus.BAD_REQUEST, "REPORT400-2", "자신의 글이나 계정은 신고할 수 없습니다."),
+    REPORT_TARGET_NOT_FOUND(HttpStatus.NOT_FOUND, "REPORT404-1", "신고할 대상을 찾을 수 없습니다."),
+    REPORT_ADMIN_ONLY(HttpStatus.FORBIDDEN, "REPORT403-1", "관리자만 신고를 조회·처리할 수 있습니다."),
+    REPORT_NOT_FOUND(HttpStatus.NOT_FOUND, "REPORT404-2", "해당하는 신고를 찾을 수 없습니다."),
+    REPORT_ALREADY_PROCESSED(HttpStatus.BAD_REQUEST, "REPORT400-4", "이미 처리된 신고입니다."),
+    REPORT_ACTION_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "REPORT400-5", "이 신고 대상에는 쓸 수 없는 조치입니다."),
+
     // 마커 관련 에러
     MAP_NOT_FOUND(HttpStatus.NOT_FOUND, "MAP404-1", "지도를 찾을 수 없습니다."),
     MARKER_NOT_FOUND(HttpStatus.NOT_FOUND, "MARKER404-1", "마커를 찾을 수 없습니다."),
