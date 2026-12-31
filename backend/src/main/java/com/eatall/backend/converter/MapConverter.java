@@ -233,6 +233,7 @@ public class MapConverter {
 
     /**
      * 받은 대기 중 초대 한 건 DTO (#177). 지도·보낸 사람은 JOIN FETCH로 이미 읽혀 있어야 한다.
+     * 받은 시각은 마지막 변경 시각(updatedAt, 다시 초대 반영 #223), 비어 있으면 생성 시각. 목록 정렬 기준과 같다.
      */
     public static MapResponseDTO.ReceivedInvitation toReceivedInvitationDTO(
             MapInvitation invitation,
@@ -251,7 +252,7 @@ public class MapConverter {
                 .inviterId(sender.getId())
                 .inviterNickname(sender.getNickname())
                 .inviterProfileImage(UserConverter.toProfileImageInfo(sender))
-                .invitedAt(invitation.getCreatedAt())
+                .invitedAt(invitation.getUpdatedAt() != null ? invitation.getUpdatedAt() : invitation.getCreatedAt())
                 .build();
     }
 

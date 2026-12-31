@@ -305,7 +305,7 @@ public class MapResponseDTO {
         @Schema(description = "초대한 사람 프로필 이미지 정보. imageSource로 CUSTOM/UPLOADED를 구분하며, UPLOADED는 업로드 파일과 외부 URL 이미지를 모두 포함합니다.")
         private UserResponseDTO.ProfileImageInfo inviterProfileImage;
 
-        @Schema(description = "초대를 받은 시각 (ISO-8601)", example = "2026-12-26T17:56:03")
+        @Schema(description = "초대를 받은 시각 (ISO-8601). 거절·강퇴 뒤 다시 초대받았으면 다시 초대받은 시각", example = "2026-12-26T17:56:03")
         private LocalDateTime invitedAt;
     }
 
