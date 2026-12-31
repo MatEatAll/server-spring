@@ -191,7 +191,8 @@ public class MapController {
             summary = "지도 소유자 검색",
             description = "닉네임으로 지도 소유자를 검색합니다(로그인 없이 가능). "
                     + "찾기를 켠 지도(discoverable true)를 소유한 사람만 나옵니다(멤버로만 참여한 사람·꺼진 지도만 가진 사람은 안 나옴, #221). "
-                    + "로그인해서 부르면 나 자신은 빠집니다. nickname이 없거나 빈 값·공백뿐이면 빈 목록입니다. 결과가 없어도 빈 목록(오류 아님)."
+                    + "닉네임 일부만 맞아도 찾습니다(앞뒤 공백 무시, %·_ 는 보통 글자). 순서: 같은 닉네임 → 그 글자로 시작하는 닉네임 → 나머지, 같은 단계 안은 닉네임 순. 최대 20명. "
+                    + "로그인해서 부르면 나 자신은 빠집니다. nickname이 없거나 빈 값·공백뿐이면 빈 목록입니다. 결과가 없어도 빈 목록(오류 아님). 차단 관계로는 거르지 않습니다."
     )
     @GetMapping("/search")
     public ApiResponse<MapResponseDTO.SearchOwners> searchMapOwner(

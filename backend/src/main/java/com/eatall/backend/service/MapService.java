@@ -463,17 +463,36 @@ public class MapService {
         return MapConverter.toRemoveMembersDTO(mapId, mapParticipations);
     }
 
+    /** 지도 소유자 찾기 최대 인원 (#221) */
+    static final int OWNER_SEARCH_LIMIT = 20;
+
+    /** 닉네임 칸 길이(users.nickname length 100). 이보다 긴 검색어에 맞는 사람은 없다 */
+    private static final int NICKNAME_MAX_LENGTH = 100;
+
     /**
-     * 지도 소유자 찾기 (로그인 없이 가능). 찾기를 켠 지도를 소유(OWNER)한 사람만, 로그인했으면 나는 뺀다 (#221).
-     * 결과가 없으면 빈 목록. 차단 관계로는 거르지 않는다(#204 결정 유지).
+     * 지도 소유자 찾기 (로그인 없이 가능, #221).
+     * 검색어(앞뒤 공백 제거)가 닉네임에 들어 있고 찾기를 켠 지도를 소유(OWNER)한 사람을
+     * 같은 닉네임 → 그 글자로 시작 → 나머지 순(같은 단계 안은 닉네임 순)으로 최대 20명. 로그인했으면 나는 뺀다.
+     * 빈 값·공백·파라미터 없음·결과 없음은 빈 목록. %, _ 는 보통 글자. 차단 관계로는 거르지 않는다(#204 결정 유지).
      */
     @Transactional(readOnly = true)
     public MapResponseDTO.SearchOwners searchMapOwners(String nickname){
         if (nickname == null || nickname.isBlank()) {
             return new MapResponseDTO.SearchOwners(List.of());
         }
+        String keyword = nickname.strip();
+        if (keyword.length() > NICKNAME_MAX_LENGTH) {
+            return new MapResponseDTO.SearchOwners(List.of());
+        }
 
-        List<User> users = userRepository.findDiscoverableOwnersByNickname(nickname, findAuthenticatedUserIdOrNull(), MapRole.OWNER);
+        String escaped = escapeLike(keyword);
+        List<User> users = userRepository.searchDiscoverableOwners(
+                "%" + escaped + "%",
+                escaped + "%",
+                keyword,
+                findAuthenticatedUserIdOrNull(),
+                MapRole.OWNER,
+                org.springframework.data.domain.PageRequest.of(0, OWNER_SEARCH_LIMIT));
 
         List<MapResponseDTO.SearchOwner> ownerDtos = users.stream()
                 .map(MapConverter::toSearchMapOwnersDTO)
@@ -721,6 +740,11 @@ public class MapService {
         log.info("[MapService - getAuthenticatedUser] 로그인한 사용자 ID = {}", userId);
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+    }
+
+    /** LIKE 패턴에서 %, _, ! 를 보통 글자로 쓰도록 '!'를 앞에 붙인다 (#221, JPQL ESCAPE '!'). 백슬래시는 MySQL 문자열 해석 문제로 쓰지 않는다 */
+    static String escapeLike(String s) {
+        return s.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     /**
