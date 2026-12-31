@@ -177,6 +177,7 @@ public class MapConverter {
                 .createdAt(map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
                 )
                 .thumbnailUrl(map.getThumbnailUrl())
+                .discoverable(map.isDiscoverable())
                 .build();
     }
 
@@ -193,7 +194,8 @@ public class MapConverter {
         return MapResponseDTO.OwnerMap.builder()
                 .mapId(map.getId())
                 .title(map.getTitle())
-                .description(map.getDescription())
+                // 남의 지도 목록에서는 설명을 빼 달라는 요청 (#221). 필드는 구버전 앱 호환을 위해 남기고 값만 null
+                .description(null)
                 .markerCount(markerCount)
                 .participantCount(participantCount)
                 .groupCategory(map.getGroup_category())
@@ -203,9 +205,18 @@ public class MapConverter {
                         : map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd")))
                 .joined(joined)
                 .requestStatus(requestStatus)
-                // 지도 공개 설정이 생기기 전까지 다른 사람에게 사진 주소를 보여 주지 않는다 (#209).
-                // 필드는 구버전 앱 호환을 위해 남기고 값만 null. 내 지도 목록(toSearchMapDTO)은 그대로 사진 주소를 준다.
-                .thumbnailUrl(null)
+                // 이 목록에는 소유자가 찾기를 켠 지도만 나오므로 사진 주소를 준다 (#221). #209~#221 사이에는 null이었다.
+                .thumbnailUrl(map.getThumbnailUrl())
+                .build();
+    }
+
+    /**
+     * 지도 찾기 허용 켜기·끄기 응답 DTO (#221)
+     */
+    public static MapResponseDTO.Discoverable toDiscoverableDTO(Map map) {
+        return MapResponseDTO.Discoverable.builder()
+                .mapId(map.getId())
+                .discoverable(map.isDiscoverable())
                 .build();
     }
 

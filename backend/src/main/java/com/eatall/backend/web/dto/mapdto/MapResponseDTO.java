@@ -194,6 +194,10 @@ public class MapResponseDTO {
 
         @Schema(description = THUMBNAIL_URL_DESCRIPTION, nullable = true, example = "/api/reviews/images/map_3f2c9a1e-0000-0000-0000-000000000000.jpg")
         private String thumbnailUrl;
+
+        @Schema(description = "다른 사람이 이 지도를 찾을 수 있는지 (#221). true면 남의 지도 목록·소유자 찾기에 나오고 참여 요청을 받는다. "
+                + "처음 값 false. 소유자만 PATCH /api/map/{mapId}/discoverable로 바꾼다(멤버에게도 값은 내려감)", example = "false")
+        private boolean discoverable;
     }
 
     /**
@@ -220,6 +224,8 @@ public class MapResponseDTO {
     public static class OwnerMap {
         private Long mapId;
         private String title;
+
+        @Schema(description = "지도 설명. 남의 지도 목록에서는 항상 null입니다(필드는 구버전 앱 호환을 위해 유지, #221)", nullable = true)
         private String description;
         private Long markerCount;
         private Long participantCount;
@@ -235,8 +241,8 @@ public class MapResponseDTO {
         @Schema(description = "조회한 사용자가 소유자에게 보낸 참여 요청(POST /api/map/{mapId}/share) 상태. 요청이 없으면 NONE")
         private MapJoinRequestStatus requestStatus;
 
-        @Schema(description = "지도 대표 사진 주소. 지도 공개 설정이 생기기 전까지는 사진이 있어도 항상 null입니다(필드는 유지). "
-                + "사진 주소는 내 지도 목록(GET /api/map)의 thumbnailUrl로만 받습니다 (#197, #209)", nullable = true)
+        @Schema(description = "지도 대표 사진 주소. 없으면 null. 이 목록에는 소유자가 찾기를 켠 지도만 나오므로 사진 주소를 준다 "
+                + "(#221. #209~#221 사이에는 항상 null). 리뷰 사진처럼 로그인 토큰을 붙여 엽니다", nullable = true)
         private String thumbnailUrl;
     }
 
@@ -436,6 +442,21 @@ public class MapResponseDTO {
 
         @Schema(description = "받은 권한 = 지도 기본 권한 (READ/EDIT/ALL)", example = "READ")
         private MapAuthority authority;
+    }
+
+    /**
+     * 지도 찾기 허용 켜기·끄기 응답 DTO (#221)
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapResponseDTO_Discoverable")
+    public static class Discoverable {
+        private Long mapId;
+
+        @Schema(description = "바꾼 뒤 값", example = "true")
+        private boolean discoverable;
     }
 
     /**

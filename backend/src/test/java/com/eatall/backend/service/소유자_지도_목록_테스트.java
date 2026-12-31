@@ -147,8 +147,8 @@ class 소유자_지도_목록_테스트 {
         List<Long> mapIds = List.of(31L, 27L);
 
         given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
-        // 리포지토리가 OWNER 역할로만, 최신 생성 순으로 돌려준다 (MEMBER로만 참여한 지도는 쿼리에서 제외)
-        given(mapRepository.findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(List.of(newer, older));
+        // 리포지토리가 OWNER 역할 + 찾기를 켠 지도만, 최신 생성 순으로 돌려준다 (MEMBER로만 참여한 지도·꺼진 지도는 쿼리에서 제외, #221)
+        given(mapRepository.findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(List.of(newer, older));
         given(mapParticipationRepository.countMapStatsByMapIds(mapIds))
                 .willReturn(List.of(statsOf(31L, 14L, 3L), statsOf(27L, 8L, 5L)));
         given(mapParticipationRepository.findAllByUserIdAndMapIdIn(VIEWER_ID, mapIds)).willReturn(List.of());
@@ -167,7 +167,8 @@ class 소유자_지도_목록_테스트 {
         MapResponseDTO.OwnerMap first = result.getMaps().get(0);
         Assertions.assertEquals(31L, first.getMapId());
         Assertions.assertEquals("성수 카페 지도", first.getTitle());
-        Assertions.assertEquals("성수 카페 지도 설명", first.getDescription());
+        // #221: 남의 지도 목록에서는 설명을 빼 달라는 요청 → 필드는 두고 값만 null
+        Assertions.assertNull(first.getDescription());
         Assertions.assertEquals(14L, first.getMarkerCount());
         Assertions.assertEquals(3L, first.getParticipantCount());
         Assertions.assertEquals(GroupCategory.FRIENDS, first.getGroupCategory());
@@ -175,8 +176,9 @@ class 소유자_지도_목록_테스트 {
         Assertions.assertEquals("2026.11.30", first.getCreatedAt());
         Assertions.assertFalse(first.isJoined());
         Assertions.assertEquals(MapJoinRequestStatus.NONE, first.getRequestStatus());
-        // #209: 지도에 사진이 있어도 공개 설정 전까지 소유자 지도 목록에는 사진 주소를 주지 않는다
-        Assertions.assertNull(first.getThumbnailUrl());
+        // #221: 찾기를 켠 지도만 이 목록에 나오므로 사진 주소를 준다 (#209에서는 null)
+        Assertions.assertEquals("/api/reviews/images/map_newer.jpg", first.getThumbnailUrl());
+        Assertions.assertNull(result.getMaps().get(1).getThumbnailUrl());
 
         MapResponseDTO.OwnerMap second = result.getMaps().get(1);
         Assertions.assertEquals(27L, second.getMapId());
@@ -185,8 +187,8 @@ class 소유자_지도_목록_테스트 {
         Assertions.assertEquals("2026.10.02", second.getCreatedAt());
 
         // OWNER 역할로만 조회한다
-        verify(mapRepository, times(1)).findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.OWNER);
-        verify(mapRepository, never()).findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.MEMBER);
+        verify(mapRepository, times(1)).findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER);
+        verify(mapRepository, never()).findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.MEMBER);
     }
 
     @DisplayName("joined는 조회자가 참여 중인 지도만 true, requestStatus는 조회자→소유자 참여 요청 상태를 반영한다 (참여 중 / 요청 PENDING / 요청 없음)")
@@ -200,7 +202,7 @@ class 소유자_지도_목록_테스트 {
         List<Long> mapIds = List.of(10L, 11L, 12L);
 
         given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
-        given(mapRepository.findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.OWNER))
+        given(mapRepository.findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER))
                 .willReturn(List.of(joinedMap, pendingMap, noneMap));
         given(mapParticipationRepository.countMapStatsByMapIds(mapIds)).willReturn(List.of());
         given(mapParticipationRepository.findAllByUserIdAndMapIdIn(VIEWER_ID, mapIds))
@@ -242,7 +244,7 @@ class 소유자_지도_목록_테스트 {
         List<Long> mapIds = List.of(20L, 21L);
 
         given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
-        given(mapRepository.findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.OWNER))
+        given(mapRepository.findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER))
                 .willReturn(List.of(acceptedMap, declinedMap));
         given(mapParticipationRepository.countMapStatsByMapIds(mapIds)).willReturn(List.of());
         given(mapParticipationRepository.findAllByUserIdAndMapIdIn(VIEWER_ID, mapIds)).willReturn(List.of());
@@ -268,7 +270,7 @@ class 소유자_지도_목록_테스트 {
         Assertions.assertEquals(ErrorStatus.USER_NOT_AUTHORIZED.getReason().getCode(), exception.getErrorReason().getCode());
         Assertions.assertEquals("USER400-4", exception.getErrorReason().getCode());
         verify(userRepository, never()).findById(anyLong());
-        verify(mapRepository, never()).findMapsByParticipantRoleLatestFirst(anyLong(), any());
+        verify(mapRepository, never()).findDiscoverableMapsByOwnerLatestFirst(anyLong(), any());
     }
 
     @DisplayName("없는 ownerId로 조회하면 USER400-1로 거절한다")
@@ -284,7 +286,7 @@ class 소유자_지도_목록_테스트 {
 
         Assertions.assertEquals(ErrorStatus.USER_NOT_EXISTS.getReason().getCode(), exception.getErrorReason().getCode());
         Assertions.assertEquals("USER400-1", exception.getErrorReason().getCode());
-        verify(mapRepository, never()).findMapsByParticipantRoleLatestFirst(anyLong(), any());
+        verify(mapRepository, never()).findDiscoverableMapsByOwnerLatestFirst(anyLong(), any());
     }
 
     @DisplayName("소유한 지도가 없는 사용자는 성공 + 빈 목록이고, 집계·참여·요청 조회를 하지 않는다")
@@ -293,7 +295,7 @@ class 소유자_지도_목록_테스트 {
         setAuthenticatedUserId(VIEWER_ID);
 
         given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
-        given(mapRepository.findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(List.of());
+        given(mapRepository.findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(List.of());
 
         MapResponseDTO.OwnerMaps result = mapService.searchOwnerMaps(OWNER_ID);
 
@@ -320,7 +322,7 @@ class 소유자_지도_목록_테스트 {
         List<Long> mapIds = List.of(1L, 2L, 3L, 4L, 5L);
 
         given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
-        given(mapRepository.findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(ownedMaps);
+        given(mapRepository.findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(ownedMaps);
         given(mapParticipationRepository.countMapStatsByMapIds(mapIds)).willReturn(List.of());
         given(mapParticipationRepository.findAllByUserIdAndMapIdIn(VIEWER_ID, mapIds)).willReturn(List.of());
         given(mapInvitationRepository.findAllBySenderIdAndReceiverIdAndMapIdIn(VIEWER_ID, OWNER_ID, mapIds)).willReturn(List.of());
@@ -328,7 +330,7 @@ class 소유자_지도_목록_테스트 {
         Assertions.assertEquals(5, mapService.searchOwnerMaps(OWNER_ID).getMaps().size());
 
         verify(userRepository, times(1)).findById(anyLong());
-        verify(mapRepository, times(1)).findMapsByParticipantRoleLatestFirst(anyLong(), any());
+        verify(mapRepository, times(1)).findDiscoverableMapsByOwnerLatestFirst(anyLong(), any());
         verify(mapParticipationRepository, times(1)).countMapStatsByMapIds(anyList());
         verify(mapParticipationRepository, times(1)).findAllByUserIdAndMapIdIn(anyLong(), anyList());
         verify(mapInvitationRepository, times(1)).findAllBySenderIdAndReceiverIdAndMapIdIn(anyLong(), anyLong(), anyList());
@@ -347,7 +349,7 @@ class 소유자_지도_목록_테스트 {
         List<Long> mapIds = List.of(40L);
 
         given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
-        given(mapRepository.findMapsByParticipantRoleLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(List.of(myMap));
+        given(mapRepository.findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER)).willReturn(List.of(myMap));
         given(mapParticipationRepository.countMapStatsByMapIds(mapIds)).willReturn(List.of(statsOf(40L, 2L, 1L)));
         given(mapParticipationRepository.findAllByUserIdAndMapIdIn(OWNER_ID, mapIds))
                 .willReturn(List.of(participationOf(myMap, owner, MapRole.OWNER)));

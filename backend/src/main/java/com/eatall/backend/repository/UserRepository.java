@@ -22,6 +22,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u FROM User u WHERE u.nickname LIKE %:keyword%")
     List<User> searchByNickname(@Param("keyword") String keyword);
 
+    /** 닉네임이 정확히 같고 찾기를 켠 지도를 ownerRole(OWNER)로 가진 사람 (#221 지도 소유자 찾기). 로그인했으면 viewerId 제외 */
+    @Query("""
+        SELECT u FROM User u
+        WHERE u.nickname = :nickname
+          AND (:viewerId IS NULL OR u.id <> :viewerId)
+          AND EXISTS (
+              SELECT mp.id FROM MapParticipation mp JOIN mp.map m
+              WHERE mp.user = u AND mp.role = :ownerRole AND m.discoverable = true
+          )
+        ORDER BY u.id ASC
+    """)
+    List<User> findDiscoverableOwnersByNickname(@Param("nickname") String nickname,
+                                               @Param("viewerId") Long viewerId,
+                                               @Param("ownerRole") com.eatall.backend.domain.enums.MapRole ownerRole);
+
     // ===== 사용자 차단 (#204) 조회. 차단·풀기·목록은 UserBlockRepository =====
 
     /** blockerId가 차단한 사람들의 id (리뷰 숨김·이름 가림용, 차단이 없으면 빈 목록) */

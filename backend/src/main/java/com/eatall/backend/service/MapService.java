@@ -201,6 +201,22 @@ public class MapService {
         return MapConverter.toUpdateDescriptionDTO(participation.getMap());
     }
 
+    /**
+     * 지도 찾기 허용 켜기·끄기 (#221). 지도 소유자(OWNER)만, 같은 값으로 다시 불러도 성공. 알림 없음.
+     * 검사 순서: 지도 없음 MAP400-1 → 참여 안 함 MAP_PARTICIPANT400-1 → 소유자 아님 MAP400-3.
+     * 끌 때 이미 들어온 참여 요청(map_invitation)은 건드리지 않는다.
+     */
+    public MapResponseDTO.Discoverable updateDiscoverable(Long mapId, MapRequestDTO.UpdateDiscoverable requestDto) {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        Map map = validateOwner(mapId, userId).getMap();
+
+        boolean before = map.isDiscoverable();
+        map.updateDiscoverable(requestDto.getDiscoverable());
+
+        log.info("[MapService - updateDiscoverable] 사용자(ID: {})가 지도(ID: {}) 찾기 허용 {} -> {}", userId, mapId, before, map.isDiscoverable());
+        return MapConverter.toDiscoverableDTO(map);
+    }
+
     public MapResponseDTO.InviteUsers inviteUsers(MapRequestDTO.Invite requestDto, Long mapId) {
         User sender = getAuthenticatedUser();
         Map map = getMapById(mapId);
@@ -447,11 +463,17 @@ public class MapService {
         return MapConverter.toRemoveMembersDTO(mapId, mapParticipations);
     }
 
+    /**
+     * 지도 소유자 찾기 (로그인 없이 가능). 찾기를 켠 지도를 소유(OWNER)한 사람만, 로그인했으면 나는 뺀다 (#221).
+     * 결과가 없으면 빈 목록. 차단 관계로는 거르지 않는다(#204 결정 유지).
+     */
     @Transactional(readOnly = true)
     public MapResponseDTO.SearchOwners searchMapOwners(String nickname){
+        if (nickname == null || nickname.isBlank()) {
+            return new MapResponseDTO.SearchOwners(List.of());
+        }
 
-        List<User> users = mapParticipationRepository.findDistinctUsersByNickname(nickname)
-                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+        List<User> users = userRepository.findDiscoverableOwnersByNickname(nickname, findAuthenticatedUserIdOrNull(), MapRole.OWNER);
 
         List<MapResponseDTO.SearchOwner> ownerDtos = users.stream()
                 .map(MapConverter::toSearchMapOwnersDTO)
@@ -543,7 +565,8 @@ public class MapService {
         User owner = userRepository.findById(ownerId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
 
-        List<Map> ownedMaps = mapRepository.findMapsByParticipantRoleLatestFirst(ownerId, MapRole.OWNER);
+        // 찾기를 켠 지도만 (#221). 본인 ownerId로 불러도 같다(본인 전체 목록은 GET /api/map)
+        List<Map> ownedMaps = mapRepository.findDiscoverableMapsByOwnerLatestFirst(ownerId, MapRole.OWNER);
         if (ownedMaps.isEmpty()) {
             return MapConverter.toOwnerMapsDTO(owner, List.of());
         }
@@ -638,7 +661,7 @@ public class MapService {
     /**
      * 지도 참여 요청 (#166, #198). 보낸 사람=요청자, 받는 사람=지도 소유자.
      * 검사 순서: 지도 없음 MAP400-1 → 소유자 없음 MAP_PARTICIPANT400-1 → 자기 지도 MAP_INVITATION400-4
-     * → 이미 참여 중 MAP_PARTICIPANT400-2 → 소유자가 요청자를 차단 MAP_INVITATION400-6(#204)
+     * → 이미 참여 중 MAP_PARTICIPANT400-2 → 찾기 허용 꺼짐 MAP_INVITATION400-7(#221) → 소유자가 요청자를 차단 MAP_INVITATION400-6(#204)
      * → 대기 중 요청 MAP_INVITATION400-3 → 거절 24시간 안 MAP_INVITATION400-5.
      * 거절(24시간 지남)·수락 뒤 강퇴된 기록은 새 행 대신 PENDING으로 되살린다(유일 제약 유지). 저장·되살림 뒤 소유자에게 알림.
      */
@@ -662,6 +685,13 @@ public class MapService {
         // 이미 참여 중인 지도에는 요청할 수 없다 (#198)
         if (mapParticipationRepository.existsByMapIdAndUserId(mapId, senderId)) {
             throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
+        }
+
+        // 찾기 허용이 꺼진 지도는 새 참여 요청을 받지 않는다 (#221). 지도의 성질이라 누구에게나 같은 답이 나가도록
+        // 차단 검사보다 먼저 본다(꺼진 지도에서 차단당한 사람만 다른 코드를 받지 않게). 이미 들어온 요청은 그대로 둔다
+        if (!map.isDiscoverable()) {
+            log.info("[MapService - requestMapShare] 찾기 허용이 꺼진 지도(ID: {})에 사용자(ID: {})가 참여 요청해 거절", mapId, senderId);
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_JOIN_REQUEST_NOT_DISCOVERABLE);
         }
 
         // 지도 소유자가 요청자를 차단했으면 막는다 (#204). 대기·24시간 검사보다 먼저 봐서
@@ -691,6 +721,18 @@ public class MapService {
         log.info("[MapService - getAuthenticatedUser] 로그인한 사용자 ID = {}", userId);
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+    }
+
+    /**
+     * 로그인 없이 쓰는 API에서 조회자 id를 읽는다(#221). 토큰이 없으면 null.
+     * 만료·잘못된 토큰은 이 전에 필터에서 401로 막힌다. config/auth(보호 영역)는 고치지 않으려고 여기서 예외를 null로 바꾼다.
+     */
+    private Long findAuthenticatedUserIdOrNull() {
+        try {
+            return AuthenticationUtil.getAuthenticatedUserId();
+        } catch (UserExceptionHandler e) {
+            return null;
+        }
     }
 
     private Map getMapById(Long mapId) {
