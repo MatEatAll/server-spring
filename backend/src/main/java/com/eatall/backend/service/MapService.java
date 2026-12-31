@@ -81,7 +81,16 @@ public class MapService {
             throw new MapParticipationExceptionHandler(ErrorStatus.MAP_NOT_OWNER);
         }
 
-        Map map = mapParticipation.getMap();
+        removeMap(mapParticipation.getMap());
+    }
+
+    /**
+     * 지도 삭제 본체(권한 검사 없음). 지도 삭제 API(deleteMap)와 회원 탈퇴의 '혼자 쓰던 지도' 삭제(#227)가 같이 쓴다.
+     * 참여·초대·마커(지운 마커 포함)·리뷰(사진·태그 행)는 엔티티 cascade, 초대 링크·강퇴 기록은 외래 키 cascade로 함께 지워진다.
+     * 리뷰 사진 파일은 지우지 않는다(기존 지도 삭제와 같은 한계).
+     */
+    public void removeMap(Map map) {
+        Long mapId = map.getId();
         String thumbnailUrl = map.getThumbnailUrl();
 
         mapRepository.delete(map);

@@ -119,6 +119,16 @@ public interface MarkerRepository extends JpaRepository<Marker, Long> {
     @Query("UPDATE Marker m SET m.user = null WHERE m.user.id = :userId")
     int clearUserByUserId(@Param("userId") Long userId);
 
+    // 회원 탈퇴 contents=DELETE(#227): 그 회원이 등록한 마커 중 리뷰가 하나도 없는 것을 행째 삭제(지운 마커 포함).
+    // 그 회원의 리뷰를 먼저 지운 뒤 부르므로, 남은 리뷰는 다른 사람(작성자 없는 리뷰 포함) 것이다. 리뷰가 남은 마커는 clearUserByUserId로 작성자만 비운다
+    @Modifying
+    @Query("DELETE FROM Marker m WHERE m.user.id = :userId AND NOT EXISTS (SELECT r.id FROM Review r WHERE r.marker.id = m.id)")
+    int deleteAllByUserIdWithoutReviews(@Param("userId") Long userId);
+
+    // 내 글 개수(#227 GET /api/user/me/content-counts): 내가 등록한 마커 전부(지운 마커 포함 — /api/markers/my 길이와 다를 수 있음)
+    @Query("SELECT COUNT(m) FROM Marker m WHERE m.user.id = :userId")
+    long countAllByUserId(@Param("userId") Long userId);
+
     interface MarkerReviewCount {
         Long getMarkerId();
         Long getReviewCount();

@@ -11,6 +11,7 @@ import com.eatall.backend.domain.enums.ImageType;
 import com.eatall.backend.domain.enums.ProfileImageType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
+import com.eatall.backend.domain.enums.WithdrawContents;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.socialdto.response.KakaoUserInfoDTO;
 import com.eatall.backend.web.dto.socialdto.response.NaverUserInfoDTO;
@@ -329,10 +330,45 @@ class 회원_테스트 {
         // 3. 프로필 이미지 삭제 호출 확인 (UPLOADED 타입인 경우로 가정)
         verify(fileService, times(1)).deleteProfileImage(any(String.class));
 
-        // 4. 리뷰·마커 작성자 비우기·문의 채팅 정리를 사용자 삭제 전에 부른다 (#212)
+        // 4. 리뷰·마커 작성자 비우기·문의 채팅 정리를 사용자 삭제 전에 부른다 (#212). 선택 값 없는 탈퇴는 KEEP (#227)
         org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(userWithdrawalCleaner, userRepository);
-        inOrder.verify(userWithdrawalCleaner).detachContents(userId);
+        inOrder.verify(userWithdrawalCleaner).cleanUp(userId, WithdrawContents.KEEP);
         inOrder.verify(userRepository).delete(testUser);
+    }
+
+    // ===== #227 탈퇴 contents 값 =====
+
+    @Test
+    @DisplayName("탈퇴 contents가 없음·빈 값·공백이면 KEEP, 대소문자·앞뒤 공백 무관하게 KEEP·DELETE로 정리한다 (#227)")
+    void 탈퇴_contents_해석() {
+        Long userId = 1L;
+        given(userRepository.findById(userId)).willReturn(Optional.of(testUser));
+
+        userService.withdraw(userId, (String) null);
+        userService.withdraw(userId, "");
+        userService.withdraw(userId, "  ");
+        userService.withdraw(userId, " keep ");
+        verify(userWithdrawalCleaner, times(4)).cleanUp(userId, WithdrawContents.KEEP);
+
+        userService.withdraw(userId, "Delete");
+        userService.withdraw(userId, " DELETE ");
+        verify(userWithdrawalCleaner, times(2)).cleanUp(userId, WithdrawContents.DELETE);
+    }
+
+    @Test
+    @DisplayName("탈퇴 contents가 KEEP·DELETE 밖이면 USER400-6이고 정리·회원 삭제·토큰 삭제를 하나도 하지 않는다 (#227)")
+    void 탈퇴_contents_잘못된_값_USER400_6() {
+        Long userId = 1L;
+
+        for (String invalid : new String[]{"REMOVE", "keep1", "KEEP,DELETE", "0"}) {
+            UserExceptionHandler exception = Assertions.assertThrows(UserExceptionHandler.class,
+                    () -> userService.withdraw(userId, invalid));
+            Assertions.assertEquals("USER400-6", exception.getErrorReason().getCode());
+            Assertions.assertEquals("탈퇴 선택 값이 올바르지 않습니다. (KEEP, DELETE)", exception.getErrorReason().getMessage());
+        }
+
+        org.mockito.Mockito.verifyNoInteractions(userWithdrawalCleaner, redisUtil, fileService);
+        verify(userRepository, never()).delete(any());
     }
 
     @Test

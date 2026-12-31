@@ -71,6 +71,22 @@ public interface MapParticipationRepository extends JpaRepository<MapParticipati
     """)
     List<MapStats> countMapStatsByMapIds(@Param("mapIds") List<Long> mapIds);
 
+    // 나 혼자 쓰는 지도(#227): 그 지도의 참여 행이 나 하나뿐인 지도 id(역할 무관). 회원 탈퇴 때 KEEP·DELETE 모두 지운다
+    @Query("""
+        SELECT mp.map.id FROM MapParticipation mp
+        WHERE mp.user.id = :userId
+          AND (SELECT COUNT(p2.id) FROM MapParticipation p2 WHERE p2.map.id = mp.map.id) = 1
+    """)
+    List<Long> findSoloMapIdsByUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
+
+    // 나 혼자 쓰는 지도 수(#227 GET /api/user/me/content-counts). 기준은 findSoloMapIdsByUserId와 같다
+    @Query("""
+        SELECT COUNT(mp.id) FROM MapParticipation mp
+        WHERE mp.user.id = :userId
+          AND (SELECT COUNT(p2.id) FROM MapParticipation p2 WHERE p2.map.id = mp.map.id) = 1
+    """)
+    long countSoloMapsByUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
+
     interface MapStats {
         Long getMapId();
         Long getMarkerCount();

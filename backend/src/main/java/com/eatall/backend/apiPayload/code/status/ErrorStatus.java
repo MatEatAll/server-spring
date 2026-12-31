@@ -60,6 +60,8 @@ public enum ErrorStatus implements BaseErrorCode {
     INVALID_SEARCH_KEYWORD(HttpStatus.BAD_REQUEST, "USER400-3", "검색어가 null이거나 비어있습니다."),
     USER_NOT_AUTHORIZED(HttpStatus.NOT_ACCEPTABLE, "USER400-4", "인증되지 않은 유저입니다."),
     INVALID_PROFILE_IMAGE_REQUEST(HttpStatus.BAD_REQUEST, "USER400-5", "프로필 이미지는 커스텀 이미지 또는 실제 이미지 중 하나만 선택해야 합니다."),
+    // 탈퇴 contents 값 오류 (#227). 되돌릴 수 없는 삭제라 모르는 값은 KEEP으로 처리하지 않고 탈퇴하지 않는다. 실제 HTTP 상태는 200
+    INVALID_WITHDRAW_CONTENTS(HttpStatus.BAD_REQUEST, "USER400-6", "탈퇴 선택 값이 올바르지 않습니다. (KEEP, DELETE)"),
     USER_NOT_REGISTERED(HttpStatus.NOT_FOUND, "USER404-1", "가입되지 않은 회원입니다. 닉네임을 입력해 주세요."),
 
     // 약관 동의 관련 (#204)
