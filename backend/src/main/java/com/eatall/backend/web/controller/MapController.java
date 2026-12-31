@@ -205,6 +205,8 @@ public class MapController {
             description = "ownerId 사용자가 소유(OWNER)하고 찾기를 켠(discoverable true) 지도 목록을 최신 생성 순으로 조회합니다 (#221). "
                     + "꺼진 지도는 나오지 않습니다(본인 ownerId로 조회해도 같음, 본인 전체 목록은 GET /api/map). 로그인한 사용자만 호출할 수 있습니다(비로그인 USER400-4). "
                     + "각 지도에 조회자의 참여 여부(joined)와 조회자가 보낸 참여 요청 상태(requestStatus: NONE/PENDING/ACCEPTED/DECLINED)를 함께 돌려줍니다. "
+                    + "거절된 지 24시간 안이면 requestStatus DECLINED와 다시 요청할 수 있는 시각 requestRetryAvailableAt(거절 시각 + 24시간, 시간대 없는 서버 시각), "
+                    + "24시간이 지나면 requestStatus NONE(다시 요청 가능)과 requestRetryAvailableAt null입니다. 그 밖의 상태는 requestRetryAvailableAt null (#221). "
                     + "없는 사용자는 USER400-1, 켠 지도가 없으면 빈 목록입니다. "
                     + "description은 항상 null입니다(필드 유지). thumbnailUrl은 지도 사진 주소(없으면 null)입니다 (#221. #209~#221 사이에는 항상 null)."
     )

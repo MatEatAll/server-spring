@@ -248,15 +248,48 @@ class 소유자_지도_목록_테스트 {
                 .willReturn(List.of(acceptedMap, declinedMap));
         given(mapParticipationRepository.countMapStatsByMapIds(mapIds)).willReturn(List.of());
         given(mapParticipationRepository.findAllByUserIdAndMapIdIn(VIEWER_ID, mapIds)).willReturn(List.of());
+        // #221: 거절은 24시간 안일 때만 DECLINED로 보인다 → 방금 거절된 기록으로 준비
+        MapInvitation declined = requestOf(declinedMap, InvitationStatus.DECLINED);
+        LocalDateTime declinedAt = LocalDateTime.now().minusMinutes(5);
+        ReflectionTestUtils.setField(declined, "updatedAt", declinedAt);
         given(mapInvitationRepository.findAllBySenderIdAndReceiverIdAndMapIdIn(VIEWER_ID, OWNER_ID, mapIds))
                 .willReturn(List.of(
                         requestOf(acceptedMap, InvitationStatus.ACCEPTED),
-                        requestOf(declinedMap, InvitationStatus.DECLINED)));
+                        declined));
 
         List<MapResponseDTO.OwnerMap> maps = mapService.searchOwnerMaps(OWNER_ID).getMaps();
 
         Assertions.assertEquals(MapJoinRequestStatus.ACCEPTED, maps.get(0).getRequestStatus());
+        Assertions.assertNull(maps.get(0).getRequestRetryAvailableAt());
         Assertions.assertEquals(MapJoinRequestStatus.DECLINED, maps.get(1).getRequestStatus());
+        Assertions.assertEquals(declinedAt.plusHours(24), maps.get(1).getRequestRetryAvailableAt());
+    }
+
+    @DisplayName("#221 거절된 지 24시간이 지났거나 거절 시각이 없는 기록은 requestStatus NONE, requestRetryAvailableAt null")
+    @Test
+    void 소유자_지도_요청상태_거절_하루_지나면_NONE_테스트() {
+        setAuthenticatedUserId(VIEWER_ID);
+
+        Map oldDeclinedMap = mapOf(22L, "어제 거절된 지도", LocalDateTime.of(2026, 12, 2, 0, 0));
+        Map noTimeMap = mapOf(23L, "시각 없는 거절 지도", LocalDateTime.of(2026, 12, 1, 0, 0));
+        List<Long> mapIds = List.of(22L, 23L);
+        MapInvitation oldDeclined = requestOf(oldDeclinedMap, InvitationStatus.DECLINED);
+        ReflectionTestUtils.setField(oldDeclined, "updatedAt", LocalDateTime.now().minusHours(25));
+
+        given(userRepository.findById(OWNER_ID)).willReturn(Optional.of(owner));
+        given(mapRepository.findDiscoverableMapsByOwnerLatestFirst(OWNER_ID, MapRole.OWNER))
+                .willReturn(List.of(oldDeclinedMap, noTimeMap));
+        given(mapParticipationRepository.countMapStatsByMapIds(mapIds)).willReturn(List.of());
+        given(mapParticipationRepository.findAllByUserIdAndMapIdIn(VIEWER_ID, mapIds)).willReturn(List.of());
+        given(mapInvitationRepository.findAllBySenderIdAndReceiverIdAndMapIdIn(VIEWER_ID, OWNER_ID, mapIds))
+                .willReturn(List.of(oldDeclined, requestOf(noTimeMap, InvitationStatus.DECLINED)));
+
+        List<MapResponseDTO.OwnerMap> maps = mapService.searchOwnerMaps(OWNER_ID).getMaps();
+
+        Assertions.assertEquals(MapJoinRequestStatus.NONE, maps.get(0).getRequestStatus());
+        Assertions.assertNull(maps.get(0).getRequestRetryAvailableAt());
+        Assertions.assertEquals(MapJoinRequestStatus.NONE, maps.get(1).getRequestStatus());
+        Assertions.assertNull(maps.get(1).getRequestRetryAvailableAt());
     }
 
     @DisplayName("비로그인 사용자가 조회하면 USER400-4로 거절하고 아무것도 조회하지 않는다")

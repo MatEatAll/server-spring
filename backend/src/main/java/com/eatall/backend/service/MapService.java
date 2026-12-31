@@ -608,14 +608,15 @@ public class MapService {
                 .map(mp -> mp.getMap().getId())
                 .collect(Collectors.toSet());
 
-        // 조회자 → 소유자 참여 요청 상태
-        java.util.Map<Long, InvitationStatus> requestStatusByMapId =
+        // 조회자 → 소유자 참여 요청 기록 (상태와 거절 시각을 함께 본다, #221)
+        java.util.Map<Long, MapInvitation> requestByMapId =
                 mapInvitationRepository.findAllBySenderIdAndReceiverIdAndMapIdIn(viewerId, ownerId, mapIds).stream()
                         .collect(Collectors.toMap(
                                 invitation -> invitation.getMap().getId(),
-                                MapInvitation::getStatus,
+                                invitation -> invitation,
                                 (a, b) -> a
                         ));
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
 
         List<MapResponseDTO.OwnerMap> maps = ownedMaps.stream()
                 .map(map -> {
@@ -623,12 +624,26 @@ public class MapService {
                     long markerCount = (stats != null) ? stats.getMarkerCount() : 0L;
                     long participantCount = (stats != null) ? stats.getParticipantCount() : 0L;
 
+                    // 거절 24시간 안: DECLINED + 다시 요청할 수 있는 시각, 지나면(또는 거절 시각 없음) NONE + null (#221).
+                    // 서버가 재요청을 허용하는 판단(reviveJoinRequest)과 같은 함수를 쓴다. DB 값은 그대로 DECLINED
+                    MapInvitation request = requestByMapId.get(map.getId());
+                    MapJoinRequestStatus requestStatus = MapJoinRequestStatus.from(request == null ? null : request.getStatus());
+                    java.time.LocalDateTime retryAvailableAt = null;
+                    if (requestStatus == MapJoinRequestStatus.DECLINED) {
+                        if (isJoinRequestRetryBlocked(request, now)) {
+                            retryAvailableAt = joinRequestRetryAvailableAt(request);
+                        } else {
+                            requestStatus = MapJoinRequestStatus.NONE;
+                        }
+                    }
+
                     return MapConverter.toOwnerMapDTO(
                             map,
                             markerCount,
                             participantCount,
                             joinedMapIds.contains(map.getId()),
-                            MapJoinRequestStatus.from(requestStatusByMapId.get(map.getId()))
+                            requestStatus,
+                            retryAvailableAt
                     );
                 })
                 .toList();
@@ -801,6 +816,27 @@ public class MapService {
     static final java.time.Duration JOIN_REQUEST_RETRY_AFTER = java.time.Duration.ofHours(24);
 
     /**
+     * 거절된 참여 요청을 다시 보낼 수 있는 시각 = 거절 시각(updatedAt) + 24시간 (#221).
+     * DECLINED가 아니거나 거절 시각이 없으면 null(= 대기 없음).
+     * DECLINED 행은 updateStatus로만 바뀌므로 updatedAt이 DECLINED가 된 시각(소유자 거절 또는 #204 차단)이다.
+     */
+    static java.time.LocalDateTime joinRequestRetryAvailableAt(MapInvitation request) {
+        if (request.getStatus() != InvitationStatus.DECLINED || request.getUpdatedAt() == null) {
+            return null;
+        }
+        return request.getUpdatedAt().plus(JOIN_REQUEST_RETRY_AFTER);
+    }
+
+    /**
+     * 지금(now) 다시 요청하면 24시간 대기에 걸리는지 (#221). 재요청 허용(reviveJoinRequest)과 남의 지도 목록 표시가 함께 쓴다.
+     * 정확히 24시간이 된 순간부터 허용(#198의 updatedAt.isAfter(now - 24h)와 같은 경계).
+     */
+    static boolean isJoinRequestRetryBlocked(MapInvitation request, java.time.LocalDateTime now) {
+        java.time.LocalDateTime availableAt = joinRequestRetryAvailableAt(request);
+        return availableAt != null && now.isBefore(availableAt);
+    }
+
+    /**
      * 지도 소유자가 받은 대기 중(PENDING) 참여 요청 목록 (#198)
      * 내가 OWNER인 지도에 온 요청만, 요청자가 이미 참여 중인 것은 빼고, 요청 시각 최신순. 쿼리 1번(지도·요청자 JOIN FETCH).
      */
@@ -856,9 +892,7 @@ public class MapService {
         if (joinRequest.getStatus() == InvitationStatus.PENDING) {
             throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
         }
-        if (joinRequest.getStatus() == InvitationStatus.DECLINED
-                && joinRequest.getUpdatedAt() != null
-                && joinRequest.getUpdatedAt().isAfter(java.time.LocalDateTime.now().minus(JOIN_REQUEST_RETRY_AFTER))) {
+        if (isJoinRequestRetryBlocked(joinRequest, java.time.LocalDateTime.now())) {
             throw new MapInvitationExceptionHandler(ErrorStatus.MAP_JOIN_REQUEST_RETRY_TOO_SOON);
         }
 

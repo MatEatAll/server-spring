@@ -238,12 +238,18 @@ public class MapResponseDTO {
         @Schema(description = "조회한 사용자가 이 지도에 이미 참여 중인지 (OWNER·MEMBER 모두 true)")
         private boolean joined;
 
-        @Schema(description = "조회한 사용자가 소유자에게 보낸 참여 요청(POST /api/map/{mapId}/share) 상태. 요청이 없으면 NONE")
+        @Schema(description = "조회한 사용자가 소유자에게 보낸 참여 요청(POST /api/map/{mapId}/share) 상태. "
+                + "요청이 없거나, 거절된 지 24시간이 지나 다시 요청할 수 있으면 NONE (#221). 거절 24시간 안이면 DECLINED")
         private MapJoinRequestStatus requestStatus;
 
         @Schema(description = "지도 대표 사진 주소. 없으면 null. 이 목록에는 소유자가 찾기를 켠 지도만 나오므로 사진 주소를 준다 "
                 + "(#221. #209~#221 사이에는 항상 null). 리뷰 사진처럼 로그인 토큰을 붙여 엽니다", nullable = true)
         private String thumbnailUrl;
+
+        @Schema(description = "거절된 참여 요청을 다시 보낼 수 있는 시각 (ISO-8601, 시간대 없는 서버 시각, 소수 초가 붙을 수 있음). "
+                + "requestStatus가 DECLINED(거절 24시간 안)일 때만 값이 있고 = 거절 시각 + 24시간. 그 밖에는 null (#221)",
+                nullable = true, example = "2026-12-31T10:15:30")
+        private LocalDateTime requestRetryAvailableAt;
     }
 
     /**

@@ -10,6 +10,7 @@ import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
@@ -189,7 +190,8 @@ public class MapConverter {
             long markerCount,
             long participantCount,
             boolean joined,
-            MapJoinRequestStatus requestStatus
+            MapJoinRequestStatus requestStatus,
+            LocalDateTime requestRetryAvailableAt
     ) {
         return MapResponseDTO.OwnerMap.builder()
                 .mapId(map.getId())
@@ -207,6 +209,7 @@ public class MapConverter {
                 .requestStatus(requestStatus)
                 // 이 목록에는 소유자가 찾기를 켠 지도만 나오므로 사진 주소를 준다 (#221). #209~#221 사이에는 null이었다.
                 .thumbnailUrl(map.getThumbnailUrl())
+                .requestRetryAvailableAt(requestRetryAvailableAt)
                 .build();
     }
 
