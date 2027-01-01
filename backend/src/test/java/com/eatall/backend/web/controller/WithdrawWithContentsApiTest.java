@@ -143,6 +143,10 @@ class WithdrawWithContentsApiTest {
         Long[] ids = inTx(() -> {
             User writer = saveUser("writer", RoleType.ROLE_USER, null);
             Map map = saveMap("내 지도", writer);
+            // 다른 멤버가 있어야 지도가 남는다(#227: 혼자 쓰던 지도는 KEEP이어도 지워짐 — WithdrawContentsChoiceApiTest)
+            entityManager.persist(MapParticipation.builder()
+                    .map(map).user(saveUser("mate", RoleType.ROLE_USER, null))
+                    .role(MapRole.MEMBER).authority(MapAuthority.READ).build());
             Marker marker = saveMarker(map, writer, "내 마커", "서울 중구 을지로 5", false);
             Review review = saveReview(marker, writer);
             return new Long[]{writer.getId(), marker.getId(), review.getId()};
@@ -231,6 +235,10 @@ class WithdrawWithContentsApiTest {
             Map map = saveMap("링크 지도", owner);
             entityManager.persist(MapParticipation.builder()
                     .map(map).user(kicked).role(MapRole.MEMBER).authority(MapAuthority.READ).build());
+            // 강퇴 뒤에도 남는 멤버. 소유자 혼자 남으면 #227에서 소유자 탈퇴 때 지도가 지워지므로(혼자 쓰던 지도) '지도는 남는다'를 보려고 둔다
+            entityManager.persist(MapParticipation.builder()
+                    .map(map).user(saveUser("stayer", RoleType.ROLE_USER, null))
+                    .role(MapRole.MEMBER).authority(MapAuthority.READ).build());
             return new Long[]{owner.getId(), kicked.getId(), map.getId()};
         });
         Long owner = ids[0];
@@ -307,6 +315,33 @@ class WithdrawWithContentsApiTest {
         assertThat(count("SELECT COUNT(*) FROM report WHERE id = ? AND reporter_id = ?", unrelated, f.other)).isOne();
         // #212 정리 결과는 그대로
         assertThat(count("SELECT COUNT(*) FROM marker WHERE id = ? AND user_id IS NULL", f.leaverMarker)).isOne();
+    }
+
+    @Test
+    @DisplayName("신고 기록(#204)이 있는 회원이 contents=DELETE(#227)로 탈퇴: 성공하고, 탈퇴자가 한 신고는 신고자만 비고, 지워진 리뷰를 가리키던 신고도 남는다")
+    void 신고_기록이_있는_회원_DELETE_탈퇴_성공() throws Exception {
+        Fixture f = fixture();
+        Long byLeaver = reportByApi(f.leaver, "REVIEW", f.otherReview);          // 탈퇴자가 한 리뷰 신고
+        Long onLeaverReview = reportByApi(f.other, "REVIEW", f.leaverReview);    // 탈퇴자 리뷰(DELETE로 지워짐)에 대한 신고
+        Long againstLeaver = reportByApi(f.other, "USER", f.leaver);             // 탈퇴자가 신고당한 기록
+
+        mockMvc.perform(delete(WITHDRAW).param("contents", "DELETE")
+                        .header("Authorization", bearer(f.leaver, "ROLE_USER")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true))
+                .andExpect(jsonPath("$.code").value("OK200"));
+
+        assertThat(count("SELECT COUNT(*) FROM users WHERE id = ?", f.leaver)).isZero();
+        // #227 DELETE 결과: 탈퇴자 리뷰는 지워지고, 남의 리뷰가 있는 마커는 작성자 없이 남는다
+        assertThat(count("SELECT COUNT(*) FROM review WHERE id IN (?, ?)", f.leaverReview, f.reviewOnDeletedMarker)).isZero();
+        assertThat(count("SELECT COUNT(*) FROM review WHERE id = ?", f.otherReview)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM marker WHERE id = ? AND user_id IS NULL", f.leaverMarker)).isOne();
+        // #204 신고 정리: 탈퇴자가 한 신고는 신고자만 비고, 지워진 대상을 가리키는 신고·탈퇴자가 신고당한 기록은 그대로
+        assertThat(count("SELECT COUNT(*) FROM report WHERE id = ? AND reporter_id IS NULL", byLeaver)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM report WHERE id = ? AND reporter_id = ? AND target_id = ? AND status = 'PENDING'",
+                onLeaverReview, f.other, f.leaverReview)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM report WHERE id = ? AND reporter_id = ? AND target_user_id = ?",
+                againstLeaver, f.other, f.leaver)).isOne();
     }
 
     // ---- 완료 기준 2: 탈퇴 뒤 조회 API가 500 없이 작성자 없는 값으로 응답한다 ----

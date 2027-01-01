@@ -69,7 +69,9 @@ class 참여_요청_테스트 {
 
     private final User owner = user(1L, "지도주인");
     private final User requester = user(2L, "먹보");
-    private final Map map = Map.builder().id(MAP_ID).title("성수 맛집").description("설명").default_authority(MapAuthority.READ).build();
+    private final Map map = Map.builder().id(MAP_ID).title("성수 맛집").description("설명").default_authority(MapAuthority.READ)
+            .discoverable(true) // #221: 참여 요청은 찾기를 켠 지도에만 보낼 수 있다
+            .build();
 
     @AfterEach
     void tearDown() {
@@ -202,6 +204,22 @@ class 참여_요청_테스트 {
         givenMapAndOwner();
 
         assertCode(() -> mapService.requestMapShare(MAP_ID), ErrorStatus.CANT_INVITE_SELF);
+        verifyNoInteractions(fcmService);
+    }
+
+    @Test
+    @DisplayName("#221 찾기 허용이 꺼진 지도에 요청하면 MAP_INVITATION400-7이고, 차단·대기 기록을 보기 전에 멈추며 저장·알림이 없다")
+    void 꺼진_지도_요청은_MAP_INVITATION400_7_차단검사보다_먼저() {
+        login(requester);
+        Map hidden = Map.builder().id(MAP_ID).title("성수 맛집").description("설명").default_authority(MapAuthority.READ).build();
+        given(mapRepository.findById(MAP_ID)).willReturn(Optional.of(hidden));
+        given(mapParticipationRepository.findByMapIdAndRole(MAP_ID, MapRole.OWNER)).willReturn(Optional.of(ownerParticipation()));
+        givenNotMember();
+
+        assertCode(() -> mapService.requestMapShare(MAP_ID), ErrorStatus.MAP_JOIN_REQUEST_NOT_DISCOVERABLE);
+        verify(userRepository, never()).isBlocking(anyLong(), anyLong());
+        verify(mapInvitationRepository, never()).findByMapIdAndSenderIdAndReceiverId(anyLong(), anyLong(), anyLong());
+        verify(mapInvitationRepository, never()).save(any());
         verifyNoInteractions(fcmService);
     }
 

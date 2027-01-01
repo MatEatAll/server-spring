@@ -26,6 +26,8 @@ public interface MapInvitationRepository extends JpaRepository<MapInvitation, Lo
     /**
      * 사용자가 받은 초대 중 주어진 상태인 것을 지도·보낸 사람과 함께 받은 시각 최신순으로 조회 (#177)
      * 받는 사람이 이미 참여 중인(OWNER 포함) 지도의 것은 뺀다 → 소유자로서 받은 참여 요청과 이미 멤버라 수락할 수 없는 초대가 빠진다.
+     * 받은 시각은 마지막 변경 시각(updatedAt, 비어 있으면 createdAt) (#223): PENDING 기록의 마지막 변경은 생성 또는
+     * 거절·강퇴 뒤 다시 초대(#181 되살림)뿐이라, 처음 초대는 처음 시각·다시 초대는 다시 초대한 시각이 된다.
      */
     @Query("""
         SELECT mi
@@ -38,7 +40,7 @@ public interface MapInvitationRepository extends JpaRepository<MapInvitation, Lo
               SELECT mp.id FROM MapParticipation mp
               WHERE mp.map = m AND mp.user.id = :userId
           )
-        ORDER BY mi.createdAt DESC, mi.id DESC
+        ORDER BY COALESCE(mi.updatedAt, mi.createdAt) DESC, mi.id DESC
     """)
     List<MapInvitation> findReceivedInvitations(@Param("userId") Long userId,
                                                 @Param("status") InvitationStatus status);

@@ -81,7 +81,16 @@ public class MapService {
             throw new MapParticipationExceptionHandler(ErrorStatus.MAP_NOT_OWNER);
         }
 
-        Map map = mapParticipation.getMap();
+        removeMap(mapParticipation.getMap());
+    }
+
+    /**
+     * 지도 삭제 본체(권한 검사 없음). 지도 삭제 API(deleteMap)와 회원 탈퇴의 '혼자 쓰던 지도' 삭제(#227)가 같이 쓴다.
+     * 참여·초대·마커(지운 마커 포함)·리뷰(사진·태그 행)는 엔티티 cascade, 초대 링크·강퇴 기록은 외래 키 cascade로 함께 지워진다.
+     * 리뷰 사진 파일은 지우지 않는다(기존 지도 삭제와 같은 한계).
+     */
+    public void removeMap(Map map) {
+        Long mapId = map.getId();
         String thumbnailUrl = map.getThumbnailUrl();
 
         mapRepository.delete(map);
@@ -228,6 +237,22 @@ public class MapService {
 
         log.debug("[MapService - updateDescription] 지도(ID: {}) 설명을 '{}'로 변경", mapId, requestDto.getDescription());
         return MapConverter.toUpdateDescriptionDTO(participation.getMap());
+    }
+
+    /**
+     * 지도 찾기 허용 켜기·끄기 (#221). 지도 소유자(OWNER)만, 같은 값으로 다시 불러도 성공. 알림 없음.
+     * 검사 순서: 지도 없음 MAP400-1 → 참여 안 함 MAP_PARTICIPANT400-1 → 소유자 아님 MAP400-3.
+     * 끌 때 이미 들어온 참여 요청(map_invitation)은 건드리지 않는다.
+     */
+    public MapResponseDTO.Discoverable updateDiscoverable(Long mapId, MapRequestDTO.UpdateDiscoverable requestDto) {
+        Long userId = AuthenticationUtil.getAuthenticatedUserId();
+        Map map = validateOwner(mapId, userId).getMap();
+
+        boolean before = map.isDiscoverable();
+        map.updateDiscoverable(requestDto.getDiscoverable());
+
+        log.info("[MapService - updateDiscoverable] 사용자(ID: {})가 지도(ID: {}) 찾기 허용 {} -> {}", userId, mapId, before, map.isDiscoverable());
+        return MapConverter.toDiscoverableDTO(map);
     }
 
     public MapResponseDTO.InviteUsers inviteUsers(MapRequestDTO.Invite requestDto, Long mapId) {
@@ -476,11 +501,36 @@ public class MapService {
         return MapConverter.toRemoveMembersDTO(mapId, mapParticipations);
     }
 
+    /** 지도 소유자 찾기 최대 인원 (#221) */
+    static final int OWNER_SEARCH_LIMIT = 20;
+
+    /** 닉네임 칸 길이(users.nickname length 100). 이보다 긴 검색어에 맞는 사람은 없다 */
+    private static final int NICKNAME_MAX_LENGTH = 100;
+
+    /**
+     * 지도 소유자 찾기 (로그인 없이 가능, #221).
+     * 검색어(앞뒤 공백 제거)가 닉네임에 들어 있고 찾기를 켠 지도를 소유(OWNER)한 사람을
+     * 같은 닉네임 → 그 글자로 시작 → 나머지 순(같은 단계 안은 닉네임 순)으로 최대 20명. 로그인했으면 나는 뺀다.
+     * 빈 값·공백·파라미터 없음·결과 없음은 빈 목록. %, _ 는 보통 글자. 차단 관계로는 거르지 않는다(#204 결정 유지).
+     */
     @Transactional(readOnly = true)
     public MapResponseDTO.SearchOwners searchMapOwners(String nickname){
+        if (nickname == null || nickname.isBlank()) {
+            return new MapResponseDTO.SearchOwners(List.of());
+        }
+        String keyword = nickname.strip();
+        if (keyword.length() > NICKNAME_MAX_LENGTH) {
+            return new MapResponseDTO.SearchOwners(List.of());
+        }
 
-        List<User> users = mapParticipationRepository.findDistinctUsersByNickname(nickname)
-                .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+        String escaped = escapeLike(keyword);
+        List<User> users = userRepository.searchDiscoverableOwners(
+                "%" + escaped + "%",
+                escaped + "%",
+                keyword,
+                findAuthenticatedUserIdOrNull(),
+                MapRole.OWNER,
+                org.springframework.data.domain.PageRequest.of(0, OWNER_SEARCH_LIMIT));
 
         List<MapResponseDTO.SearchOwner> ownerDtos = users.stream()
                 .map(MapConverter::toSearchMapOwnersDTO)
@@ -572,7 +622,8 @@ public class MapService {
         User owner = userRepository.findById(ownerId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
 
-        List<Map> ownedMaps = mapRepository.findMapsByParticipantRoleLatestFirst(ownerId, MapRole.OWNER);
+        // 찾기를 켠 지도만 (#221). 본인 ownerId로 불러도 같다(본인 전체 목록은 GET /api/map)
+        List<Map> ownedMaps = mapRepository.findDiscoverableMapsByOwnerLatestFirst(ownerId, MapRole.OWNER);
         if (ownedMaps.isEmpty()) {
             return MapConverter.toOwnerMapsDTO(owner, List.of());
         }
@@ -595,14 +646,15 @@ public class MapService {
                 .map(mp -> mp.getMap().getId())
                 .collect(Collectors.toSet());
 
-        // 조회자 → 소유자 참여 요청 상태
-        java.util.Map<Long, InvitationStatus> requestStatusByMapId =
+        // 조회자 → 소유자 참여 요청 기록 (상태와 거절 시각을 함께 본다, #221)
+        java.util.Map<Long, MapInvitation> requestByMapId =
                 mapInvitationRepository.findAllBySenderIdAndReceiverIdAndMapIdIn(viewerId, ownerId, mapIds).stream()
                         .collect(Collectors.toMap(
                                 invitation -> invitation.getMap().getId(),
-                                MapInvitation::getStatus,
+                                invitation -> invitation,
                                 (a, b) -> a
                         ));
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
 
         List<MapResponseDTO.OwnerMap> maps = ownedMaps.stream()
                 .map(map -> {
@@ -610,12 +662,26 @@ public class MapService {
                     long markerCount = (stats != null) ? stats.getMarkerCount() : 0L;
                     long participantCount = (stats != null) ? stats.getParticipantCount() : 0L;
 
+                    // 거절 24시간 안: DECLINED + 다시 요청할 수 있는 시각, 지나면(또는 거절 시각 없음) NONE + null (#221).
+                    // 서버가 재요청을 허용하는 판단(reviveJoinRequest)과 같은 함수를 쓴다. DB 값은 그대로 DECLINED
+                    MapInvitation request = requestByMapId.get(map.getId());
+                    MapJoinRequestStatus requestStatus = MapJoinRequestStatus.from(request == null ? null : request.getStatus());
+                    java.time.LocalDateTime retryAvailableAt = null;
+                    if (requestStatus == MapJoinRequestStatus.DECLINED) {
+                        if (isJoinRequestRetryBlocked(request, now)) {
+                            retryAvailableAt = joinRequestRetryAvailableAt(request);
+                        } else {
+                            requestStatus = MapJoinRequestStatus.NONE;
+                        }
+                    }
+
                     return MapConverter.toOwnerMapDTO(
                             map,
                             markerCount,
                             participantCount,
                             joinedMapIds.contains(map.getId()),
-                            MapJoinRequestStatus.from(requestStatusByMapId.get(map.getId()))
+                            requestStatus,
+                            retryAvailableAt
                     );
                 })
                 .toList();
@@ -667,7 +733,7 @@ public class MapService {
     /**
      * 지도 참여 요청 (#166, #198). 보낸 사람=요청자, 받는 사람=지도 소유자.
      * 검사 순서: 지도 없음 MAP400-1 → 소유자 없음 MAP_PARTICIPANT400-1 → 자기 지도 MAP_INVITATION400-4
-     * → 이미 참여 중 MAP_PARTICIPANT400-2 → 소유자가 요청자를 차단 MAP_INVITATION400-6(#204)
+     * → 이미 참여 중 MAP_PARTICIPANT400-2 → 찾기 허용 꺼짐 MAP_INVITATION400-7(#221) → 소유자가 요청자를 차단 MAP_INVITATION400-6(#204)
      * → 대기 중 요청 MAP_INVITATION400-3 → 거절 24시간 안 MAP_INVITATION400-5.
      * 거절(24시간 지남)·수락 뒤 강퇴된 기록은 새 행 대신 PENDING으로 되살린다(유일 제약 유지). 저장·되살림 뒤 소유자에게 알림.
      */
@@ -691,6 +757,13 @@ public class MapService {
         // 이미 참여 중인 지도에는 요청할 수 없다 (#198)
         if (mapParticipationRepository.existsByMapIdAndUserId(mapId, senderId)) {
             throw new MapParticipationExceptionHandler(ErrorStatus.MAP_PARTICIPATION_ALREADY_EXISTS);
+        }
+
+        // 찾기 허용이 꺼진 지도는 새 참여 요청을 받지 않는다 (#221). 지도의 성질이라 누구에게나 같은 답이 나가도록
+        // 차단 검사보다 먼저 본다(꺼진 지도에서 차단당한 사람만 다른 코드를 받지 않게). 이미 들어온 요청은 그대로 둔다
+        if (!map.isDiscoverable()) {
+            log.info("[MapService - requestMapShare] 찾기 허용이 꺼진 지도(ID: {})에 사용자(ID: {})가 참여 요청해 거절", mapId, senderId);
+            throw new MapInvitationExceptionHandler(ErrorStatus.MAP_JOIN_REQUEST_NOT_DISCOVERABLE);
         }
 
         // 지도 소유자가 요청자를 차단했으면 막는다 (#204). 대기·24시간 검사보다 먼저 봐서
@@ -720,6 +793,23 @@ public class MapService {
         log.info("[MapService - getAuthenticatedUser] 로그인한 사용자 ID = {}", userId);
         return userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
+    }
+
+    /** LIKE 패턴에서 %, _, ! 를 보통 글자로 쓰도록 '!'를 앞에 붙인다 (#221, JPQL ESCAPE '!'). 백슬래시는 MySQL 문자열 해석 문제로 쓰지 않는다 */
+    static String escapeLike(String s) {
+        return s.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+    }
+
+    /**
+     * 로그인 없이 쓰는 API에서 조회자 id를 읽는다(#221). 토큰이 없으면 null.
+     * 만료·잘못된 토큰은 이 전에 필터에서 401로 막힌다. config/auth(보호 영역)는 고치지 않으려고 여기서 예외를 null로 바꾼다.
+     */
+    private Long findAuthenticatedUserIdOrNull() {
+        try {
+            return AuthenticationUtil.getAuthenticatedUserId();
+        } catch (UserExceptionHandler e) {
+            return null;
+        }
     }
 
     private Map getMapById(Long mapId) {
@@ -762,6 +852,27 @@ public class MapService {
 
     /** 거절된 참여 요청을 다시 보낼 수 있을 때까지의 시간 (#198) */
     static final java.time.Duration JOIN_REQUEST_RETRY_AFTER = java.time.Duration.ofHours(24);
+
+    /**
+     * 거절된 참여 요청을 다시 보낼 수 있는 시각 = 거절 시각(updatedAt) + 24시간 (#221).
+     * DECLINED가 아니거나 거절 시각이 없으면 null(= 대기 없음).
+     * DECLINED 행은 updateStatus로만 바뀌므로 updatedAt이 DECLINED가 된 시각(소유자 거절 또는 #204 차단)이다.
+     */
+    static java.time.LocalDateTime joinRequestRetryAvailableAt(MapInvitation request) {
+        if (request.getStatus() != InvitationStatus.DECLINED || request.getUpdatedAt() == null) {
+            return null;
+        }
+        return request.getUpdatedAt().plus(JOIN_REQUEST_RETRY_AFTER);
+    }
+
+    /**
+     * 지금(now) 다시 요청하면 24시간 대기에 걸리는지 (#221). 재요청 허용(reviveJoinRequest)과 남의 지도 목록 표시가 함께 쓴다.
+     * 정확히 24시간이 된 순간부터 허용(#198의 updatedAt.isAfter(now - 24h)와 같은 경계).
+     */
+    static boolean isJoinRequestRetryBlocked(MapInvitation request, java.time.LocalDateTime now) {
+        java.time.LocalDateTime availableAt = joinRequestRetryAvailableAt(request);
+        return availableAt != null && now.isBefore(availableAt);
+    }
 
     /**
      * 지도 소유자가 받은 대기 중(PENDING) 참여 요청 목록 (#198)
@@ -819,9 +930,7 @@ public class MapService {
         if (joinRequest.getStatus() == InvitationStatus.PENDING) {
             throw new MapInvitationExceptionHandler(ErrorStatus.MAP_INVITATION_ALREADY_EXISTS);
         }
-        if (joinRequest.getStatus() == InvitationStatus.DECLINED
-                && joinRequest.getUpdatedAt() != null
-                && joinRequest.getUpdatedAt().isAfter(java.time.LocalDateTime.now().minus(JOIN_REQUEST_RETRY_AFTER))) {
+        if (isJoinRequestRetryBlocked(joinRequest, java.time.LocalDateTime.now())) {
             throw new MapInvitationExceptionHandler(ErrorStatus.MAP_JOIN_REQUEST_RETRY_TOO_SOON);
         }
 

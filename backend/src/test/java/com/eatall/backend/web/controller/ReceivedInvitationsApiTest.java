@@ -103,8 +103,9 @@ class ReceivedInvitationsApiTest {
         saveInvitation(mapA, inviterA, other, InvitationStatus.PENDING); // 다른 사람이 받은 초대 → 제외
         entityManager.flush();
 
-        jdbcTemplate.update("UPDATE map_invitation SET created_at = ? WHERE id = ?", "2026-12-26 17:56:03", invitationA.getId());
-        jdbcTemplate.update("UPDATE map_invitation SET created_at = ? WHERE id = ?", "2026-12-25 09:00:00", invitationB.getId());
+        // 처음 만든 초대 행은 created_at = updated_at이다. 받은 시각은 updated_at 기준이라(#223) 두 칸을 함께 옮긴다
+        jdbcTemplate.update("UPDATE map_invitation SET created_at = ?, updated_at = ? WHERE id = ?", "2026-12-26 17:56:03", "2026-12-26 17:56:03", invitationA.getId());
+        jdbcTemplate.update("UPDATE map_invitation SET created_at = ?, updated_at = ? WHERE id = ?", "2026-12-25 09:00:00", "2026-12-25 09:00:00", invitationB.getId());
         entityManager.clear();
 
         // 리포지토리 쿼리 직접 확인

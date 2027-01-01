@@ -10,6 +10,7 @@ import com.eatall.backend.domain.enums.MapAuthority;
 import com.eatall.backend.web.dto.mapdto.MapResponseDTO;
 import com.eatall.backend.web.dto.userdto.UserResponseDTO;
 
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Set;
@@ -177,6 +178,7 @@ public class MapConverter {
                 .createdAt(map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd"))
                 )
                 .thumbnailUrl(map.getThumbnailUrl())
+                .discoverable(map.isDiscoverable())
                 .build();
     }
 
@@ -188,12 +190,14 @@ public class MapConverter {
             long markerCount,
             long participantCount,
             boolean joined,
-            MapJoinRequestStatus requestStatus
+            MapJoinRequestStatus requestStatus,
+            LocalDateTime requestRetryAvailableAt
     ) {
         return MapResponseDTO.OwnerMap.builder()
                 .mapId(map.getId())
                 .title(map.getTitle())
-                .description(map.getDescription())
+                // 남의 지도 목록에서는 설명을 빼 달라는 요청 (#221). 필드는 구버전 앱 호환을 위해 남기고 값만 null
+                .description(null)
                 .markerCount(markerCount)
                 .participantCount(participantCount)
                 .groupCategory(map.getGroup_category())
@@ -203,9 +207,19 @@ public class MapConverter {
                         : map.getCreatedAt().format(DateTimeFormatter.ofPattern("yyyy.MM.dd")))
                 .joined(joined)
                 .requestStatus(requestStatus)
-                // 지도 공개 설정이 생기기 전까지 다른 사람에게 사진 주소를 보여 주지 않는다 (#209).
-                // 필드는 구버전 앱 호환을 위해 남기고 값만 null. 내 지도 목록(toSearchMapDTO)은 그대로 사진 주소를 준다.
-                .thumbnailUrl(null)
+                // 이 목록에는 소유자가 찾기를 켠 지도만 나오므로 사진 주소를 준다 (#221). #209~#221 사이에는 null이었다.
+                .thumbnailUrl(map.getThumbnailUrl())
+                .requestRetryAvailableAt(requestRetryAvailableAt)
+                .build();
+    }
+
+    /**
+     * 지도 찾기 허용 켜기·끄기 응답 DTO (#221)
+     */
+    public static MapResponseDTO.Discoverable toDiscoverableDTO(Map map) {
+        return MapResponseDTO.Discoverable.builder()
+                .mapId(map.getId())
+                .discoverable(map.isDiscoverable())
                 .build();
     }
 
@@ -233,6 +247,7 @@ public class MapConverter {
 
     /**
      * 받은 대기 중 초대 한 건 DTO (#177). 지도·보낸 사람은 JOIN FETCH로 이미 읽혀 있어야 한다.
+     * 받은 시각은 마지막 변경 시각(updatedAt, 다시 초대 반영 #223), 비어 있으면 생성 시각. 목록 정렬 기준과 같다.
      */
     public static MapResponseDTO.ReceivedInvitation toReceivedInvitationDTO(
             MapInvitation invitation,
@@ -251,7 +266,7 @@ public class MapConverter {
                 .inviterId(sender.getId())
                 .inviterNickname(sender.getNickname())
                 .inviterProfileImage(UserConverter.toProfileImageInfo(sender))
-                .invitedAt(invitation.getCreatedAt())
+                .invitedAt(invitation.getUpdatedAt() != null ? invitation.getUpdatedAt() : invitation.getCreatedAt())
                 .build();
     }
 

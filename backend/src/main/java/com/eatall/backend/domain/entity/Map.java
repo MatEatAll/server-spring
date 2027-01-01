@@ -8,6 +8,7 @@ import com.eatall.backend.domain.mapping.MapInvitation;
 import com.eatall.backend.domain.mapping.MapParticipation;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.ColumnDefault;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,14 @@ public class Map extends BaseEntity {
     @Column(name = "thumbnail_url", length = 255)
     private String thumbnailUrl;
 
+    // 다른 사람이 찾을 수 있게 할지 (#221). 켠 지도만 남의 지도 목록·소유자 찾기에 나오고 새 참여 요청을 받는다.
+    // 처음 값은 꺼짐. NOT NULL + DB 기본값 false: ddl-auto: update가 칸을 더할 때 기존 지도는 false로 채워지고,
+    // PR을 되돌려 옛 코드가 이 칸 없이 INSERT해도 지도 만들기가 실패하지 않는다.
+    @Column(name = "discoverable", nullable = false)
+    @ColumnDefault("false")
+    @Builder.Default
+    private boolean discoverable = false;
+
     @OneToMany(mappedBy = "map", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<MapParticipation> participations = new ArrayList<>();
@@ -79,5 +88,9 @@ public class Map extends BaseEntity {
 
     public void updateThumbnailUrl(String thumbnailUrl) {
         this.thumbnailUrl = thumbnailUrl;
+    }
+
+    public void updateDiscoverable(boolean discoverable) {
+        this.discoverable = discoverable;
     }
 }

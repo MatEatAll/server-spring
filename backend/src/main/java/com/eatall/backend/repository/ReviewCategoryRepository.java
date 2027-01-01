@@ -25,4 +25,12 @@ public interface ReviewCategoryRepository extends JpaRepository<ReviewCategory, 
     void deleteByReviewId(@Param("reviewId") Long reviewId);
 
     List<ReviewCategory> findByReviewIdIn(List<Long> reviewIds);
+
+    /**
+     * 회원 탈퇴 contents=DELETE(#227): 그 회원이 쓴 모든 리뷰의 태그 행 삭제. 리뷰 행보다 먼저 지운다.
+     * @return 지운 태그 행 수
+     */
+    @Modifying
+    @Query("DELETE FROM ReviewCategory rc WHERE rc.review.id IN (SELECT r.id FROM Review r WHERE r.user.id = :userId)")
+    int deleteAllOfReviewsByUserId(@Param("userId") Long userId);
 }
