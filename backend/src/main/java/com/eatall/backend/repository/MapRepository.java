@@ -31,6 +31,18 @@ public interface MapRepository extends JpaRepository<Map, Long> {
     """)
     List<Map> findMapsByParticipantRoleLatestFirst(@Param("userId") Long userId, @Param("role") MapRole role);
 
+    // 사용자가 주어진 역할(OWNER)로 참여한 지도 중 찾기를 켠 지도만, 최신 생성 순 (#221, 남의 지도 목록)
+    @Query("""
+        SELECT DISTINCT m
+        FROM MapParticipation mp
+        JOIN mp.map m
+        WHERE mp.user.id = :userId
+          AND mp.role = :role
+          AND m.discoverable = true
+        ORDER BY m.createdAt DESC, m.id DESC
+    """)
+    List<Map> findDiscoverableMapsByOwnerLatestFirst(@Param("userId") Long userId, @Param("role") MapRole role);
+
     // 지도 행을 잠그고 읽는다 (#201). 초대 링크 만들기(지도당 쓸 수 있는 링크 하나)와 링크 참여(같은 사람 중복 참여 방지)를 차례로 처리한다
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Map m WHERE m.id = :mapId")

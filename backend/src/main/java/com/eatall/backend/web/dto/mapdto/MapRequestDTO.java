@@ -100,4 +100,18 @@ public class MapRequestDTO {
     public static class RemoveMembers{
         private List<Long> userIds;
     }
+
+    /**
+     * 지도 찾기 허용 켜기·끄기 요청 DTO (#221)
+     */
+    @Getter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    @Schema(name = "MapRequestDTO_UpdateDiscoverable", description = "지도 찾기 허용 켜기·끄기 요청")
+    public static class UpdateDiscoverable {
+        @Schema(description = "true면 다른 사람이 찾을 수 있게(남의 지도 목록·소유자 찾기에 나오고 참여 요청을 받음), false면 끔", example = "true")
+        @NotNull(message = "찾기 허용 여부는 필수입니다.")
+        private Boolean discoverable;
+    }
 }

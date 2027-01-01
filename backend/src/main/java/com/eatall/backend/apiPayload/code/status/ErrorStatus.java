@@ -108,6 +108,8 @@ public enum ErrorStatus implements BaseErrorCode {
     // 받는 사람이 보내는 사람을 차단함 (#204): 초대받을 사람이 소유자를 차단, 지도 소유자가 요청자를 차단, 수락하는 사람이 상대를 차단.
     // 차단 사실을 직접 말하지 않는 문구. HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
     MAP_INVITATION_BLOCKED(HttpStatus.FORBIDDEN, "MAP_INVITATION400-6", "초대하거나 참여를 요청할 수 없는 사용자입니다."),
+    // 찾기 허용이 꺼진 지도에 참여 요청 (#221). 이미 들어온 요청은 그대로 둔다. HTTP 상태는 실제로는 200으로 나간다
+    MAP_JOIN_REQUEST_NOT_DISCOVERABLE(HttpStatus.FORBIDDEN, "MAP_INVITATION400-7", "참여 요청을 받지 않는 지도입니다."),
 
     //지도 초대 링크 관련 (#201). HTTP 상태는 다른 오류처럼 실제로는 200으로 나간다
     MAP_INVITE_LINK_NOT_EXISTS(HttpStatus.NOT_FOUND, "MAP_INVITE_LINK400-1", "존재하지 않는 초대 링크입니다."),

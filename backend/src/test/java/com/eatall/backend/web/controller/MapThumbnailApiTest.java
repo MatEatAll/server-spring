@@ -257,7 +257,7 @@ class MapThumbnailApiTest {
     // ---- 완료 기준 6: 소유자 지도 목록에도 thumbnailUrl ----
 
     @Test
-    @DisplayName("소유자 지도 목록은 thumbnailUrl 키가 있고 값이 null이다(#209, 사진 있어도 null). 내 지도 목록은 사진 없는 지도만 null이다")
+    @DisplayName("소유자 지도 목록은 thumbnailUrl 키가 있고, 찾기를 켠 지도는 사진 주소·사진 없는 지도는 null이다(#221, #209의 null 해제). 내 지도 목록도 사진 없는 지도만 null이다")
     void 소유자_지도_목록에도_thumbnailUrl_키가_있다() throws Exception {
         User owner = saveUser("owner");
         User viewer = saveUser("viewer");
@@ -267,8 +267,8 @@ class MapThumbnailApiTest {
 
         mockMvc.perform(get(MAP_API + "/owners/" + owner.getId() + "/maps").header("Authorization", bearer(viewer)))
                 .andExpect(status().isOk())
-                // #209: 공개 설정 전까지 다른 사람에게는 사진 주소를 주지 않는다
-                .andExpect(jsonPath(item(withPhoto) + ".thumbnailUrl", contains((Object) null)))
+                // #221: 찾기를 켠 지도만 이 목록에 나오므로 사진 주소를 준다(#209에서는 null)
+                .andExpect(jsonPath(item(withPhoto) + ".thumbnailUrl", contains(url)))
                 .andExpect(jsonPath(item(withoutPhoto) + ".thumbnailUrl", contains((Object) null)))
                 .andExpect(jsonPath("$.result.maps[0]", hasKey("thumbnailUrl")))
                 .andExpect(jsonPath("$.result.maps[1]", hasKey("thumbnailUrl")))
@@ -286,15 +286,21 @@ class MapThumbnailApiTest {
                 .andExpect(jsonPath(item(withPhoto) + ".nickname", contains(owner.getNickname())));
     }
 
-    // ---- #209: 남의 지도 목록은 공개 설정 전까지 thumbnailUrl null (키 유지), 본인 목록은 그대로 ----
+    // ---- #209 → #221: 남의 지도 목록은 찾기를 켠 지도만 나오고 그 지도의 사진 주소를 준다. 꺼진 지도는 목록·사진 주소 모두 없음 ----
 
     @Test
-    @DisplayName("#209 사진이 있어도 소유자 지도 목록(GET /api/map/owners/{ownerId}/maps)의 thumbnailUrl은 키가 있고 null이다 (다른 사람·본인 조회 모두)")
-    void 소유자_지도_목록은_사진이_있어도_thumbnailUrl이_null이다() throws Exception {
+    @DisplayName("#209→#221 소유자 지도 목록(GET /api/map/owners/{ownerId}/maps)은 찾기를 켠 지도의 사진 주소를 주고, 꺼진 지도는 사진이 있어도 목록에 없다 (다른 사람·본인 조회 모두)")
+    void 소유자_지도_목록은_켠_지도만_사진_주소를_준다() throws Exception {
         User owner = saveUser("owner");
         User viewer = saveUser("viewer");
         Map withPhoto = saveMap("사진 지도", owner);
-        upload(owner, withPhoto, image("a.jpg", new byte[]{1, 2, 3}));
+        String url = upload(owner, withPhoto, image("a.jpg", new byte[]{1, 2, 3}));
+        Map hidden = saveMap("꺼진 사진 지도", owner);
+        String hiddenUrl = upload(owner, hidden, image("b.jpg", new byte[]{4, 5, 6}));
+        mapRepository.findById(hidden.getId()).ifPresent(m -> {
+            m.updateDiscoverable(false);
+            mapRepository.save(m);
+        });
 
         for (User who : List.of(viewer, owner)) {
             String body = mockMvc.perform(get(MAP_API + "/owners/" + owner.getId() + "/maps")
@@ -302,14 +308,14 @@ class MapThumbnailApiTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.isSuccess").value(true))
                     .andExpect(jsonPath("$.result.maps[0]", hasKey("thumbnailUrl")))
-                    .andExpect(jsonPath(item(withPhoto) + ".thumbnailUrl", contains((Object) null)))
+                    .andExpect(jsonPath(item(withPhoto) + ".thumbnailUrl", contains(url)))
                     // 기존 필드 유지
                     .andExpect(jsonPath(item(withPhoto) + ".title", contains("사진 지도")))
                     .andExpect(jsonPath(item(withPhoto) + ".joined", contains(who == owner)))
                     .andExpect(jsonPath(item(withPhoto) + ".requestStatus", contains("NONE")))
                     .andReturn().getResponse().getContentAsString();
-            // JSON 본문에 "thumbnailUrl":null 로 실제로 나간다 (전역 직렬화가 null을 빼지 않음)
-            assertThat(body).contains("\"thumbnailUrl\":null").doesNotContain("/map_");
+            // 꺼진 지도는 목록에 없으므로 그 사진 주소도 나가지 않는다
+            assertThat(body).contains(url).doesNotContain(hiddenUrl).doesNotContain("꺼진 사진 지도");
         }
     }
 
@@ -429,6 +435,7 @@ class MapThumbnailApiTest {
                 .title(title)
                 .description("설명")
                 .default_authority(MapAuthority.READ)
+                .discoverable(true) // #221: 남의 지도 목록에는 찾기를 켠 지도만 나온다
                 .build();
         map.getParticipations().add(MapParticipation.builder()
                 .map(map).user(owner).role(MapRole.OWNER).authority(MapAuthority.ALL).build());

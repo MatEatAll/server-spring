@@ -68,6 +68,22 @@ public class MapController {
     }
 
     @Operation(
+            summary = "지도 찾기 허용 켜기·끄기",
+            description = "다른 사람이 이 지도를 찾을 수 있게 할지 정합니다 (#221). 본문 {\"discoverable\": true|false}. "
+                    + "켠 지도만 남의 지도 목록(GET /api/map/owners/{ownerId}/maps)과 지도 소유자 찾기(GET /api/map/search)에 나오고 새 참여 요청을 받습니다. "
+                    + "처음 값은 꺼짐(새 지도·기존 지도 모두). 끄더라도 이미 들어온 참여 요청은 그대로 남아 수락·거절·취소할 수 있습니다. "
+                    + "지도 소유자(OWNER)만 할 수 있고(ALL·EDIT 권한 멤버도 불가) 같은 값으로 다시 보내도 성공합니다. 알림 없음. "
+                    + "검사 순서: 비로그인 USER400-4(HTTP 401) → 지도 없음 MAP400-1 → 참여 안 함 MAP_PARTICIPANT400-1 → 소유자 아님 MAP400-3. "
+                    + "discoverable 값이 없으면 VALIDATION400-1. 실패는 USER400-4 외에는 HTTP 200 + isSuccess false. 응답 result: mapId, discoverable(바꾼 뒤 값)."
+    )
+    @PatchMapping("/{mapId}/discoverable")
+    public ApiResponse<MapResponseDTO.Discoverable> updateDiscoverable(
+            @PathVariable Long mapId,
+            @Valid @RequestBody MapRequestDTO.UpdateDiscoverable requestDto) {
+        return ApiResponse.onSuccess(mapService.updateDiscoverable(mapId, requestDto));
+    }
+
+    @Operation(
             summary = "지도 대표 사진 올리기·바꾸기",
             description = "지도 대표 사진 1장을 올리거나 바꿉니다 (#197). multipart/form-data 파트 image(파일 1개). "
                     + "지도 소유자(OWNER)만 할 수 있습니다(ALL·EDIT 권한 멤버도 불가). "
@@ -173,21 +189,26 @@ public class MapController {
 
     @Operation(
             summary = "지도 소유자 검색",
-            description = "닉네임으로 지도 소유자를 검색합니다."
+            description = "닉네임으로 지도 소유자를 검색합니다(로그인 없이 가능). "
+                    + "찾기를 켠 지도(discoverable true)를 소유한 사람만 나옵니다(멤버로만 참여한 사람·꺼진 지도만 가진 사람은 안 나옴, #221). "
+                    + "닉네임 일부만 맞아도 찾습니다(앞뒤 공백 무시, %·_ 는 보통 글자). 순서: 같은 닉네임 → 그 글자로 시작하는 닉네임 → 나머지, 같은 단계 안은 닉네임 순. 최대 20명. "
+                    + "로그인해서 부르면 나 자신은 빠집니다. nickname이 없거나 빈 값·공백뿐이면 빈 목록입니다. 결과가 없어도 빈 목록(오류 아님). 차단 관계로는 거르지 않습니다."
     )
     @GetMapping("/search")
     public ApiResponse<MapResponseDTO.SearchOwners> searchMapOwner(
-            @RequestParam String nickname){
+            @RequestParam(required = false) String nickname){
         return ApiResponse.onSuccess(mapService.searchMapOwners(nickname));
     }
 
     @Operation(
             summary = "특정 소유자의 지도 목록 조회",
-            description = "ownerId 사용자가 소유(OWNER)한 지도 목록을 최신 생성 순으로 조회합니다. 로그인한 사용자만 호출할 수 있습니다(비로그인 USER400-4). "
+            description = "ownerId 사용자가 소유(OWNER)하고 찾기를 켠(discoverable true) 지도 목록을 최신 생성 순으로 조회합니다 (#221). "
+                    + "꺼진 지도는 나오지 않습니다(본인 ownerId로 조회해도 같음, 본인 전체 목록은 GET /api/map). 로그인한 사용자만 호출할 수 있습니다(비로그인 USER400-4). "
                     + "각 지도에 조회자의 참여 여부(joined)와 조회자가 보낸 참여 요청 상태(requestStatus: NONE/PENDING/ACCEPTED/DECLINED)를 함께 돌려줍니다. "
-                    + "없는 사용자는 USER400-1, 소유한 지도가 없으면 빈 목록입니다. "
-                    + "thumbnailUrl은 지도 공개 설정이 생기기 전까지 사진이 있어도 항상 null입니다(필드는 유지, 본인 ownerId로 조회해도 null). "
-                    + "지도 사진 주소는 내 지도 목록(GET /api/map)에서만 받습니다 (#197, #209)."
+                    + "거절된 지 24시간 안이면 requestStatus DECLINED와 다시 요청할 수 있는 시각 requestRetryAvailableAt(거절 시각 + 24시간, 시간대 없는 서버 시각), "
+                    + "24시간이 지나면 requestStatus NONE(다시 요청 가능)과 requestRetryAvailableAt null입니다. 그 밖의 상태는 requestRetryAvailableAt null (#221). "
+                    + "없는 사용자는 USER400-1, 켠 지도가 없으면 빈 목록입니다. "
+                    + "description은 항상 null입니다(필드 유지). thumbnailUrl은 지도 사진 주소(없으면 null)입니다 (#221. #209~#221 사이에는 항상 null)."
     )
     @GetMapping("/owners/{ownerId}/maps")
     public ApiResponse<MapResponseDTO.OwnerMaps> searchOwnerMaps(
@@ -212,7 +233,8 @@ public class MapController {
                     + "각 지도의 nickname·profileImage는 지도 소유자 정보입니다(내가 만든 지도면 내 정보, host로 구분). "
                     + "소유자가 없는 지도(탈퇴 등)는 nickname '존재하지 않는 회원입니다', profileImage null. "
                     + "thumbnailUrl은 지도 대표 사진 주소이고 없으면 null입니다 (#197). "
-                    + "내가 차단한 사람이 소유자인 지도는 nickname '차단한 사용자', profileImage null입니다 (#204)."
+                    + "내가 차단한 사람이 소유자인 지도는 nickname '차단한 사용자', profileImage null입니다 (#204). "
+                    + "discoverable은 지도 찾기 허용 값입니다(처음 false, 소유자가 PATCH /api/map/{mapId}/discoverable로 바꿈, #221)."
     )
     @GetMapping
     public ApiResponse<MapResponseDTO.SearchMaps> searchMapList(){
@@ -222,7 +244,9 @@ public class MapController {
     @Operation(
             summary = "지도 참여 요청",
             description = "지도 소유자에게 이 지도에 참여하고 싶다고 요청합니다(소유자에게 MAP_JOIN_REQUEST 알림). "
-                    + "자기 지도 MAP_INVITATION400-4, 이미 참여 중 MAP_PARTICIPANT400-2, 대기 중 요청 있음 MAP_INVITATION400-3, "
+                    + "자기 지도 MAP_INVITATION400-4, 이미 참여 중 MAP_PARTICIPANT400-2, "
+                    + "찾기 허용이 꺼진 지도 MAP_INVITATION400-7(#221, 차단·대기 검사보다 먼저. 이미 들어온 요청은 그대로), "
+                    + "대기 중 요청 있음 MAP_INVITATION400-3, "
                     + "지도 소유자가 나를 차단함 MAP_INVITATION400-6(#204, 대기·24시간 검사보다 먼저), "
                     + "거절된 지 24시간 안 MAP_INVITATION400-5. 거절 24시간 뒤·강퇴 뒤에는 같은 요청 번호로 다시 요청됩니다."
     )

@@ -483,6 +483,7 @@ class UserBlockApiTest {
                 .title(title)
                 .description("설명")
                 .default_authority(MapAuthority.READ)
+                .discoverable(true) // #221: 참여 요청은 찾기를 켠 지도에만 보낼 수 있다
                 .build();
         map.getParticipations().add(MapParticipation.builder()
                 .map(map).user(owner).role(MapRole.OWNER).authority(MapAuthority.ALL).build());
