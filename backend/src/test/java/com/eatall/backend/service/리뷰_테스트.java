@@ -54,6 +54,8 @@ class 리뷰_테스트 {
     @Mock
     private ReviewPictureRepository reviewPictureRepository;
     @Mock
+    private ReviewAnswerRepository reviewAnswerRepository;
+    @Mock
     private UserRepository userRepository;
     @Mock
     private FileService fileService;

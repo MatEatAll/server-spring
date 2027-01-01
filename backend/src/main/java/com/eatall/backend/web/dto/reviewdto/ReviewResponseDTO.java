@@ -42,6 +42,9 @@ public class ReviewResponseDTO {
 
         @Schema(description = "생성 시간")
         private LocalDateTime createdAt;
+
+        @Schema(description = "선택형 평가 답 (#229). 없으면 []. 순서는 질문 목록 순(EAT_WAY → … → AMOUNT), 목록에서 빠진 옛 질문은 뒤에 이름 순")
+        private List<Answer> answers;
     }
 
     @Getter
@@ -89,6 +92,10 @@ public class ReviewResponseDTO {
 
         @Schema(description = "작성자 프로필 사진 (지도 멤버 응답의 profileImage와 같은 형태). 탈퇴한 작성자면 null")
         private UserResponseDTO.ProfileImageInfo profileImage;
+
+        @Schema(description = "선택형 평가 답 (#229). 없으면 []. TASTE·SERVICE는 리뷰 작성자 본인이 볼 때만 들어간다. "
+                + "순서는 질문 목록 순(EAT_WAY → … → AMOUNT), 목록에서 빠진 옛 질문·답도 그대로 뒤에 이름 순")
+        private List<Answer> answers;
     }
 
     @Getter
@@ -109,5 +116,19 @@ public class ReviewResponseDTO {
 
         @Schema(description = "리뷰 목록")
         private List<Info> reviews;
+    }
+
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(name = "ReviewResponseDTO_Answer", description = "선택형 평가 답 (#229). 앱이 모르는 질문·답은 건너뛰고 보여 주세요")
+    public static class Answer {
+
+        @Schema(description = "질문", example = "PARKING")
+        private String question;
+
+        @Schema(description = "답", example = "YES")
+        private String answer;
     }
 }

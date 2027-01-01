@@ -8,6 +8,7 @@ import com.eatall.backend.repository.MapParticipationRepository;
 import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.MarkerRepository;
 import com.eatall.backend.repository.ReportRepository;
+import com.eatall.backend.repository.ReviewAnswerRepository;
 import com.eatall.backend.repository.ReviewCategoryRepository;
 import com.eatall.backend.repository.ReviewPictureRepository;
 import com.eatall.backend.repository.ReviewRepository;
@@ -35,7 +36,7 @@ import java.util.List;
  *
  * #227 탈퇴 2단계(cleanUp): detachContents 전에
  * - 혼자 쓰던 지도(참여 행이 그 회원 하나뿐, 역할 무관)를 KEEP·DELETE 모두 지운다(MapService.removeMap 재사용).
- * - contents=DELETE면 그 회원의 리뷰(사진·태그 행 포함, 지운 마커 위 포함)를 지우고 사진 파일은 커밋 뒤 지운다.
+ * - contents=DELETE면 그 회원의 리뷰(사진·태그·답(#229) 행 포함, 지운 마커 위 포함)를 지우고 사진 파일은 커밋 뒤 지운다.
  *   그 뒤 리뷰가 하나도 남지 않은 그 회원의 마커(지운 마커 포함)를 지운다. 리뷰가 남은 마커는 detachContents가 작성자만 비운다.
  */
 @Slf4j
@@ -56,6 +57,7 @@ public class UserWithdrawalCleaner {
     private final ObjectProvider<MapService> mapServiceProvider;
     private final ReviewPictureRepository reviewPictureRepository;
     private final ReviewCategoryRepository reviewCategoryRepository;
+    private final ReviewAnswerRepository reviewAnswerRepository;
     private final FileService fileService;
 
     /**
@@ -74,11 +76,13 @@ public class UserWithdrawalCleaner {
         if (contents == WithdrawContents.DELETE) {
             int pictures = reviewPictureRepository.deleteAllOfReviewsByUserId(userId);
             int tags = reviewCategoryRepository.deleteAllOfReviewsByUserId(userId);
+            // 선택형 답 행(#229)도 리뷰 행보다 먼저 지운다(대량 DELETE라 엔티티 cascade가 안 먹는다)
+            int answers = reviewAnswerRepository.deleteAllOfReviewsByUserId(userId);
             int reviews = reviewRepository.deleteAllByUserId(userId);
             int markers = markerRepository.deleteAllByUserIdWithoutReviews(userId);
             deleteReviewPictureFilesAfterCommit(userId, pictureUrls);
-            log.info("[UserWithdrawalCleaner - cleanUp] userId: {}, contents=DELETE, 지운 리뷰 {}(사진 행 {}, 태그 행 {}), 지운 마커 {}",
-                    userId, reviews, pictures, tags, markers);
+            log.info("[UserWithdrawalCleaner - cleanUp] userId: {}, contents=DELETE, 지운 리뷰 {}(사진 행 {}, 태그 행 {}, 답 행 {}), 지운 마커 {}",
+                    userId, reviews, pictures, tags, answers, markers);
         }
 
         detachContents(userId);

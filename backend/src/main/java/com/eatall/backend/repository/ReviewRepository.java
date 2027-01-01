@@ -67,7 +67,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     /**
      * 회원 탈퇴 contents=DELETE(#227): 그 회원이 쓴 리뷰 행 삭제(지운 마커 위 리뷰 포함).
-     * 사진·태그 행은 먼저 지워 둔다(ReviewPictureRepository·ReviewCategoryRepository.deleteAllOfReviewsByUserId).
+     * 사진·태그·답 행은 먼저 지워 둔다(ReviewPictureRepository·ReviewCategoryRepository·ReviewAnswerRepository.deleteAllOfReviewsByUserId).
      * @return 지운 리뷰 수
      */
     @Modifying
