@@ -64,4 +64,19 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Modifying
     @Query("UPDATE Review r SET r.user = null WHERE r.user.id = :userId")
     int clearUserByUserId(@Param("userId") Long userId);
+
+    /**
+     * 회원 탈퇴 contents=DELETE(#227): 그 회원이 쓴 리뷰 행 삭제(지운 마커 위 리뷰 포함).
+     * 사진·태그 행은 먼저 지워 둔다(ReviewPictureRepository·ReviewCategoryRepository.deleteAllOfReviewsByUserId).
+     * @return 지운 리뷰 수
+     */
+    @Modifying
+    @Query("DELETE FROM Review r WHERE r.user.id = :userId")
+    int deleteAllByUserId(@Param("userId") Long userId);
+
+    /**
+     * 내 글 개수(#227 GET /api/user/me/content-counts): 내가 쓴 리뷰 전부(지운 마커 위 리뷰 포함)
+     */
+    @Query("SELECT COUNT(r) FROM Review r WHERE r.user.id = :userId")
+    long countAllByUserId(@Param("userId") Long userId);
 }

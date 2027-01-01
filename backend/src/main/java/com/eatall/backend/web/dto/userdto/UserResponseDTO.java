@@ -80,6 +80,25 @@ public class UserResponseDTO {
         private Boolean isNotificationEnabled;
     }
 
+    /*
+     * 내 글 개수 DTO (GET /api/user/me/content-counts, #227). 탈퇴 화면 안내용: 탈퇴 때 영향을 받는 수.
+     * */
+    @Getter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Schema(name = "UserResponseDTO_ContentCounts")
+    public static class ContentCounts {
+        @Schema(description = "내가 쓴 리뷰 수. 지운 마커 위 리뷰까지 모두 셉니다(GET /api/reviews/my 길이와 같음).", example = "12")
+        private long reviewCount;
+
+        @Schema(description = "내가 등록한 마커 수. 지운(복구 대기) 마커까지 모두 셉니다. 그래서 GET /api/markers/my 길이(지우지 않은 마커만)와 다를 수 있습니다.", example = "5")
+        private long markerCount;
+
+        @Schema(description = "나 혼자 참여한 지도 수(그 지도의 멤버가 나 하나뿐, 소유자·멤버 역할 무관). 탈퇴하면 남기기·지우기 선택과 관계없이 지워집니다.", example = "1")
+        private long soloMapCount;
+    }
+
     @Getter
     @Builder
     @NoArgsConstructor

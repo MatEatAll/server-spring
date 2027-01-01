@@ -13,6 +13,7 @@ import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.ImageType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.enums.SocialType;
+import com.eatall.backend.domain.enums.WithdrawContents;
 import com.eatall.backend.repository.UserRepository;
 import com.eatall.backend.web.dto.socialdto.response.KakaoUserInfoDTO;
 import com.eatall.backend.web.dto.socialdto.response.NaverUserInfoDTO;
@@ -297,8 +298,30 @@ public class UserService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public UserResponseDTO.ContentCounts getMyContentCounts(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS);
+        }
+        return userWithdrawalCleaner.countContents(userId);
+    }
+
+    /** 선택 값 없는 탈퇴 = KEEP (1단계 동작) */
     @Transactional
     public void withdraw(Long userId) {
+        withdraw(userId, WithdrawContents.KEEP);
+    }
+
+    /**
+     * 탈퇴 (#227). contents는 요청 쿼리 값 그대로: 없음·빈 값이면 KEEP, KEEP·DELETE 밖이면 아무것도 하지 않고 USER400-6.
+     */
+    @Transactional
+    public void withdraw(Long userId, String contents) {
+        withdraw(userId, WithdrawContents.parse(contents));
+    }
+
+    @Transactional
+    public void withdraw(Long userId, WithdrawContents contents) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new UserExceptionHandler(ErrorStatus.USER_NOT_EXISTS));
 
@@ -307,8 +330,9 @@ public class UserService {
         // 카카오·네이버 등 외부 주소는 거기서 걸러져 아무 파일도 지우지 않는다.
         String profileImage = user.getProfileImage();
 
-        // 리뷰·마커는 작성자 없이 남기고, 문의 채팅은 지운다(#212). users 삭제 전에 해야 외래 키에 걸리지 않는다.
-        userWithdrawalCleaner.detachContents(userId);
+        // 혼자 쓰던 지도 삭제, contents=DELETE면 내 리뷰·빈 마커 삭제(#227), 남은 리뷰·마커는 작성자 없이 남기고 문의 채팅은 지운다(#212).
+        // users 삭제 전에 해야 외래 키에 걸리지 않는다.
+        userWithdrawalCleaner.cleanUp(userId, contents);
 
         // Redis 리프레시 토큰 삭제
         String redisKey = RedisKeyPrefix.REFRESH_TOKEN.with(userId.toString());

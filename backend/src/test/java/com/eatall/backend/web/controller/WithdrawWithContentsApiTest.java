@@ -138,6 +138,10 @@ class WithdrawWithContentsApiTest {
         Long[] ids = inTx(() -> {
             User writer = saveUser("writer", RoleType.ROLE_USER, null);
             Map map = saveMap("내 지도", writer);
+            // 다른 멤버가 있어야 지도가 남는다(#227: 혼자 쓰던 지도는 KEEP이어도 지워짐 — WithdrawContentsChoiceApiTest)
+            entityManager.persist(MapParticipation.builder()
+                    .map(map).user(saveUser("mate", RoleType.ROLE_USER, null))
+                    .role(MapRole.MEMBER).authority(MapAuthority.READ).build());
             Marker marker = saveMarker(map, writer, "내 마커", "서울 중구 을지로 5", false);
             Review review = saveReview(marker, writer);
             return new Long[]{writer.getId(), marker.getId(), review.getId()};
@@ -226,6 +230,10 @@ class WithdrawWithContentsApiTest {
             Map map = saveMap("링크 지도", owner);
             entityManager.persist(MapParticipation.builder()
                     .map(map).user(kicked).role(MapRole.MEMBER).authority(MapAuthority.READ).build());
+            // 강퇴 뒤에도 남는 멤버. 소유자 혼자 남으면 #227에서 소유자 탈퇴 때 지도가 지워지므로(혼자 쓰던 지도) '지도는 남는다'를 보려고 둔다
+            entityManager.persist(MapParticipation.builder()
+                    .map(map).user(saveUser("stayer", RoleType.ROLE_USER, null))
+                    .role(MapRole.MEMBER).authority(MapAuthority.READ).build());
             return new Long[]{owner.getId(), kicked.getId(), map.getId()};
         });
         Long owner = ids[0];

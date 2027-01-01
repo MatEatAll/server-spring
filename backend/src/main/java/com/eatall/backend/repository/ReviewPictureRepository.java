@@ -26,4 +26,18 @@ public interface ReviewPictureRepository extends JpaRepository<ReviewPicture, Lo
     void deleteByReviewId(@Param("reviewId") Long reviewId);
 
     List<ReviewPicture> findByReviewIdIn(List<Long> reviewIds);
+
+    /**
+     * 회원 탈퇴 contents=DELETE(#227): 그 회원이 쓴 모든 리뷰(지운 마커 위 포함)의 사진 주소. 파일은 커밋 뒤 지운다.
+     */
+    @Query("SELECT rp.picture FROM ReviewPicture rp WHERE rp.review.user.id = :userId")
+    List<String> findPictureUrlsByReviewUserId(@Param("userId") Long userId);
+
+    /**
+     * 회원 탈퇴 contents=DELETE(#227): 그 회원이 쓴 모든 리뷰의 사진 행 삭제. 리뷰 행보다 먼저 지운다.
+     * @return 지운 사진 행 수
+     */
+    @Modifying
+    @Query("DELETE FROM ReviewPicture rp WHERE rp.review.id IN (SELECT r.id FROM Review r WHERE r.user.id = :userId)")
+    int deleteAllOfReviewsByUserId(@Param("userId") Long userId);
 }
