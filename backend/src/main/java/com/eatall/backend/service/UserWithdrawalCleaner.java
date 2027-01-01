@@ -7,6 +7,7 @@ import com.eatall.backend.repository.ChatRoomRepository;
 import com.eatall.backend.repository.MapParticipationRepository;
 import com.eatall.backend.repository.MapRepository;
 import com.eatall.backend.repository.MarkerRepository;
+import com.eatall.backend.repository.ReportRepository;
 import com.eatall.backend.repository.ReviewCategoryRepository;
 import com.eatall.backend.repository.ReviewPictureRepository;
 import com.eatall.backend.repository.ReviewRepository;
@@ -28,6 +29,7 @@ import java.util.List;
  * - 리뷰·마커(지운 마커 포함): 지우지 않고 작성자만 비운다 → 다른 멤버에게 "존재하지 않는 회원입니다"로 보인다.
  * - 문의 채팅: 그 회원이 고객인 방의 읽음 표시·메시지·방을 지우고, 다른 방에 남긴 읽음 표시도 지운다.
  *   다른 방에 보낸 메시지(관리자 계정의 답장)는 남기고 보낸 사람만 비운다.
+ * - 신고(#204): 그 회원이 한 신고는 남기고 신고자만 비운다.
  * 지도 참여·초대·받은 알림은 User 쪽 cascade로 users 행과 함께 지워진다(UserService.withdraw).
  * 엔티티 칸·제약은 바꾸지 않는다(리뷰·마커 작성자 칸은 원래 null 허용 매핑).
  *
@@ -47,6 +49,7 @@ public class UserWithdrawalCleaner {
     private final ChatMessageRepository chatMessageRepository;
     private final ChatRoomRepository chatRoomRepository;
     private final UserBlockRepository userBlockRepository;
+    private final ReportRepository reportRepository;
     private final MapParticipationRepository mapParticipationRepository;
     private final MapRepository mapRepository;
     // MapService → FcmService → UserService → 이 클래스로 순환하므로 지도 삭제 때 꺼내 쓴다
@@ -57,7 +60,7 @@ public class UserWithdrawalCleaner {
 
     /**
      * 탈퇴 정리 전체(#227). 탈퇴 트랜잭션 안에서만 부른다.
-     * 순서: 혼자 지도 삭제(+flush) → (DELETE면) 내 리뷰·사진·태그 삭제, 리뷰 없는 내 마커 삭제 → detachContents(남은 것 작성자 비우기·채팅·차단)
+     * 순서: 혼자 지도 삭제(+flush) → (DELETE면) 내 리뷰·사진·태그 삭제, 리뷰 없는 내 마커 삭제 → detachContents(남은 것 작성자 비우기·채팅·차단·신고자 비우기)
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cleanUp(Long userId, WithdrawContents contents) {
@@ -163,6 +166,11 @@ public class UserWithdrawalCleaner {
         // 사용자 차단(#204): 그 회원이 차단한 행·차단당한 행을 지운다(외래 키 ON DELETE CASCADE와 이중 대비)
         int blocks = userBlockRepository.deleteAllInvolvingUser(userId);
         log.info("[UserWithdrawalCleaner - detachContents] userId: {}, 지운 차단 행 {}", userId, blocks);
+
+        // 신고(#204): 그 회원이 한 신고는 지우지 않고 신고자만 비운다(운영 기록 보존, 외래 키 ON DELETE SET NULL과 이중 대비).
+        // 그 회원이 신고당한 기록은 외래 키가 없어 그대로 남는다
+        int reports = reportRepository.clearReporterByUserId(userId);
+        log.info("[UserWithdrawalCleaner - detachContents] userId: {}, 신고자 비운 신고 {}", userId, reports);
 
         Result result = new Result(reviews, markers, rooms, roomMessages, readStatuses, detachedMessages);
         log.info("[UserWithdrawalCleaner - detachContents] userId: {}, 작성자 비운 리뷰 {}, 마커 {}, "

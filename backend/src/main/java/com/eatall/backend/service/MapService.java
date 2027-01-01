@@ -139,6 +139,35 @@ public class MapService {
         return MapConverter.toThumbnailDTO(map);
     }
 
+    /** 관리자 신고 처리(#204 지도 REMOVE)로 가린 지도의 제목 */
+    public static final String MODERATED_MAP_TITLE = "운영 정책에 따라 가려진 지도";
+
+    /**
+     * 관리자 신고 처리(#204, 안 M1 지도 REMOVE): 지도를 지우지 않고 가린다.
+     * 제목은 MODERATED_MAP_TITLE, 설명은 빈 값, 대표 사진은 비우고 파일은 커밋 뒤 지운다. 멤버·마커·리뷰는 그대로.
+     * 권한 검사 없음(관리자 확인은 부르는 쪽 AdminReportService). 소유자는 나중에 제목을 다시 바꿀 수 있다.
+     */
+    public void hideMapByModerator(Map map) {
+        map.setTitle(MODERATED_MAP_TITLE);
+        map.setDescription("");
+        clearThumbnailByModerator(map);
+        log.info("[MapService - hideMapByModerator] 지도(ID: {})를 신고 처리로 가림", map.getId());
+    }
+
+    /**
+     * 관리자 신고 처리(#204 지도 REMOVE_PICTURES): 대표 사진만 비우고 파일은 커밋 뒤 지운다(deleteThumbnail과 같은 방식).
+     * @return 지운 사진이 있었으면 true
+     */
+    public boolean clearThumbnailByModerator(Map map) {
+        String oldUrl = map.getThumbnailUrl();
+        if (oldUrl == null) {
+            return false;
+        }
+        map.updateThumbnailUrl(null);
+        deleteThumbnailFilesAfterTransaction(map.getId(), oldUrl, null);
+        return true;
+    }
+
     /**
      * 커밋되면 onCommit 파일을, 롤백되면 onRollback 파일을 지운다(리뷰 수정 #135와 같은 방식).
      * 트랜잭션 동기화가 없으면(단위 테스트 등) 바로 onCommit 파일을 지운다.

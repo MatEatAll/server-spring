@@ -29,6 +29,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -326,12 +327,20 @@ public class ReviewService {
             throw new ReviewExceptionHandler(ErrorStatus.REVIEW_NOT_FOUND);
         }
 
-        // 실제 파일 삭제
-        List<ReviewPicture> pictures = review.getPictures();
-        for (ReviewPicture pic : pictures) {
-            String filename = extractFilenameFromUrl(pic.getPicture());
-            fileService.deleteFile(filename);
-        }
+        deleteReviewWithFiles(review);
+        log.info("[ReviewService - deleteReview] - 리뷰 삭제 완료: ID {}", reviewId);
+    }
+
+    /**
+     * 리뷰 삭제 본체(권한 검사 없음). 작성자 삭제(deleteReview)와 관리자 신고 처리(#204 REMOVE)가 같이 쓴다.
+     * 태그·사진 행은 orphanRemoval로 함께 지우고, 사진 파일은 DB 커밋 뒤에 지운다(롤백되면 남김).
+     * #204 전에는 파일을 DB 삭제 전에 바로 지워, 삭제가 롤백되면 리뷰는 남고 사진 파일만 사라질 수 있었다.
+     */
+    @Transactional
+    public void deleteReviewWithFiles(Review review) {
+        List<String> pictureUrls = review.getPictures().stream()
+                .map(ReviewPicture::getPicture)
+                .toList();
 
         // 자식 엔티티 (ReviewPictures, ReviewCategories) 정리 (orphanRemoval = true)
         review.clearPictures();
@@ -339,7 +348,76 @@ public class ReviewService {
 
         // 부모 삭제 (Review)
         reviewRepository.delete(review);
-        log.info("[ReviewService - deleteReview] - 리뷰 삭제 완료: ID {}", reviewId);
+
+        deletePictureFilesAfterCommit(pictureUrls);
+    }
+
+    /**
+     * 관리자 신고 처리(#204 REMOVE_PICTURES): 리뷰 글은 두고 사진만 내린다. 반환값은 지운 사진 수.
+     * pictureUrls가 null·빈 목록이면 그 리뷰 사진 전부, 아니면 파일명(마지막 '/' 뒤)이 같은 사진만 지운다(리뷰 수정 #135와 같은 비교).
+     * 이 리뷰 사진이 아닌 주소는 무시한다. 남긴 사진은 같은 행을 유지하고, 지운 사진 파일은 커밋 뒤 지운다.
+     */
+    @Transactional
+    public int removePicturesByModerator(Review review, List<String> pictureUrls) {
+        boolean all = pictureUrls == null || pictureUrls.isEmpty();
+        Set<String> targets = new HashSet<>();
+        if (!all) {
+            for (String url : pictureUrls) {
+                if (url != null && !url.isBlank()) {
+                    targets.add(extractFilenameFromUrl(url.strip()));
+                }
+            }
+        }
+
+        List<ReviewPicture> kept = new ArrayList<>();
+        List<String> removedUrls = new ArrayList<>();
+        for (ReviewPicture pic : review.getPictures()) {
+            String filename = pic.getPicture() == null ? null : extractFilenameFromUrl(pic.getPicture());
+            if (all || (filename != null && targets.contains(filename))) {
+                removedUrls.add(pic.getPicture());
+            } else {
+                kept.add(pic);
+            }
+        }
+        if (removedUrls.isEmpty()) {
+            return 0;
+        }
+
+        // 남길 사진은 같은 인스턴스를 다시 붙여 행을 유지하고, 빠진 사진만 orphanRemoval로 지운다
+        review.clearPictures();
+        for (ReviewPicture pic : kept) {
+            review.addPicture(pic);
+        }
+        deletePictureFilesAfterCommit(removedUrls);
+        log.info("[ReviewService - removePicturesByModerator] - 리뷰 ID {} 사진 {} 개 내림, {} 개 남김",
+                review.getId(), removedUrls.size(), kept.size());
+        return removedUrls.size();
+    }
+
+    /**
+     * 리뷰 사진 파일들을 DB 커밋 뒤에 지운다(롤백되면 남김). 트랜잭션 동기화가 없으면(단위 테스트 등) 바로 지운다.
+     * 주소 또는 파일명을 받으며 파일명(마지막 '/' 뒤)으로 리뷰 사진 폴더에서 지운다. 관리자 마커 내리기(#204)도 쓴다.
+     */
+    public void deletePictureFilesAfterCommit(Collection<String> pictureUrls) {
+        List<String> filenames = pictureUrls.stream()
+                .filter(url -> url != null && !url.isBlank())
+                .map(this::extractFilenameFromUrl)
+                .toList();
+        if (filenames.isEmpty()) {
+            return;
+        }
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            deleteFiles(filenames);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_COMMITTED) {
+                    deleteFiles(filenames);
+                }
+            }
+        });
     }
 
     // 헬퍼 메서드 //

@@ -12,6 +12,7 @@ import com.eatall.backend.service.chat.publisher.ChatMessagePublisher;
 import com.eatall.backend.web.dto.chatdto.ChatMessageRequest;
 import com.eatall.backend.web.dto.chatdto.ChatMessageResponse;
 import com.eatall.backend.web.dto.chatdto.ChatRoomResponse;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -55,6 +56,12 @@ class 채팅_테스트 {
 
     @Mock
     private ChatMessagePublisher chatMessagePublisher;
+
+    /** setAuthentication으로 넣은 인증이 같은 스레드의 다음 테스트로 새지 않게 지운다 */
+    @AfterEach
+    void clearAuthentication() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     @DisplayName("현재 사용자의 문의 채팅방을 생성한다")

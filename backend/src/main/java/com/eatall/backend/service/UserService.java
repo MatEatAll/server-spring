@@ -343,7 +343,7 @@ public class UserService {
 
         // 트랜잭션이 성공적으로 커밋된 후에 물리 파일 삭제 수행 (롤백되면 지우지 않음)
         if (profileImage != null) {
-            deleteProfileImageAfterCommit(userId, profileImage);
+            deleteProfileImageAfterCommit(userId, profileImage, "회원 탈퇴");
         }
 
         log.info("회원 탈퇴 처리 완료 (DB 삭제) - userId: {}", userId);
@@ -353,26 +353,44 @@ public class UserService {
      * 커밋 뒤 프로필 사진 파일을 지운다. 트랜잭션 동기화가 없으면(단위 테스트 등) 바로 지운다
      * (MapService.deleteThumbnailFilesAfterTransaction과 같은 방식).
      */
-    private void deleteProfileImageAfterCommit(Long userId, String profileImage) {
+    private void deleteProfileImageAfterCommit(Long userId, String profileImage, String reason) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            deleteWithdrawnProfileImage(userId, profileImage);
+            deleteProfileImageFile(userId, profileImage, reason);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                deleteWithdrawnProfileImage(userId, profileImage);
+                deleteProfileImageFile(userId, profileImage, reason);
             }
         });
     }
 
-    private void deleteWithdrawnProfileImage(Long userId, String profileImage) {
+    private void deleteProfileImageFile(Long userId, String profileImage, String reason) {
         try {
             if (fileService.deleteProfileImage(profileImage)) {
-                log.info("회원 탈퇴 후 프로필 이미지 물리 삭제 완료 - userId: {}, file: {}", userId, profileImage);
+                log.info("{} 후 프로필 이미지 물리 삭제 완료 - userId: {}, file: {}", reason, userId, profileImage);
             }
         } catch (Exception e) {
-            log.warn("회원 탈퇴 후 프로필 이미지 물리 삭제 실패 - userId: {}, error: {}", userId, e.getMessage());
+            log.warn("{} 후 프로필 이미지 물리 삭제 실패 - userId: {}, error: {}", reason, userId, e.getMessage());
         }
+    }
+
+    /**
+     * 관리자 신고 처리(#204 사용자 REMOVE_PICTURES): 프로필 사진을 기본 그림(CAT)으로 되돌린다. 닉네임은 그대로.
+     * 올린 사진 주소는 비우고, 이 서버가 저장한 파일이면 커밋 뒤 지운다(카카오·네이버 주소는 FileService가 걸러 안 지움).
+     * 권한 검사 없음(관리자 확인은 부르는 쪽 AdminReportService).
+     * @return 올린 사진 주소가 있었으면 true
+     */
+    @Transactional
+    public boolean resetProfileImageByModerator(User user) {
+        String oldImage = user.getProfileImage();
+        user.updateProfileImage(null, ImageType.CAT);
+        if (oldImage == null) {
+            return false;
+        }
+        deleteProfileImageAfterCommit(user.getId(), oldImage, "신고 처리");
+        log.info("신고 처리로 프로필 사진을 기본 그림으로 변경 - userId: {}", user.getId());
+        return true;
     }
 }
