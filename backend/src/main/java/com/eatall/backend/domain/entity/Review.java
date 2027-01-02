@@ -1,6 +1,7 @@
 package com.eatall.backend.domain.entity;
 
 import com.eatall.backend.domain.common.BaseEntity;
+import com.eatall.backend.domain.mapping.ReviewAnswer;
 import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import jakarta.persistence.*;
@@ -48,6 +49,11 @@ public class Review extends BaseEntity {
     @Builder.Default
     private List<ReviewCategory> categories = new ArrayList<>();
 
+    // ReviewAnswer 연동 (#229). review 표의 칸이 아니라 review_answer 쪽 목록이다
+    @OneToMany(mappedBy = "review", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<ReviewAnswer> answers = new ArrayList<>();
+
     // 양방향 편의 메서드
     public void addPicture(ReviewPicture picture) {
         this.pictures.add(picture);
@@ -67,6 +73,16 @@ public class Review extends BaseEntity {
             cat.setReview(null);
         }
         this.categories.clear();
+    }
+
+    public void addAnswer(ReviewAnswer answer) {
+        this.answers.add(answer);
+        answer.setReview(this);
+    }
+
+    // orphanRemoval=true이므로 목록에서 빼면 행이 지워진다
+    public void removeAnswer(ReviewAnswer answer) {
+        this.answers.remove(answer);
     }
 
     // 내용/선호 업데이트 (변경감지 대상)

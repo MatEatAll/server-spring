@@ -152,6 +152,12 @@ public enum ErrorStatus implements BaseErrorCode {
     REVIEW_NOT_FOUND(HttpStatus.NOT_FOUND, "REVIEW400-1", "해당하는 리뷰를 찾을 수 없습니다."),
     REVIEW_IMAGE_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "REVIEW400-2", "리뷰 사진은 최대 10장까지 등록할 수 있습니다."),
     REVIEW_CREATE_FORBIDDEN(HttpStatus.FORBIDDEN, "REVIEW403-1", "일반 사용자만 리뷰를 생성할 수 있습니다."),
+    // 리뷰 선택형 답(answers, #229). 하나라도 걸리면 리뷰 전체를 저장·수정하지 않는다
+    REVIEW_ANSWER_QUESTION_INVALID(HttpStatus.BAD_REQUEST, "REVIEW400-3", "알 수 없는 평가 질문입니다."),
+    REVIEW_ANSWER_VALUE_INVALID(HttpStatus.BAD_REQUEST, "REVIEW400-4", "평가 질문에 맞지 않는 답입니다."),
+    REVIEW_ANSWER_DUPLICATED(HttpStatus.BAD_REQUEST, "REVIEW400-5", "같은 평가 질문에 답이 두 번 들어 있습니다."),
+    // 글·답(EAT_WAY·SEAT 제외)·사진이 모두 없는 리뷰(#229). 구버전 앱이 수정에서 받던 코드(VALIDATION400-2)를 그대로 쓴다
+    REVIEW_CONTENT_REQUIRED(HttpStatus.BAD_REQUEST, "VALIDATION400-2", "리뷰 내용을 쓰거나 평가나 사진을 하나 이상 넣어 주세요."),
 
     //채팅 관련
     CHAT_ROOM_NOT_FOUND(HttpStatus.NOT_FOUND, "CHAT404-1", "채팅방을 찾을 수 없습니다."),

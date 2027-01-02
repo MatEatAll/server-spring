@@ -148,16 +148,27 @@ class ReviewUpdateApiTest {
                 .containsExactly("new1.jpg", "new2.png");
     }
 
+    // #229 전에는 컨트롤러 검증(@NotBlank)이 빈 content를 VALIDATION400-2로 막았다.
+    // #229부터 답·사진이 있으면 글 없이 저장하므로 판정은 수정 뒤 상태를 아는 서비스가 한다(실제 거절·통과는 ReviewAnswersApiTest).
     @Test
-    @DisplayName("multipart 요청의 review.content가 비어 있으면 VALIDATION400-2이고 서비스를 부르지 않는다")
-    void multipart_내용이_비면_검증_오류() throws Exception {
+    @DisplayName("multipart 요청의 review.content가 비어 있어도 컨트롤러에서 막지 않고 새 사진과 함께 서비스로 넘긴다 (#229)")
+    @SuppressWarnings("unchecked")
+    void multipart_내용이_비어도_서비스로_넘긴다() throws Exception {
+        given(reviewService.updateReview(eq(1L), any(ReviewRequestDTO.Update.class), anyList()))
+                .willReturn(info(List.of("/api/reviews/images/uuid-1.jpg")));
+
         mockMvc.perform(multipartPut("{\"content\":\"\",\"imageUrls\":[]}",
                                 new MockMultipartFile("images", "new1.jpg", "image/jpeg", new byte[]{1}))
                         .header("Authorization", "Bearer " + userToken()))
-                .andExpect(jsonPath("$.isSuccess").value(false))
-                .andExpect(jsonPath("$.code").value("VALIDATION400-2"));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSuccess").value(true));
 
-        verifyNoInteractions(reviewService);
+        ArgumentCaptor<ReviewRequestDTO.Update> requestCaptor = ArgumentCaptor.forClass(ReviewRequestDTO.Update.class);
+        ArgumentCaptor<List<MultipartFile>> filesCaptor = ArgumentCaptor.forClass(List.class);
+        verify(reviewService, times(1)).updateReview(eq(1L), requestCaptor.capture(), filesCaptor.capture());
+        assertThat(requestCaptor.getValue().getContent()).isEmpty();
+        assertThat(requestCaptor.getValue().getAnswers()).isNull();
+        assertThat(filesCaptor.getValue()).hasSize(1);
     }
 
     @Test

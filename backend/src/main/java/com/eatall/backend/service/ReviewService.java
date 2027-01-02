@@ -12,6 +12,7 @@ import com.eatall.backend.domain.entity.User;
 import com.eatall.backend.domain.enums.NotificationType;
 import com.eatall.backend.domain.enums.RoleType;
 import com.eatall.backend.domain.mapping.MapParticipation;
+import com.eatall.backend.domain.mapping.ReviewAnswer;
 import com.eatall.backend.domain.mapping.ReviewCategory;
 import com.eatall.backend.domain.mapping.ReviewPicture;
 import com.eatall.backend.repository.*;
@@ -31,6 +32,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +51,7 @@ public class ReviewService {
     private final ReviewRepository reviewRepository;
     private final ReviewCategoryRepository reviewCategoryRepository;
     private final ReviewPictureRepository reviewPictureRepository;
+    private final ReviewAnswerRepository reviewAnswerRepository;
     private final UserRepository userRepository;
     private final FileService fileService;
     private final FcmService fcmService;
@@ -71,14 +74,30 @@ public class ReviewService {
         // 리뷰 작성 권한: 지도 권한 EDIT·ALL (READ는 MAP400-2, #190)
         mapValidator.validateMapWriteAuthority(markerResult.getParticipation());
 
-        // 리뷰 엔티티 생성 및 저장
+        // 선택형 답 검사 (#229): 권한 검사 뒤, DB 쓰기 전. 하나라도 걸리면 리뷰 전체를 저장하지 않는다
+        List<ReviewAnswerRules.Pair> answers = validateAnswers(request.getAnswers(), java.util.Map.of(), null, currentUser.getId());
+
+        // 글·답(EAT_WAY·SEAT 제외)·사진이 모두 없으면 거절 (#229, VALIDATION400-2)
+        long pictureCount = request.getImageUrls() == null ? 0
+                : request.getImageUrls().stream().filter(url -> url != null && !url.isBlank()).count();
+        validateNotEmpty(request.getContent(), answers.stream().map(ReviewAnswerRules.Pair::question).toList(), pictureCount);
+
+        // 리뷰 엔티티 생성 및 저장. content 없음은 "", liked·disliked 없음은 false (#229, 칸은 NOT NULL 그대로)
         Review review = Review.builder()
                 .marker(marker)
                 .user(currentUser)
-                .content(request.getContent())
-                .liked(request.getLiked())
-                .disliked(request.getDisliked())
+                .content(contentOrEmpty(request.getContent()))
+                .liked(Boolean.TRUE.equals(request.getLiked()))
+                .disliked(Boolean.TRUE.equals(request.getDisliked()))
                 .build();
+
+        // 답 → ReviewAnswer 생성 후 연동 (cascade로 리뷰와 같은 트랜잭션에 저장)
+        for (ReviewAnswerRules.Pair answer : answers) {
+            review.addAnswer(ReviewAnswer.builder()
+                    .question(answer.question())
+                    .answer(answer.answer())
+                    .build());
+        }
 
         // 이미지 URL → ReviewPicture 생성 후 연동 (cascade로 함께 저장)
         if (request.getImageUrls() != null && !request.getImageUrls().isEmpty()) {
@@ -118,7 +137,7 @@ public class ReviewService {
         );
 
         // pictures는 savedReview.getPictures() 에 이미 들어있음
-        return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedReview.getPictures());
+        return ReviewConverter.toCreateDTO(savedReview, savedCategories, savedReview.getPictures(), savedReview.getAnswers());
     }
 
     // 리뷰 상세 조회
@@ -137,11 +156,12 @@ public class ReviewService {
         // 2. 관련 데이터 조회
         List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(reviewId);
         List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(reviewId);
+        List<ReviewAnswer> answers = reviewAnswerRepository.findByReviewId(reviewId);
 
-        log.debug("[ReviewService - getReview] - 리뷰 조회 완료: 카테고리 {} 개, 사진 {} 개",
-                categories.size(), pictures.size());
+        log.debug("[ReviewService - getReview] - 리뷰 조회 완료: 카테고리 {} 개, 사진 {} 개, 답 {} 개",
+                categories.size(), pictures.size(), answers.size());
 
-        return ReviewConverter.toInfoDTO(review, categories, pictures);
+        return ReviewConverter.toInfoDTO(review, categories, pictures, answers, currentUser.getId());
     }
 
     // 마커별 리뷰 목록 조회
@@ -168,7 +188,7 @@ public class ReviewService {
             reviews = visible;
         }
         // 3. 각 리뷰의 카테고리와 사진 조회
-        List<ReviewResponseDTO.Info> reviewInfos = convertReviewsToInfoDTOs(reviews);
+        List<ReviewResponseDTO.Info> reviewInfos = convertReviewsToInfoDTOs(reviews, currentUser.getId());
 
         log.info("[ReviewService - getReviewsByMarker] - 마커별 리뷰 조회 완료: {} 개", reviewInfos.size());
         return ReviewConverter.toMarkerReviewsDTO(markerId, marker.getName(), totalReviews, reviewInfos);
@@ -180,7 +200,7 @@ public class ReviewService {
         // 1. 내 리뷰 목록 조회
         List<Review> reviews = reviewRepository.findByUserIdOrderByCreatedAtDesc(currentUser.getId());
         // 2. 각 리뷰의 카테고리와 사진 조회
-        List<ReviewResponseDTO.Info> reviewInfos = convertReviewsToInfoDTOs(reviews);
+        List<ReviewResponseDTO.Info> reviewInfos = convertReviewsToInfoDTOs(reviews, currentUser.getId());
 
         log.info("[ReviewService - getMyReviews] - 내 리뷰 조회 완료: {} 개", reviewInfos.size());
         return reviewInfos;
@@ -247,6 +267,25 @@ public class ReviewService {
             throw new ReviewExceptionHandler(ErrorStatus.REVIEW_IMAGE_LIMIT_EXCEEDED);
         }
 
+        // 3-1) 선택형 답 검사 (#229). answers 없음·null = 저장된 답 유지(검사 안 함), [] = 모두 삭제, 배열 = 교체.
+        // 목록에서 빠진 질문·답도 이 리뷰에 지금 저장된 (질문, 답)과 같으면 허용한다
+        java.util.Map<String, ReviewAnswer> storedAnswers = new LinkedHashMap<>();
+        for (ReviewAnswer stored : original.getAnswers()) {
+            storedAnswers.put(stored.getQuestion(), stored);
+        }
+        List<ReviewAnswerRules.Pair> requestedAnswers = null;
+        if (request.getAnswers() != null) {
+            java.util.Map<String, String> storedPairs = new LinkedHashMap<>();
+            storedAnswers.forEach((question, stored) -> storedPairs.put(question, stored.getAnswer()));
+            requestedAnswers = validateAnswers(request.getAnswers(), storedPairs, reviewId, currentUser.getId());
+        }
+
+        // 3-2) 수정 뒤 상태로 글·답·사진이 모두 없으면 거절 (#229, VALIDATION400-2). 새 파일 저장 전에 검사한다
+        List<String> questionsAfter = requestedAnswers == null
+                ? List.copyOf(storedAnswers.keySet())
+                : requestedAnswers.stream().map(ReviewAnswerRules.Pair::question).toList();
+        validateNotEmpty(request.getContent(), questionsAfter, keptPictures.size() + filesToSave.size());
+
         // 4) 새 파일 저장 (하나라도 실패하면 이번에 저장한 파일을 지우고 다시 던진다)
         List<String> savedUrls = saveNewImages(filesToSave);
         boolean txSync = TransactionSynchronizationManager.isSynchronizationActive();
@@ -268,8 +307,9 @@ public class ReviewService {
         // 5) DB 변경
         ReviewResponseDTO.Info response;
         try {
-            // 본문/선호 플래그 수정 (변경 감지)
-            original.update(request.getContent(), request.getLiked(), request.getDisliked());
+            // 본문/선호 플래그 수정 (변경 감지). 수정은 전체 교체: content 없음은 "", liked·disliked 없음은 false (#229)
+            original.update(contentOrEmpty(request.getContent()),
+                    Boolean.TRUE.equals(request.getLiked()), Boolean.TRUE.equals(request.getDisliked()));
 
             // 이미지 재구성: 남길 기존 사진 엔티티는 같은 인스턴스를 다시 붙여 행을 유지하고(orphanRemoval 대상 아님),
             // 빠진 사진만 orphanRemoval로 삭제, 새 사진은 뒤에 추가한다.
@@ -296,7 +336,14 @@ public class ReviewService {
                 newCategories = reviewCategoryRepository.saveAll(categories);
             }
 
-            response = ReviewConverter.toInfoDTO(original, newCategories, original.getPictures());
+            // 답 재구성 (#229): 질문 기준 비교. 같은 질문은 같은 행의 답만 바꾸고, 빠진 질문은 orphanRemoval로 지우고, 새 질문은 더한다.
+            // 같은 질문에 '새 행 INSERT + 옛 행 DELETE'가 생기지 않아 (review_id, question) 유일 제약에 걸리지 않는다
+            if (requestedAnswers != null) {
+                applyAnswers(original, storedAnswers, requestedAnswers);
+            }
+
+            response = ReviewConverter.toInfoDTO(original, newCategories, original.getPictures(),
+                    original.getAnswers(), currentUser.getId());
         } catch (RuntimeException e) {
             if (!txSync) {
                 // 트랜잭션 동기화가 없으면(단위 테스트 등) 여기서 바로 새 파일을 지운다
@@ -342,7 +389,7 @@ public class ReviewService {
                 .map(ReviewPicture::getPicture)
                 .toList();
 
-        // 자식 엔티티 (ReviewPictures, ReviewCategories) 정리 (orphanRemoval = true)
+        // 자식 엔티티 (ReviewPictures, ReviewCategories) 정리 (orphanRemoval = true). 답(ReviewAnswer)은 리뷰 삭제 cascade로 함께 지워진다(#229)
         review.clearPictures();
         review.clearCategories();
 
@@ -454,7 +501,7 @@ public class ReviewService {
     }
 
     // Repository에 접근하기 때문에 Converter의 경계를 위반한다고 판단함. 따라서 헬퍼 메서드로 뺌
-    private List<ReviewResponseDTO.Info> convertReviewsToInfoDTOs(List<Review> reviews) {
+    private List<ReviewResponseDTO.Info> convertReviewsToInfoDTOs(List<Review> reviews, Long viewerId) {
         List<Long> reviewIds = reviews.stream()
                 .map(Review::getId)
                 .toList();
@@ -464,6 +511,10 @@ public class ReviewService {
 
         List<ReviewPicture> pictures =
                 reviewPictureRepository.findByReviewIdIn(reviewIds);
+
+        // 선택형 답 (#229): 목록 전체를 한 번에 읽는다
+        List<ReviewAnswer> answers = reviewIds.isEmpty() ? List.of()
+                : reviewAnswerRepository.findByReviewIdIn(reviewIds);
 // 3. reviewId 기준으로 그룹핑 (핵심)
         Map<Long, List<ReviewCategory>> categoryMap =
                 categories.stream()
@@ -472,6 +523,10 @@ public class ReviewService {
         Map<Long, List<ReviewPicture>> pictureMap =
                 pictures.stream()
                         .collect(Collectors.groupingBy(p -> p.getReview().getId()));
+
+        Map<Long, List<ReviewAnswer>> answerMap =
+                answers.stream()
+                        .collect(Collectors.groupingBy(a -> a.getReview().getId()));
 
         // 4. DTO 변환
         return reviews.stream()
@@ -485,7 +540,9 @@ public class ReviewService {
                     return ReviewConverter.toInfoDTO(
                             review,
                             reviewCategories,
-                            reviewPictures
+                            reviewPictures,
+                            answerMap.getOrDefault(review.getId(), List.of()),
+                            viewerId
                     );
                 })
                 .toList();
@@ -493,7 +550,7 @@ public class ReviewService {
 //                .map(review -> {
 //                    List<ReviewCategory> categories = reviewCategoryRepository.findByReviewId(review.getId());
 //                    List<ReviewPicture> pictures = reviewPictureRepository.findByReviewIdOrderById(review.getId());
-//                    return ReviewConverter.toInfoDTO(review, categories, pictures);
+//                    return ReviewConverter.toInfoDTO(review, categories, pictures, answers, viewerId);
 //                })
 //                .collect(Collectors.toList());
     }
@@ -539,6 +596,53 @@ public class ReviewService {
     private void deleteFiles(List<String> filenames) {
         for (String filename : filenames) {
             fileService.deleteFile(filename);
+        }
+    }
+
+    /**
+     * 글·답·사진이 모두 없으면 VALIDATION400-2 (#229). 등록은 요청 기준, 수정은 수정 뒤 상태 기준으로 부른다.
+     * 답은 EAT_WAY·SEAT만 있으면 없는 것으로 본다. 공백뿐인 글은 글 없음.
+     */
+    private void validateNotEmpty(String content, List<String> questionsAfter, long pictureCount) {
+        if (!ReviewAnswerRules.hasContent(content) && !ReviewAnswerRules.hasCountedAnswer(questionsAfter) && pictureCount == 0) {
+            throw new ReviewExceptionHandler(ErrorStatus.REVIEW_CONTENT_REQUIRED);
+        }
+    }
+
+    // 답 검사. 거절되면 코드와 리뷰·사용자 id만 WARN으로 남긴다(요청 값은 남기지 않음)
+    private List<ReviewAnswerRules.Pair> validateAnswers(List<ReviewRequestDTO.AnswerItem> items, java.util.Map<String, String> stored,
+                                                         Long reviewId, Long userId) {
+        try {
+            return ReviewAnswerRules.validate(items, stored);
+        } catch (ReviewExceptionHandler e) {
+            log.warn("[ReviewService - validateAnswers] - 리뷰 답 거절: 코드 {}, 리뷰 ID {}, 사용자 ID {}, 답 {} 개",
+                    e.getErrorReasonHttpStatus().getCode(), reviewId, userId, items == null ? 0 : items.size());
+            throw e;
+        }
+    }
+
+    private static String contentOrEmpty(String content) {
+        return content == null ? "" : content;
+    }
+
+    // 질문 기준 비교로 답 행을 고친다(수정 R1, #229)
+    private void applyAnswers(Review review, java.util.Map<String, ReviewAnswer> stored, List<ReviewAnswerRules.Pair> requested) {
+        Set<String> requestedQuestions = requested.stream().map(ReviewAnswerRules.Pair::question).collect(Collectors.toSet());
+        for (ReviewAnswer old : stored.values()) {
+            if (!requestedQuestions.contains(old.getQuestion())) {
+                review.removeAnswer(old);
+            }
+        }
+        for (ReviewAnswerRules.Pair pair : requested) {
+            ReviewAnswer existing = stored.get(pair.question());
+            if (existing != null) {
+                existing.changeAnswer(pair.answer());
+            } else {
+                review.addAnswer(ReviewAnswer.builder()
+                        .question(pair.question())
+                        .answer(pair.answer())
+                        .build());
+            }
         }
     }
 

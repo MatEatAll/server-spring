@@ -9,6 +9,7 @@ import com.eatall.backend.web.dto.reviewdto.ReviewRequestDTO;
 import com.eatall.backend.web.dto.reviewdto.ReviewResponseDTO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.Getter;
@@ -54,18 +55,28 @@ public class ReviewController {
 
     @Getter
     @Setter
+    @Schema(description = "리뷰 등록 review 파트(JSON). 모르는 키가 있으면 HTTP 400")
     public static class CreateReviewWithFiles {
         private Long markerId;
+        @Schema(description = "리뷰 내용. 답(EAT_WAY·SEAT 제외)이나 사진이 있으면 없어도 된다(없으면 \"\" 저장). "
+                + "글·답·사진이 모두 없으면 VALIDATION400-2 (#229)")
         private String content;
+        @Schema(description = "좋아요 여부. 없으면 false")
         private Boolean liked;
+        @Schema(description = "싫어요 여부. 없으면 false")
         private Boolean disliked;
         private List<String> tags;  // String으로 받아서 ReviewTag로 변환
+        @Schema(description = "선택형 평가 답 (#229). 답하지 않은 질문은 보내지 않는다. 한 리뷰에 같은 질문은 하나. "
+                + "모르는 질문 REVIEW400-3, 질문에 맞지 않는 답 REVIEW400-4, 같은 질문 두 번 REVIEW400-5(리뷰 전체를 저장하지 않음)")
+        private List<ReviewRequestDTO.AnswerItem> answers;
     }
 
     @Operation(summary = "리뷰 생성 (이미지 업로드 포함)", description = "특정 마커에 대한 새로운 리뷰를 이미지와 함께 생성합니다. "
             + "업로드 한도: 사진 한 장 최대 10MB, 요청 전체(review 파트 + 사진 합계) 최대 110MB. "
             + "넘으면 HTTP 413 + FILE400-9(JSON). "
-            + "마커가 있는 지도의 권한이 EDIT·ALL인 멤버만 작성할 수 있고, READ 멤버는 MAP400-2를 받습니다.")
+            + "마커가 있는 지도의 권한이 EDIT·ALL인 멤버만 작성할 수 있고, READ 멤버는 MAP400-2를 받습니다. "
+            + "선택형 평가 답 answers를 함께 저장합니다(#229). 답(EAT_WAY·SEAT만 있는 경우 제외)이나 사진이 있으면 content 없이 저장되고, "
+            + "글·답·사진이 모두 없으면 VALIDATION400-2입니다.")
     @PostMapping
     public ApiResponse<ReviewResponseDTO.Create> createReviewWithFiles(
             @Parameter(description = "리뷰 데이터 (JSON)")
@@ -91,6 +102,7 @@ public class ReviewController {
                 .disliked(reviewData.getDisliked())
                 .tags(convertStringToTags(reviewData.getTags()))
                 .imageUrls(imageUrls)
+                .answers(reviewData.getAnswers())
                 .build();
 
         ReviewResponseDTO.Create response = reviewService.createReview(request);
@@ -136,7 +148,9 @@ public class ReviewController {
         return ApiResponse.onSuccess(response);
     }
 
-    @Operation(summary = "리뷰 수정", description = "내가 작성한 리뷰를 수정합니다.")
+    @Operation(summary = "리뷰 수정", description = "내가 작성한 리뷰를 수정합니다. 전체 교체 방식입니다(liked·disliked 없음은 false, content 없음은 \"\"). "
+            + "answers(#229): 없음·null이면 저장된 답 그대로, []이면 모두 삭제, 배열이면 그 내용으로 교체. "
+            + "수정 뒤 글·답(EAT_WAY·SEAT만 있는 경우 제외)·사진이 모두 없으면 VALIDATION400-2입니다.")
     @PutMapping("/{reviewId}")
     public ApiResponse<ReviewResponseDTO.Info> updateReview(
             @Parameter(description = "리뷰 ID", example = "1")
@@ -159,7 +173,8 @@ public class ReviewController {
                     + "imageUrls에는 수정 뒤에도 남길 기존 사진 주소를 넣습니다(이 리뷰의 사진이 아닌 주소는 무시). "
                     + "'images' 파트는 새 사진 파일 0~n개입니다. 남길 사진 + 새 사진은 최대 10장이며, "
                     + "넘으면 REVIEW400-2. 파일 형식·크기 오류는 FILE400-4/5/6. "
-                    + "업로드 한도: 사진 한 장 최대 10MB, 요청 전체 최대 110MB. 넘으면 HTTP 413 + FILE400-9(JSON).")
+                    + "업로드 한도: 사진 한 장 최대 10MB, 요청 전체 최대 110MB. 넘으면 HTTP 413 + FILE400-9(JSON). "
+                    + "answers·content 규칙은 JSON 수정과 같습니다(#229).")
     @PutMapping(value = "/{reviewId}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<ReviewResponseDTO.Info> updateReviewWithFiles(
             @Parameter(description = "리뷰 ID", example = "1")
